@@ -6,7 +6,7 @@ authors:
     email: "yusufeminoglu@gmail.com"
     orcid: "https://orcid.org/0009-0005-6000-2934"
 title: "planx-3d-city"
-version: "0.1.0"
+version: "0.1.1"
 date-released: "2026-11-08"
 license: "MIT"
 repository-code: "https://github.com/YusufEminoglu/planx_3d_city_sdk"

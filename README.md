@@ -6,6 +6,7 @@
 [![Python version support](https://img.shields.io/pypi/pyversions/planx-3d-city.svg?color=3b82f6)](https://pypi.org/project/planx-3d-city/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/YusufEminoglu/planx_3d_city_sdk/blob/main/LICENSE)
 [![Code style: Ruff](https://img.shields.io/badge/code%20style-ruff-D7FF64.svg)](https://docs.astral.sh/ruff/)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24057133.svg)](https://doi.org/10.5281/zenodo.24057133)
 
 **Turn GeoJSON, GeoDataFrames and DEMs into an interactive Three.js 3D city you can open in any browser.**
 
@@ -204,3 +205,18 @@ python -m build && python -m twine check --strict dist/*
 MIT © Yusuf Eminoğlu. The bundled JavaScript libraries are MIT-licensed; see
 [THIRD_PARTY_LICENSES.md](https://github.com/YusufEminoglu/planx_3d_city_sdk/blob/main/THIRD_PARTY_LICENSES.md).
 If you use this software in research, please cite it using `CITATION.cff`.
+
+## Academic citation
+
+```bibtex
+@software{eminoglu_planx_3d_city,
+  author  = {Eminoğlu, Yusuf},
+  title   = {planx-3d-city},
+  year    = {2026},
+  version = {0.1.1},
+  doi     = {10.5281/zenodo.24057133},
+  url     = {https://doi.org/10.5281/zenodo.24057133}
+}
+```
+
+See also `CITATION.cff`.

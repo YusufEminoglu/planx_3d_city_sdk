@@ -8,6 +8,7 @@ authors:
 title: "planx-3d-city"
 version: "0.1.1"
 date-released: "2026-11-08"
+doi: "10.5281/zenodo.24057133"
 license: "MIT"
 repository-code: "https://github.com/YusufEminoglu/planx_3d_city_sdk"
 url: "https://pypi.org/project/planx-3d-city/"

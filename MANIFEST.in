@@ -1,0 +1,12 @@
+include LICENSE
+include THIRD_PARTY_LICENSES.md
+include README.md
+include CHANGELOG.md
+include CITATION.cff
+include pyproject.toml
+include src/planx_3d_city/py.typed
+recursive-include src/planx_3d_city *.py
+recursive-include src/planx_3d_city/viewer *
+recursive-include tests *.py
+recursive-include examples *.py
+global-exclude __pycache__ *.py[cod] .DS_Store

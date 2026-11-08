@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PlanX 3D City - 3D Urban Cockpit</title>
+    <meta name="description" content="PlanX 3D City: a 3D urban cockpit for DEM, plan, road, parcel, building and street-life data.">
+
+    <link rel="stylesheet" href="style.css?v=0.8.39">
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "../assets/vendor/three/build/three.module.js",
+                "three/addons/": "../assets/vendor/three/examples/jsm/",
+                "three-mesh-bvh": "../assets/vendor/three-mesh-bvh/index.module.js"
+            }
+        }
+    </script>
+    <script src="../assets/vendor/geotiff/dist-browser/geotiff.js"></script>
+</head>
+<body>
+    <div id="loading" class="loading-screen">
+        <div class="spinner"></div>
+        <h2 data-i18n="htmlTitle">PlanX 3D City</h2>
+        <p id="loading-text" data-i18n="loadingData">Loading project data...</p>
+    </div>
+
+    <div id="map"></div>
+
+    <div id="ui-container">
+        <button id="panel-toggle" class="panel-btn" title="Toggle dashboard" data-i18n-title="togglePanel">☰</button>
+        <button id="scene-toggle" class="panel-btn scene-btn" data-dock-target="scene-dock" title="Scene dock" data-i18n-title="dockTitleScene">●</button>
+        <button id="layers-toggle" class="panel-btn layers-btn" data-dock-target="layer-dock" title="Layer dock" data-i18n-title="dockTitleLayers">☷</button>
+        <button id="style-toggle" class="panel-btn style-btn" data-dock-target="style-dock" title="Style dock" data-i18n-title="dockTitleStyle">◩</button>
+        <button id="mobility-toggle" class="panel-btn mobility-btn" data-dock-target="mobility-dock" title="Mobility dock" data-i18n-title="dockTitleMobility">⇄</button>
+        <button id="furniture-toggle" class="panel-btn furniture-btn" data-dock-target="furniture-dock" title="Street furniture dock" data-i18n-title="dockTitleFurniture">⌂</button>
+        <button id="fences-toggle" class="panel-btn fences-btn" data-dock-target="fences-dock" title="Fences dock" data-i18n-title="dockTitleFences">⌗</button>
+        <button id="analysis-toggle" class="panel-btn analysis-btn" data-dock-target="analysis-dock" title="Analysis dock" data-i18n-title="dockTitleAnalysis">⌁</button>
+        <button id="narrative-toggle" class="panel-btn narrative-btn" data-dock-target="narrative-dock" title="Narrative Studio" data-i18n-title="dockTitleNarrative">▶</button>
+        <button id="advanced-toggle" class="panel-btn advanced-btn" title="Advanced controls" data-i18n-title="dockTitleAdvanced">⚙</button>
+        <button id="walk-toggle" class="panel-btn walk-btn" title="Walk mode" data-i18n-title="dockTitleWalk">W</button>
+        <button id="game-toggle" class="panel-btn game-btn advanced-game" title="Slingshot mode" data-i18n-title="dockTitleGame">◎</button>
+        <button id="model-studio-toggle" class="panel-btn model-studio-btn" data-dock-target="model-studio-dock" title="Model Studio" data-i18n-title="dockTitleModelStudio">✦</button>
+
+        <button id="bike-toggle" class="panel-btn bike-btn" data-dock-target="bike-dock" title="Bike lane dock" data-i18n-title="dockTitleBike">B</button>
+
+        <div id="recording-container">
+            <button id="btn-toggle-rec" class="panel-btn" style="left:0;position:relative;" title="Camera panel" data-i18n-title="cameraPanel">CAM</button>
+            <div id="recording-panel" class="recording-panel hidden">
+                <div class="cam-row">
+                    <button id="btn-screenshot" class="cam-action-btn" title="Screenshot" data-i18n-title="screenshot"><span data-i18n="screenshot">Screenshot</span></button>
+                    <button id="btn-auto-orbit" class="cam-action-btn orbit-btn" title="Orbit" data-i18n-title="orbit"><span data-i18n="orbit">Orbit</span></button>
+                </div>
+
+                <div class="cam-row">
+                    <select id="screenshot-size" class="cam-select" title="Screenshot size">
+                        <option value="screen">Screen</option>
+                        <option value="2x">2x</option>
+                        <option value="4k">4K</option>
+                        <option value="8k">8K</option>
+                    </select>
+                    <button id="btn-copy-view" class="cam-action-btn" title="Copy a link that opens this view"><span>Copy view link</span></button>
+                </div>
+
+                <div class="cam-row cam-slider-row">
+                    <span class="cam-label">FOV</span>
+                    <input type="range" id="fov-slider" min="30" max="100" value="58" class="cam-range">
+                    <span id="fov-val" class="cam-val">58°</span>
+                </div>
+
+                <div class="cam-row cam-slider-row">
+                    <span class="cam-label" data-i18n="walkSpeedShort">Walk speed</span>
+                    <input type="range" id="walk-speed-slider" min="0.2" max="5" step="0.1" value="1.0" class="cam-range">
+                    <span id="walk-speed-val" class="cam-val">1.0x</span>
+                </div>
+
+                <div class="cam-divider"></div>
+
+                <div class="cam-row">
+                    <select id="rec-quality" class="rec-select">
+                        <option value="2500000">SD 2.5M</option>
+                        <option value="5000000" selected>HD 5M</option>
+                        <option value="10000000">4K 10M</option>
+                    </select>
+                    <button id="btn-record" class="record-btn" data-i18n="record">Record</button>
+                    <button id="btn-stop" class="stop-btn" style="display:none;" data-i18n="stop">Stop</button>
+                    <span id="recording-time" style="display:none;">00:00</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="glass-panel" id="main-panel">
+            <div class="dashboard-head">
+                <div>
+                    <h1 data-i18n="title">PlanX 3D City</h1>
+                    <p class="dashboard-sub" data-i18n="desc">A production-ready 3D urban cockpit for DEM, plan, road, block, parcel, building and street-life data.</p>
+                </div>
+                <span id="scene-state" class="scene-pill" data-i18n="scenePreparing">Preparing</span>
+            </div>
+            <div class="metric-grid" id="scene-metrics">
+                <div><span id="metric-buildings">-</span><small data-i18n="metricBuildings">Buildings</small></div>
+                <div><span id="metric-blocks">-</span><small data-i18n="metricBlocks">Blocks</small></div>
+                <div><span id="metric-parcels">-</span><small data-i18n="metricParcels">Parcels</small></div>
+                <div><span id="metric-floors">-</span><small data-i18n="metricFloors">Avg. floors</small></div>
+                <div><span id="metric-population">-</span><small data-i18n="metricPopulation">Population</small></div>
+                <div><span id="metric-dwellings">-</span><small data-i18n="metricDwellings">Dwellings</small></div>
+                <div><span id="metric-vehicles">-</span><small data-i18n="metricVehicles">Vehicles</small></div>
+            </div>
+            <div class="project-meta" id="project-meta" data-i18n="projectWaiting">Waiting for project metadata</div>
+            <div class="data-health" id="data-health"></div>
+            <div class="controls" id="stats-panel">
+                <h3 data-i18n="statsTitle">Area Statistics</h3>
+                <div id="stats-content" data-i18n="statsLoading">Loading...</div>
+            </div>
+        </div>
+    </div>
+
+    <aside class="dock-panel hidden" id="layer-dock">
+        <div class="dock-head"><span data-i18n="dockLayers">Layers</span>        <button class="dock-close" data-close="layer-dock">x</button></div>
+        <label><input type="checkbox" data-setting="showXyzTiles"> <span data-i18n="lblXyzTiles">QGIS basemap texture</span></label>
+        <label><input type="checkbox" data-setting="showTerrainTexture"> <span data-i18n="lblPlanTexture">Plan texture</span></label>
+        <label><input type="checkbox" data-setting="showOutsideRoiTerrain"> <span data-i18n="lblOutsideRoiTerrain">Outside ROI terrain</span></label>
+        <label><input type="checkbox" data-setting="showIslands"> <span data-i18n="lblBlocks">Blocks</span></label>
+        <label><input type="checkbox" data-setting="showFences"> <span data-i18n="lblFences">Fences / Borders</span></label>
+        <label><input type="checkbox" data-setting="showWaterlines"> <span data-i18n="lblWaterlines">Water lines / Streams</span></label>
+        <label><input type="checkbox" data-setting="showRoads"> <span data-i18n="lblRoads">Roads</span></label>
+        <label><input type="checkbox" data-setting="showBikeLanes"> <span data-i18n="lblBikeLanes">Bike lanes</span></label>
+        <label><input type="checkbox" data-setting="showSidewalks"> <span data-i18n="lblSidewalks">Sidewalks</span></label>
+        <label><input type="checkbox" data-setting="showPedestrianPaths"> <span data-i18n="lblPedestrianPaths">Block paths</span></label>
+        <label><input type="checkbox" data-setting="showCrosswalks"> <span data-i18n="lblCrosswalks">Crosswalks</span></label>
+        <label><input type="checkbox" data-setting="showParcels"> <span data-i18n="lblParcels">Parcels</span></label>
+        <label><input type="checkbox" data-setting="showHardscape"> <span data-i18n="lblHardscape">Hardscape</span></label>
+        <label><input type="checkbox" data-setting="showBuildings"> <span data-i18n="lblBuildings">Buildings</span></label>
+        <label><input type="checkbox" data-setting="showTrees"> <span data-i18n="lblTrees">Trees</span></label>
+        <label><input type="checkbox" data-setting="showMosques"> <span data-i18n="lblMosques">Mosques</span></label>
+        <label><input type="checkbox" data-setting="showTumulus"> <span data-i18n="lblTumulus">Tumuli</span></label>
+        <label><input type="checkbox" data-setting="showFurniture"> <span data-i18n="lblFurniture">Street furniture</span></label>
+        <label><input type="checkbox" data-setting="showCars"> <span data-i18n="lblCars">Cars</span></label>
+        <label><input type="checkbox" data-setting="showBikes"> <span data-i18n="lblBikes">Bikes</span></label>
+        <label><input type="checkbox" data-setting="showPedestrians"> <span data-i18n="lblPedestrians">Pedestrians</span></label>
+    </aside>
+
+    <aside class="dock-panel hidden" id="scene-dock">
+        <div class="dock-head"><span data-i18n="dockScene">Scene</span><button class="dock-close" data-close="scene-dock">x</button></div>
+        <label><input type="checkbox" data-setting="showTerrainTexture"> <span data-i18n="lblPlanTexture">Plan texture</span></label>
+        <label><input type="checkbox" data-setting="showOutsideRoiTerrain"> <span data-i18n="lblOutsideRoiTerrain">Outside ROI terrain</span></label>
+        <label><span data-i18n="lblTextureOpacity">Texture opacity</span> <input type="range" min="0.1" max="1" step="0.05" data-setting="terrainTextureOpacity"></label>
+        <label><span data-i18n="lblTextureBrightness">Texture brightness</span> <input type="range" min="0.5" max="1.5" step="0.05" data-setting="terrainTextureBrightness"></label>
+        <label><span data-i18n="lblTextureContrast">Texture contrast</span> <input type="range" min="0.5" max="1.8" step="0.05" data-setting="terrainTextureContrast"></label>
+        <label><input type="checkbox" data-setting="showTerrainSides"> <span data-i18n="lblModelBase">ROI model base</span></label>
+        <label><span data-i18n="lblSideDrop">Base drop</span> <input type="range" min="0" max="40" step="0.5" data-setting="terrainSideDrop"></label>
+        <label><span data-i18n="lblSideColor">Base color</span> <input type="color" data-setting="terrainSideColor"></label>
+        <label><span data-i18n="lblDemQuality">DEM mesh quality</span> <input type="range" min="48" max="360" step="8" data-setting="demMeshQuality"></label>
+        <div class="dock-subtitle" data-i18n="lblTopoSection">Topography &amp; Relief Examples</div>
+        <div class="topo-preset-bar" data-topo-presets></div>
+        <label><span data-i18n="lblTerrainAnalysis">Topography view</span> <select data-setting="terrainAnalysisMode"></select></label>
+        <label><span data-i18n="lblTopoContours">Contour lines</span> <select data-setting="topoContours"></select></label>
+        <label><span data-i18n="lblDemZScale">Elevation Z scale</span> <input type="range" min="0.5" max="3.0" step="0.1" data-setting="demZScale"></label>
+        <label><span data-i18n="lblRoiFeather">ROI edge feather (m)</span> <input type="range" min="0" max="60" step="2" data-setting="terrainEdgeFeatherMeters"></label>
+        <label><input type="checkbox" data-setting="showXyzTiles"> <span data-i18n="lblXyzTiles">QGIS basemap texture</span></label>
+        <label><span data-i18n="lblFog">Fog</span> <input type="range" min="0.0001" max="0.002" step="0.0001" data-setting="fogDensity"></label>
+        <label><span data-i18n="lblTime">Time</span> <input type="range" min="0" max="24" step="0.1" data-setting="timeOfDay"></label>
+        <div class="shadow-presets" id="time-quick-presets">
+            <button data-time-preset="6"  data-i18n="timeDawn">Dawn 6</button>
+            <button data-time-preset="12" data-i18n="timeNoon">Noon 12</button>
+            <button data-time-preset="19" data-i18n="timeSunset">Sunset 19</button>
+            <button data-time-preset="22" data-i18n="timeNight">Night 22</button>
+        </div>
+        <label><span data-i18n="lblThemeMode">Theme</span>
+            <select id="theme-mode-select">
+                <option value="auto" data-i18n="themeAuto">Auto (system)</option>
+                <option value="light" data-i18n="themeLight">Light</option>
+                <option value="dark" data-i18n="themeDark">Dark</option>
+            </select>
+        </label>
+        <label><input type="checkbox" data-setting="autoTime"> <span data-i18n="lblAutoTime">Solar animation</span></label>
+        <div class="dock-subtitle" data-i18n="lblBookmarks">Camera bookmarks</div>
+        <div id="bookmark-list" class="bookmark-list"></div>
+        <div class="dock-actions">
+            <button id="bookmark-save" data-i18n="bookmarkSave">Save current view</button>
+        </div>
+        <label><span data-i18n="lblAutoTimeSpeed">Animation speed</span> <input type="range" min="0.5" max="8" step="0.5" data-setting="autoTimeSpeed"></label>
+        <label><span data-i18n="lblWeather">Weather</span> <select data-setting="weather"></select></label>
+        <label><input type="checkbox" data-setting="enableSSAO"> <span data-i18n="lblSSAO">Shadow quality</span></label>
+        <label><input type="checkbox" data-setting="enableBloom"> <span data-i18n="lblBloom">Bloom/glow</span></label>
+    </aside>
+
+    <aside class="dock-panel hidden" id="style-dock">
+        <div class="dock-head"><span data-i18n="dockStyle">Style</span><button class="dock-close" data-close="style-dock">x</button></div>
+        <label><span data-i18n="lblIslandColor">Block color</span> <input type="color" data-setting="islandColor"></label>
+        <label><span data-i18n="lblIslandTexture">Block texture</span> <select data-setting="islandTexture"></select></label>
+        <label><span data-i18n="lblIslandTransparency">Block transparency</span> <input type="range" min="0" max="0.95" step="0.05" data-setting="islandTransparency"></label>
+        <label><span data-i18n="lblWaterlineWidth">Waterline default width</span> <input type="range" min="0.5" max="15.0" step="0.5" data-setting="waterlineWidth"></label>
+        <label><span data-i18n="lblParcelColor">Parcel boundary color</span> <input type="color" data-setting="parcelBoundaryColor"></label>
+        <label><span data-i18n="lblParcelOpacity">Parcel boundary opacity</span> <input type="range" min="0.05" max="1" step="0.01" data-setting="parcelBoundaryOpacity"></label>
+        <label><span data-i18n="lblRoadColor">Road color</span> <input type="color" data-setting="roadColor"></label>
+        <label><span data-i18n="lblSidewalkColor">Sidewalk color</span> <input type="color" data-setting="sidewalkColor"></label>
+        <label><span data-i18n="lblRoadStyle">Road texture</span> <select data-setting="roadStyle"></select></label>
+        <label><span data-i18n="lblPavementStyle">Ground texture</span> <select data-setting="pavementStyle"></select></label>
+        <label><span data-i18n="lblTerrainTileMeters">Texture tile size (m)</span> <input type="range" min="5" max="300" step="5" data-setting="terrainTileMeters"></label>
+        <div class="dock-subtitle" data-i18n="lblTopoSection">Topography &amp; Relief Examples</div>
+        <div class="topo-preset-bar" id="topo-preset-bar" data-topo-presets></div>
+        <label><span data-i18n="lblTerrainAnalysis">Topography view</span> <select data-setting="terrainAnalysisMode"></select></label>
+        <label><span data-i18n="lblTopoContours">Contour lines</span> <select data-setting="topoContours"></select></label>
+        <label><span data-i18n="lblDemZScale">Elevation Z scale</span> <input type="range" min="0.5" max="3.0" step="0.1" data-setting="demZScale"></label>
+        <label><input type="checkbox" data-setting="showXyzTiles"> <span data-i18n="lblXyzTiles">QGIS basemap texture</span></label>
+        <label><span data-i18n="lblHardscapeStyle">Hardscape texture</span> <select data-setting="hardscapeStyle"></select></label>
+        <label><span data-i18n="lblHardscapeHeight">Hardscape height</span> <input type="range" min="0" max="2" step="0.05" data-setting="hardscapeHeight"></label>
+        <label><span data-i18n="lblAssetTheme">Asset theme</span> <select data-setting="assetTheme"></select></label>
+        <label><span data-i18n="lblTreeRenderMode">Tree render mode</span> <select data-setting="treeRenderMode"></select></label>
+        <label><input type="checkbox" data-setting="treeRandomize"> <span data-i18n="lblTreeRandomize">Randomize trees</span></label>
+        <label><span data-i18n="lblTreeVariantCount">Tree variant count</span> <select data-setting="treeVariantCount"></select></label>
+        <label><span data-i18n="lblTreeHeightRandom">Tree height expression</span> <input type="text" data-setting="treeHeightRandomExpr" placeholder="rand(1,7)"></label>
+        <label><span data-i18n="lblBuildingMode">Building mode</span> <select data-setting="buildingMode"></select></label>
+        <label><span>Facades</span> <select data-setting="facadeMode"></select></label>
+        <label><span data-i18n="lblFacadeTextureScale">Facade scale</span> <input type="range" min="1" max="8" step="0.05" data-setting="facadeTextureScale"></label>
+        <label><span data-i18n="lblFloorHeight">Floor height</span> <input type="range" min="2.8" max="3.6" step="0.05" data-setting="floorHeight"></label>
+        <label><span data-i18n="lblRoofShape">Roof shape</span> <select data-setting="roofShape"></select></label>
+        <label><span data-i18n="lblRoofHeight">Roof height</span> <input type="range" min="0.5" max="6" step="0.1" data-setting="roofHeight"></label>
+        <label><span data-i18n="lblRoofTexture">Roof texture</span> <select data-setting="roofTexture"></select></label>
+        <div class="dock-subtitle" data-i18n="lblMosqueSettings">Mosque Settings</div>
+        <label><span data-i18n="lblMosqueScaleX">Scale X</span> <input type="range" min="0.1" max="10" step="0.1" data-setting="mosqueScaleX" value="1.0"></label>
+        <label><span data-i18n="lblMosqueScaleY">Scale Y</span> <input type="range" min="0.1" max="10" step="0.1" data-setting="mosqueScaleY" value="1.0"></label>
+        <label><span data-i18n="lblMosqueScaleZ">Scale Z</span> <input type="range" min="0.1" max="10" step="0.1" data-setting="mosqueScaleZ" value="1.0"></label>
+        <label><span data-i18n="lblMosqueRotation">Rotation Angle</span> <input type="range" min="0" max="360" step="1" data-setting="mosqueRotation" value="0"></label>
+        <div class="dock-subtitle">Procedural Rules</div>
+        <label><input type="checkbox" data-setting="showRoadMarkings"> <span>Show Road Markings</span></label>
+        <label><input type="checkbox" data-setting="showLedges"> <span>Facade Ledges / Slabs</span></label>
+        <label><input type="checkbox" data-setting="showStorefronts"> <span>Ground Storefronts</span></label>
+        <label><input type="checkbox" data-setting="showRoofDetails"> <span>Parapets, Plinths &amp; Rooftop Plant</span></label>
+        <label><span>Building Setback (m)</span> <input type="range" min="0" max="5.0" step="0.1" data-setting="buildingSetback"></label>
+        <label><span>Ledge Projection (m)</span> <input type="range" min="0.05" max="0.6" step="0.05" data-setting="ledgeProjection"></label>
+        <div class="dock-subtitle" data-i18n="lblBlockStyles">Block Categories</div>
+        <div id="block-style-controls" class="block-style-controls"></div>
+        <div class="dock-subtitle" data-i18n="lblFunctionStyles">Function colors and facades</div>
+        <div id="function-style-controls" class="function-style-controls"></div>
+    </aside>
+
+    <aside class="dock-panel hidden" id="mobility-dock">
+        <div class="dock-head"><span data-i18n="dockMobility">Mobility</span><button class="dock-close" data-close="mobility-dock">x</button></div>
+        <label><span data-i18n="lblRoadAnalysis">Road analysis</span> <select data-setting="roadColorMode"></select></label>
+        <label><span data-i18n="lblRoadWidth">Road width</span> <input type="range" min="2.8" max="8" step="0.1" data-setting="roadWidth"></label>
+        <label><span data-i18n="lblTrafficSpeed">Traffic speed</span> <input type="range" min="0" max="5" step="0.1" data-setting="trafficSpeed"></label>
+        <label><span data-i18n="lblCarDensity">Car density</span> <input type="range" min="0" max="1" step="0.1" data-setting="carDensity"></label>
+        <label><span data-i18n="lblPedDensity">Pedestrian density</span> <input type="range" min="0" max="1" step="0.1" data-setting="pedestrianDensity"></label>
+    </aside>
+
+    <aside class="dock-panel hidden" id="bike-dock">
+        <div class="dock-head"><span data-i18n="dockBike">Bike Lanes</span><button class="dock-close" data-close="bike-dock">x</button></div>
+        <label><input type="checkbox" data-setting="showBikeLanes"> <span data-i18n="lblBikeLanes">Bike lanes</span></label>
+        <label><span data-i18n="lblBikeLaneWidth">Bike lane width</span> <input type="range" min="1.5" max="5.0" step="0.1" data-setting="bikeLaneWidth"></label>
+        <label><span data-i18n="lblBikeLaneColor">Bike lane color</span> <input type="color" data-setting="bikeLaneColor"></label>
+        <label><input type="checkbox" data-setting="showBikes"> <span data-i18n="lblBikes">Bikes</span></label>
+        <label><span data-i18n="lblBikeDensity">Bike density</span> <input type="range" min="0" max="0.4" step="0.02" data-setting="bikeDensity"></label>
+        <label><span data-i18n="lblBikeSpeed">Bike speed</span> <input type="range" min="0" max="3" step="0.1" data-setting="bikeSpeed"></label>
+    </aside>
+
+    <aside class="dock-panel hidden" id="furniture-dock">
+        <div class="dock-head"><span data-i18n="dockFurniture">Street Furniture</span><button class="dock-close" data-close="furniture-dock">x</button></div>
+        <label><input type="checkbox" data-setting="showLights"> <span data-i18n="lblLights">Lights</span></label>
+        <label><span data-i18n="lblLightStyle">Light style</span> <select data-setting="lightStyle"></select></label>
+        <label><input type="checkbox" data-setting="showBenches"> <span data-i18n="lblBenches">Benches</span></label>
+        <label><span data-i18n="lblBenchStyle">Bench style</span> <select data-setting="benchStyle"></select></label>
+        <label><input type="checkbox" data-setting="showBins"> <span data-i18n="lblBins">Trash bins</span></label>
+        <label><span data-i18n="lblBinStyle">Trash bin style</span> <select data-setting="binStyle"></select></label>
+        <label><input type="checkbox" data-setting="showBusStops"> <span data-i18n="lblStops">Bus stops</span></label>
+        <label><span data-i18n="lblStopStyle">Bus stop style</span> <select data-setting="stopStyle"></select></label>
+    </aside>
+
+    <aside class="dock-panel hidden" id="fences-dock">
+        <div class="dock-head"><span data-i18n="dockFences">Fences & Borders</span><button class="dock-close" data-close="fences-dock">x</button></div>
+        <label><input type="checkbox" data-setting="showFences"> <span data-i18n="lblShowFences">Show Fences</span></label>
+        <label><span data-i18n="lblFenceHeight">Fence Height (m)</span> <input type="range" min="0.5" max="6.0" step="0.1" data-setting="fenceHeight"></label>
+        <label><span data-i18n="lblFenceThickness">Fence Thickness (m)</span> <input type="range" min="0.05" max="1.5" step="0.05" data-setting="fenceThickness"></label>
+        <label><span data-i18n="lblFenceTexture">Fence Texture</span>
+            <select data-setting="fenceTexture">
+                <option value="wall" data-i18n="fenceWall">Concrete Wall</option>
+                <option value="steel_fence" data-i18n="fenceSteel">Steel Fence</option>
+                <option value="pipeline" data-i18n="fencePipeline">Industrial Pipeline</option>
+                <option value="wood_fence" data-i18n="fenceWood">Wood Fence / Conservative</option>
+            </select>
+        </label>
+        <label><span data-i18n="lblFenceColor">Fence Color</span> <input type="color" data-setting="fenceColor"></label>
+    </aside>
+
+    <aside class="dock-panel hidden" id="analysis-dock">
+        <div class="dock-head"><span data-i18n="dockAnalysis">Analysis</span><button class="dock-close" data-close="analysis-dock">x</button></div>
+        <p class="dock-note" data-i18n="analysisNote">Planning screening / design review. These overlays are not engineering simulation.</p>
+        <label><input type="checkbox" data-setting="showWindPlumes"> <span data-i18n="lblWindPlumes">Wind impact zone</span></label>
+        <label><span data-i18n="lblWindDirection">Wind direction</span> <input type="range" min="0" max="359" step="1" data-setting="windDirectionDeg"></label>
+        <label><span data-i18n="lblPlumeDistance">Impact distance</span> <input type="range" min="40" max="600" step="10" data-setting="windPlumeDistance"></label>
+        <label><span data-i18n="lblSolarReview">Solar review</span> <input type="range" min="0" max="24" step="0.1" data-setting="timeOfDay"></label>
+        <label><input type="checkbox" data-setting="showUrbanComfort"> <span data-i18n="lblUrbanComfort">Urban comfort screening</span></label>
+        <div class="dock-subtitle">Zoning & FAR Rules</div>
+        <label><input type="checkbox" data-setting="showZoningEnvelopes"> <span>Show Zoning Envelopes</span></label>
+        <label><input type="checkbox" data-setting="highlightViolations"> <span>Highlight Violations</span></label>
+        <label><span>Zoning Setback (m)</span> <input type="range" min="0" max="10.0" step="0.5" data-setting="zoningSetback"></label>
+        <label><span>Max Height Allowed (m)</span> <input type="range" min="10" max="150" step="5" data-setting="zoningMaxHeight"></label>
+        <label><span>A: site coverage (max share of plot)</span> <input type="range" min="0.05" max="1" step="0.05" data-setting="zoningCoverage"></label>
+        <label><span>A: floor area ratio (FAR)</span> <input type="range" min="0.1" max="10" step="0.1" data-setting="zoningFar"></label>
+        <div class="dock-actions">
+            <button data-scenario-view="Massing" title="What the rules allow on every plot">Scenario massing</button>
+            <button data-scenario-view="Split" title="Existing buildings left, scenario A right; drag the divider">Split: existing | A</button>
+            <button data-scenario-view="SplitAB" title="Scenario B left, scenario A right">Split: B | A</button>
+            <button data-scenario-view="Off">Off</button>
+        </div>
+        <details class="scenario-b">
+            <summary>Scenario B rules (for Split: B | A)</summary>
+            <label><span>B: site coverage</span> <input type="range" min="0.05" max="1" step="0.05" data-setting="zoningBCoverage"></label>
+            <label><span>B: FAR</span> <input type="range" min="0.1" max="10" step="0.1" data-setting="zoningBFar"></label>
+            <label><span>B: max height (m)</span> <input type="range" min="6" max="150" step="3" data-setting="zoningBMaxHeight"></label>
+            <label><span>B: setback (m)</span> <input type="range" min="0" max="10" step="0.5" data-setting="zoningBSetback"></label>
+        </details>
+        <div id="scenario-summary"></div>
+        <div class="dock-section">
+            <p class="dock-section-title" data-i18n="shadowStudyTitle">Shadow study</p>
+            <p class="dock-note" data-i18n="shadowStudyNote">Jump to solstices &amp; equinoxes, then play the day to see how shadows move.</p>
+            <div class="shadow-presets">
+                <button data-shadow-preset="winter" data-i18n="shadowWinter">Winter solstice</button>
+                <button data-shadow-preset="spring" data-i18n="shadowSpring">Spring equinox</button>
+                <button data-shadow-preset="summer" data-i18n="shadowSummer">Summer solstice</button>
+                <button data-shadow-preset="autumn" data-i18n="shadowAutumn">Autumn equinox</button>
+            </div>
+            <div class="dock-actions">
+                <button id="shadow-play-day" data-i18n="shadowPlayDay">Play day (6→18)</button>
+                <button id="shadow-stop" data-i18n="shadowStop">Stop</button>
+            </div>
+            <label><span>Viewshed radius (m)</span> <input type="range" min="100" max="2000" step="50" data-setting="viewshedRadius"></label>
+            <label><span data-i18n="shadowPlaySpeed">Day playback speed</span> <input type="range" min="0.5" max="6" step="0.5" data-setting="autoTimeSpeed"></label>
+            <div class="dock-actions">
+                <button id="shadow-compute" data-i18n="shadowCompute">Sun hours (this day)</button>
+                <button id="svf-compute">Sky view factor</button>
+                <button id="viewshed-pick" title="Click, then click the observer position in the scene">Viewshed from a point</button>
+                <button id="shadow-clear" data-i18n="shadowClear">Clear analysis</button>
+            </div>
+        </div>
+    </aside>
+
+    <aside class="dock-panel hidden narrative-panel" id="narrative-dock">
+        <div class="dock-head"><span data-i18n="dockTitleNarrative">Narrative Studio</span><button class="dock-close" data-close="narrative-dock">x</button></div>
+        <p class="dock-note" data-i18n="narrativeNote1">Save camera, layer, sun and analysis states as keyframes, then record the tour from the camera panel.</p>
+        <p class="dock-note" data-i18n="narrativeNote2">Tour JSON stores the route and states only. It does not embed imagery, DEM, GeoJSON, or the full viewer package.</p>
+        <label><span data-i18n="tourDuration">Tour duration</span> <input type="range" min="6" max="90" step="1" data-tour-setting="duration"></label>
+        <label><input type="checkbox" data-tour-setting="loop"> <span data-i18n="loopTour">Loop tour</span></label>
+        <input id="tour-caption" class="dock-text" type="text" placeholder="Caption / scene note" data-i18n-placeholder="tourCaptionPlaceholder">
+        <div class="dock-actions">
+            <button id="tour-add" data-i18n="addKeyframe">Add keyframe</button>
+            <button id="tour-update" data-i18n="updateKeyframe">Update</button>
+            <button id="tour-delete" data-i18n="deleteKeyframe">Delete</button>
+        </div>
+        <div class="dock-actions">
+            <button id="tour-play" data-i18n="playTour">Play</button>
+            <button id="tour-pause" data-i18n="pauseTour">Pause</button>
+            <button id="tour-export" data-i18n="exportJson">Export JSON</button>
+        </div>
+        <div class="dock-actions">
+            <select id="tour-video-size" class="dock-text" title="Video size">
+                <option value="720">720p</option>
+                <option value="1080" selected>1080p</option>
+                <option value="2160">4K</option>
+            </select>
+            <button id="tour-video" title="Render every frame of the tour at its exact time and save an MP4">Render tour video (MP4)</button>
+        </div>
+        <input id="tour-import" type="file" accept="application/json" class="dock-file">
+        <div id="tour-list" class="tour-list"></div>
+        <div class="dock-section">
+            <p class="dock-section-title">3D exchange</p>
+            <p class="dock-note">OGC 3D Tiles 1.1 (tileset.json + glTF) of the visible scene, placed on the globe, for CesiumJS, Cesium ion, ArcGIS and Unreal. Heights are the DEM's: add the local geoid height to sit on an ellipsoid-based globe.</p>
+            <label><span>Height offset (m)</span> <input id="tiles-height-offset" type="number" step="0.1" value="0" class="dock-text" style="width:90px"></label>
+            <label><input id="tiles-include-terrain" type="checkbox"> <span>Include terrain</span></label>
+            <div class="dock-actions">
+                <button id="tiles-export">Export 3D Tiles (.zip)</button>
+            </div>
+            <p class="dock-note">CityJSON 2.0: buildings as LoD1 solids in the export CRS, with their attributes (QGIS, FME, cjio, 3DCityDB).</p>
+            <div class="dock-actions">
+                <button id="cityjson-export">Export CityJSON</button>
+            </div>
+        </div>
+    </aside>
+ 
+    <aside class="dock-panel hidden" id="model-studio-dock" style="width: 360px;">
+        <div class="dock-head"><span data-i18n="dockTitleModelStudio">Model Studio</span><button class="dock-close" data-close="model-studio-dock">x</button></div>
+        
+        <div class="dock-section">
+            <h4 data-i18n="modelUploadTitle" style="margin: 4px 0 8px; color: #5eead4; font-size: 0.85rem;">Upload Custom Model (.glb)</h4>
+            <label><span data-i18n="lblModelCategory">Category</span>
+                <select id="upload-model-category">
+                    <option value="mosque" data-i18n="catMosque">Mosque</option>
+                    <option value="tumulus" data-i18n="catTumulus">Tumulus</option>
+                    <option value="tree" data-i18n="catTree">Tree</option>
+                    <option value="light" data-i18n="catLight">Street Light</option>
+                    <option value="bench" data-i18n="catBench">Bench</option>
+                    <option value="bin" data-i18n="catBin">Trash Bin</option>
+                    <option value="busstop" data-i18n="catBusStop">Bus Stop</option>
+                </select>
+            </label>
+            <input type="file" id="upload-model-file" accept=".glb" class="dock-file" style="margin-top: 6px;">
+            <div id="upload-status" class="dock-note" style="margin-top: 6px; color: #a5f3fc;"></div>
+        </div>
+
+        <div class="dock-section" style="border-top: 1px solid rgba(255,255,255,0.12); padding-top: 10px; margin-top: 10px;">
+            <h4 data-i18n="uploadedModelsTitle" style="margin: 0 0 8px; color: #5eead4; font-size: 0.85rem;">Library Models</h4>
+            <div id="uploaded-models-list" class="uploaded-models-list" style="display: flex; flex-direction: column; gap: 8px; max-height: 180px; overflow-y: auto; padding-right: 4px;"></div>
+        </div>
+
+        <div class="dock-section" style="border-top: 1px solid rgba(255,255,255,0.12); padding-top: 10px; margin-top: 10px;">
+            <h4 data-i18n="treePoolTitle" style="margin: 0 0 6px; color: #5eead4; font-size: 0.85rem;">Tree Model Pool (random)</h4>
+            <div data-i18n="treePoolNote" class="dock-note" style="font-size: 0.68rem; color: rgba(255,255,255,0.5); margin-bottom: 6px;">Add 2-3 tree models; trees are picked randomly from them.</div>
+            <div id="tree-pool-list" class="uploaded-models-list" style="display: flex; flex-direction: column; gap: 8px; max-height: 150px; overflow-y: auto; padding-right: 4px;"></div>
+        </div>
+
+        <div class="dock-section" style="border-top: 1px solid rgba(255,255,255,0.12); padding-top: 10px; margin-top: 10px;">
+            <h4 data-i18n="modelTransformTitle" style="margin: 0 0 8px; color: #5eead4; font-size: 0.85rem;">Model Transform (Elevation &amp; Scale)</h4>
+            <label><span data-i18n="lblTransformCategory">Category</span>
+                <select id="transform-category">
+                    <option value="mosque" data-i18n="catMosque">Mosque</option>
+                    <option value="tumulus" data-i18n="catTumulus">Tumulus</option>
+                    <option value="tree" data-i18n="catTree">Tree</option>
+                    <option value="light" data-i18n="catLight">Street Light</option>
+                    <option value="bench" data-i18n="catBench">Bench</option>
+                    <option value="bin" data-i18n="catBin">Trash Bin</option>
+                    <option value="busstop" data-i18n="catBusStop">Bus Stop</option>
+                </select>
+            </label>
+            <div id="model-transform-controls" style="display: flex; flex-direction: column; gap: 6px; margin-top: 8px;"></div>
+        </div>
+
+        <div class="dock-section" style="border-top: 1px solid rgba(255,255,255,0.12); padding-top: 10px; margin-top: 10px;">
+            <h4 data-i18n="mosqueCustomTitle" style="margin: 0 0 8px; color: #5eead4; font-size: 0.85rem;">Mosque Placements & Overrides</h4>
+            <div id="mosque-custom-list" class="mosque-custom-list" style="display: flex; flex-direction: column; gap: 10px; max-height: 250px; overflow-y: auto; padding-right: 4px;"></div>
+        </div>
+
+        <div class="dock-section" style="border-top: 1px solid rgba(255,255,255,0.12); padding-top: 10px; margin-top: 10px;">
+            <h4 data-i18n="tumulusCustomTitle" style="margin: 0 0 8px; color: #5eead4; font-size: 0.85rem;">Tumulus Placements & Overrides</h4>
+            <div id="tumulus-custom-list" class="mosque-custom-list" style="display: flex; flex-direction: column; gap: 10px; max-height: 250px; overflow-y: auto; padding-right: 4px;"></div>
+        </div>
+    </aside>
+
+    <div id="tour-caption-overlay" class="tour-caption-overlay hidden"></div>
+    <div id="walk-hud" class="walk-hud hidden" data-i18n="walkHud">WASD move · Shift sprint · C crouch · Esc exit</div>
+
+    <div id="game-hud" class="game-hud hidden">
+        <div class="game-crosshair"></div>
+        <div class="game-score-display">◎ <span id="game-score">0</span></div>
+        <div id="game-feedback" class="game-feedback"></div>
+        <div class="game-hint" data-i18n="gameHint">Left click: throw stone</div>
+    </div>
+
+    <div id="fps-chip" class="hud-chip hud-chip-fps" title="Render frames per second">-- fps</div>
+
+    <div id="bldg-hover-tip" class="bldg-hover-tip"></div>
+    <div id="bldg-detail-tip" class="bldg-detail-tip floating-tooltip" style="display:none;"></div>
+
+    <div id="minimap-wrap">
+        <div id="minimap-header">⌖ <span data-i18n="minimap">Minimap</span></div>
+        <canvas id="minimap-canvas" width="160" height="160"></canvas>
+    </div>
+
+    <div id="scale-bar">
+        <div id="scale-line"></div>
+        <span id="scale-label">100m</span>
+    </div>
+
+    <div id="compass-wrap">
+        <canvas id="compass-canvas" width="48" height="48"></canvas>
+    </div>
+
+    <div id="topo-legend" class="topo-legend hidden" aria-live="polite"></div>
+
+    <div id="split-divider" style="display:none" title="Drag to compare"><span class="split-label split-left">Existing</span><span class="split-label split-right">Scenario</span></div>
+    <div id="scene-state-indicator" title="Scene auto-saved to the project so the portable ZIP can freeze it">💾 <span data-i18n="sceneSaved">Scene saved</span></div>
+
+    <!-- Keyboard Shortcuts Modal -->
+    <div id="shortcuts-modal" class="modal-overlay hidden">
+        <div class="glass-modal">
+            <div class="modal-head" style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.15); padding-bottom:10px; margin-bottom:14px;">
+                <h3 style="margin:0; color:#5eead4; font-size:1.1rem;" data-i18n="shortcutsTitle">Keyboard Shortcuts HUD</h3>
+                <button id="shortcuts-close" class="dock-close" style="background:none; border:none; color:#94a3b8; font-size:1.4rem; cursor:pointer;">×</button>
+            </div>
+            <div class="shortcuts-grid" style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+                <div class="shortcut-section">
+                    <h4 style="margin:0 0 8px; color:#cbd5e1; font-size:0.85rem;" data-i18n="shortcutCatNav">Navigation &amp; Solar</h4>
+                    <div class="shortcut-row" style="display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:0.8rem;"><kbd style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.25); border-radius:4px; padding:2px 6px; font-family:monospace; color:#5eead4; font-weight:bold;">W</kbd> <span data-i18n="scWalk">Walk Mode</span></div>
+                    <div class="shortcut-row" style="display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:0.8rem;"><kbd style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.25); border-radius:4px; padding:2px 6px; font-family:monospace; color:#5eead4; font-weight:bold;">Space</kbd> <span data-i18n="scSolar">Toggle Solar Play/Pause</span></div>
+                    <div class="shortcut-row" style="display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:0.8rem;"><kbd style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.25); border-radius:4px; padding:2px 6px; font-family:monospace; color:#5eead4; font-weight:bold;">P</kbd> <span data-i18n="scPresentation">Toggle Presentation Mode</span></div>
+                    <div class="shortcut-row" style="display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:0.8rem;"><kbd style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.25); border-radius:4px; padding:2px 6px; font-family:monospace; color:#5eead4; font-weight:bold;">Esc</kbd> <span data-i18n="scExit">Close / Exit</span></div>
+                </div>
+                <div class="shortcut-section">
+                    <h4 style="margin:0 0 8px; color:#cbd5e1; font-size:0.85rem;" data-i18n="shortcutCatDocks">Docks &amp; View</h4>
+                    <div class="shortcut-row" style="display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:0.8rem;"><kbd style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.25); border-radius:4px; padding:2px 6px; font-family:monospace; color:#5eead4; font-weight:bold;">L</kbd> <span data-i18n="scLayerDock">Toggle Layer Dock</span></div>
+                    <div class="shortcut-row" style="display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:0.8rem;"><kbd style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.25); border-radius:4px; padding:2px 6px; font-family:monospace; color:#5eead4; font-weight:bold;">S</kbd> <span data-i18n="scSceneDock">Toggle Scene Dock</span></div>
+                    <div class="shortcut-row" style="display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:0.8rem;"><kbd style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.25); border-radius:4px; padding:2px 6px; font-family:monospace; color:#5eead4; font-weight:bold;">H / ?</kbd> <span data-i18n="scHelp">Shortcuts HUD</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="app.js?v=0.8.69"></script>
+</body>
+</html>

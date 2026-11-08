@@ -213,7 +213,7 @@ If you use this software in research, please cite it using `CITATION.cff`.
   author  = {Eminoğlu, Yusuf},
   title   = {planx-3d-city},
   year    = {2026},
-  version = {0.1.1},
+  version = {0.1.2},
   doi     = {10.5281/zenodo.24057133},
   url     = {https://doi.org/10.5281/zenodo.24057133}
 }

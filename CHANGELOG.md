@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-11-08
+### Fixed
+- The wheel and sdist were missing the bundled three.js core (`viewer/assets/vendor/three/build/three.module.js`) because `.gitignore` excluded every `build/` folder, so exported viewers could not load. 0.1.0 and 0.1.1 are affected; upgrade to 0.1.2.
+- CI: the Python 3.9 job runs on ubuntu-24.04 (3.9 is no longer available on ubuntu-latest).
+
 ## [0.1.1] - 2026-11-08
 ### Changed
 - Release archived on Zenodo; no code changes.

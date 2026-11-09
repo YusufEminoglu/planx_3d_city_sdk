@@ -14,7 +14,7 @@ from __future__ import annotations
 
 __version__ = "0.1.2"
 __author__ = "Yusuf Eminoğlu"
-__email__ = "yusufeminoglu@gmail.com"
+__email__ = "geospacephilo@gmail.com"
 
 from .crs import (
     CRSError,

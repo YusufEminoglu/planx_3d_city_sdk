@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "planx-3d-city"
 version = "0.1.2"
 authors = [
-    { name = "Yusuf Eminoğlu", email = "yusufeminoglu@gmail.com" }
+    { name = "Yusuf Eminoğlu", email = "geospacephilo@gmail.com" }
 ]
 description = "Turn GeoJSON, GeoDataFrames and DEMs into an interactive Three.js 3D city viewer: headless scene export, portable HTML packages, OpenStreetMap import and a local preview server."
 keywords = [

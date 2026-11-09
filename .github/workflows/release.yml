@@ -44,7 +44,7 @@ jobs:
       - name: Commit, tag, and push
         run: |
           git config user.name "Yusuf Eminoğlu"
-          git config user.email "yusufeminoglu@gmail.com"
+          git config user.email "geospacephilo@gmail.com"
           git add pyproject.toml CHANGELOG.md src/planx_3d_city/__init__.py
           git commit -m "Release v${{ inputs.version }}"
           git tag "v${{ inputs.version }}"

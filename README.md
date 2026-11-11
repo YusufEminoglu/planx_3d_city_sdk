@@ -1,5 +1,7 @@
 <div align="center">
 
+<a href="https://geophilo.com/sdk-dashboard/"><img src="https://geophilo.com/assets/sdk_icons/planx_3d_city_sdk.svg" width="120" height="120" alt="planx-3d-city icon"></a>
+
 # planx-3d-city
 
 [![PyPI version](https://img.shields.io/pypi/v/planx-3d-city.svg?color=10b981)](https://pypi.org/project/planx-3d-city/)

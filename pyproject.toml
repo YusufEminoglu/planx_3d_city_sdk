@@ -27,6 +27,7 @@ keywords = [
     "visualization",
     "cityjson",
     "3d-tiles",
+    "geospatial",
 ]
 readme = "README.md"
 license = "MIT"

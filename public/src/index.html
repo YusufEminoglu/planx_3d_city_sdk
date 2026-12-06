@@ -6,7 +6,7 @@
     <title>PlanX 3D City - 3D Urban Cockpit</title>
     <meta name="description" content="PlanX 3D City: a 3D urban cockpit for DEM, plan, road, parcel, building and street-life data.">
 
-    <link rel="stylesheet" href="style.css?v=0.8.71">
+    <link rel="stylesheet" href="style.css?v=0.8.80">
 
     <script type="importmap">
         {
@@ -45,6 +45,7 @@
 
         <button id="bike-toggle" class="panel-btn bike-btn" data-dock-target="bike-dock" title="Bike lane dock" data-i18n-title="dockTitleBike">B</button>
         <button id="cad-toggle" class="panel-btn cad-btn" title="3D Urban CAD &amp; Generative City Studio (C)">CAD</button>
+        <button id="planner-toggle" class="panel-btn planner-btn" title="Urban Planner &amp; Feasibility Studio (U)">PLAN</button>
 
         <div id="recording-container">
             <button id="btn-toggle-rec" class="panel-btn" style="left:0;position:relative;" title="Camera panel" data-i18n-title="cameraPanel">CAM</button>
@@ -513,180 +514,206 @@
     <div id="cad-hud" class="cad-hud hidden" aria-live="polite"></div>
     <section id="cad-dock" class="cad-dock hidden" aria-label="Urban CAD & Generative City Studio">
         <div class="cad-kpi-bar">
-            <div id="cad-kpi-strip" class="cad-kpi-strip">Yol <b>0.00 km</b> · Bina <b>0</b></div>
+            <div id="cad-kpi-strip" class="cad-kpi-strip">Roads <b>0.00 km</b> · Buildings <b>0</b></div>
             <div class="cad-master-actions">
-                <select id="cad-template" class="cad-mini-select" title="Hazır Masterplan Şablonu Üret">
-                    <option value="">Şablon Kent...</option>
-                    <option value="grid">Izgara Bulvar</option>
-                    <option value="radial">Radyal + Ring</option>
-                    <option value="organic">Organik Kavisli</option>
+                <select id="cad-template" class="cad-mini-select" title="Generate a preset masterplan template">
+                    <option value="">City Template...</option>
+                    <option value="grid">Grid Boulevard</option>
+                    <option value="radial">Radial + Ring</option>
+                    <option value="organic">Organic Curved</option>
                 </select>
-                <button type="button" id="cad-gen-city" class="cad-btn-primary" title="Boş alanlara çizili yollar boyunca 3B şehir üret">Şehir Üret</button>
-                <button type="button" id="cad-regen-city" title="El çizimi binaları koruyarak otomatik üretilen kenti yeni tipolojiyle yenile">Yenile</button>
-                <button type="button" id="cad-blank-site" title="Tüm yapıları temizle ve boş arsada sıfırdan başla">Boş Arsa</button>
-                <button type="button" id="cad-restore" title="Örnek şehir planına geri dön">Örnek</button>
-                <button type="button" id="cad-undo" title="Geri Al (Ctrl+Z)" disabled>↶</button>
-                <button type="button" id="cad-redo" title="İleri Al (Ctrl+Y)" disabled>↷</button>
-                <button type="button" id="cad-import" title="Kaydedilmiş GeoJSON planını içe aktar">Yükle</button>
+                <button type="button" id="cad-gen-city" class="cad-btn-primary" title="Generate 3D city along drawn roads">Generate City</button>
+                <button type="button" id="cad-regen-city" title="Regenerate auto-built fabric with the selected typology while keeping hand-drawn buildings">Regenerate</button>
+                <button type="button" id="cad-blank-site" title="Clear all structures and start from a blank site">Blank Site</button>
+                <button type="button" id="cad-restore" title="Restore the sample city plan">Sample</button>
+                <button type="button" id="cad-undo" title="Undo (Ctrl+Z)" disabled>↶</button>
+                <button type="button" id="cad-redo" title="Redo (Ctrl+Y)" disabled>↷</button>
+                <button type="button" id="cad-import" title="Import a saved GeoJSON plan">Import</button>
                 <input type="file" id="cad-import-file" accept=".geojson,.json" hidden>
-                <button type="button" id="cad-export" title="Çizilen planı GeoJSON olarak indir">İndir</button>
-                <button type="button" id="cad-close" class="cad-btn-close" title="CAD Stüdyoyu Kapat (C)">×</button>
+                <button type="button" id="cad-export" title="Download the current plan as GeoJSON">Export</button>
+                <button type="button" id="cad-close" class="cad-btn-close" title="Close CAD Studio (C)">×</button>
             </div>
         </div>
 
         <div class="cad-row cad-tools-row">
             <div class="cad-seg" role="group" aria-label="CAD Drawing Tools">
-                <button type="button" data-cad-tool="select" title="Seç &amp; Düzenle / Kamera (1)">Seç</button>
-                <button type="button" data-cad-tool="road" title="Düz / Kırıklı Yol Çiz (2)">Yol</button>
-                <button type="button" data-cad-tool="arcroad" title="Kavisli Bulvar / Yay Yol (3)">Kavisli</button>
-                <button type="button" data-cad-tool="rect" title="Dikdörtgen Bina + Push/Pull (4 / R)">Dikdörtgen</button>
-                <button type="button" data-cad-tool="rotrect" title="3 Noktalı Açılı Bina + Push/Pull (5)">Açılı Bina</button>
-                <button type="button" data-cad-tool="polygon" title="Serbest Çokgen Bina + Push/Pull (6)">Çokgen</button>
-                <button type="button" data-cad-tool="pushpull" title="Mevcut Binayı Yükselt/Alçalt (7 / P)">Push/Pull</button>
-                <button type="button" data-cad-tool="move" title="Binayı Taşı veya Kopyala (8 / M)">Taşı</button>
-                <button type="button" data-cad-tool="rotate" title="Açıölçer ile Döndür (9 / Q)">Döndür</button>
-                <button type="button" data-cad-tool="block" title="Ada / Park Poligonu Çiz (0)">Ada/Park</button>
-                <button type="button" data-cad-tool="tree" title="Ağaç Fırçası">Ağaç</button>
-                <button type="button" data-cad-tool="erase" title="Silgi (E)">Sil</button>
+                <button type="button" data-cad-tool="select" title="Select &amp; Edit / Orbit Camera (1)">Select</button>
+                <button type="button" data-cad-tool="editroad" title="Snap, Drag &amp; Edit Existing Model Roads (2 / N)">Edit Roads</button>
+                <button type="button" data-cad-tool="road" title="Draw Straight / Polyline Road (3)">Road</button>
+                <button type="button" data-cad-tool="arcroad" title="Draw Curved Boulevard / Arc Road (4)">Curved</button>
+                <button type="button" data-cad-tool="rect" title="Rectangle Building + Push/Pull (5 / R)">Rectangle</button>
+                <button type="button" data-cad-tool="rotrect" title="3-Point Rotated Building + Push/Pull (6)">Rotated</button>
+                <button type="button" data-cad-tool="polygon" title="Free Polygon Building + Push/Pull (7)">Polygon</button>
+                <button type="button" data-cad-tool="pushpull" title="Push/Pull Existing Building Height (8 / P)">Push/Pull</button>
+                <button type="button" data-cad-tool="move" title="Move or Duplicate Building (9 / M)">Move</button>
+                <button type="button" data-cad-tool="rotate" title="Rotate Building with Protractor (0 / Q)">Rotate</button>
+                <button type="button" data-cad-tool="block" title="Draw Urban Block / Park Polygon">Block/Park</button>
+                <button type="button" data-cad-tool="tree" title="Tree Brush">Tree</button>
+                <button type="button" data-cad-tool="erase" title="Eraser (E)">Erase</button>
             </div>
         </div>
 
         <div class="cad-row cad-options-row">
             <div class="cad-ctx" data-cad-ctx="road,arcroad">
                 <label class="cad-field">
-                    <span>Yol</span>
+                    <span>Road</span>
                     <select id="cad-road-class">
-                        <option value="arterial">Bulvar (14 m)</option>
-                        <option value="collector">Cadde (9.5 m)</option>
-                        <option value="local">Sokak (7 m)</option>
+                        <option value="arterial">Boulevard (14 m)</option>
+                        <option value="collector">Avenue (9.5 m)</option>
+                        <option value="local">Street (7 m)</option>
+                        <option value="pedestrian">Pedestrian (4.5 m)</option>
                     </select>
                 </label>
                 <label class="cad-field">
-                    <span>Tipoloji</span>
+                    <span>Typology</span>
                     <select id="cad-typology">
-                        <option value="mixed">Karma Kent</option>
-                        <option value="courtyard">Avlu Blok (L/U)</option>
-                        <option value="highrise">Gökdelen &amp; Plaza</option>
-                        <option value="garden">Bahçeli Villa</option>
-                        <option value="historic">Tarihi Doku</option>
+                        <option value="mixed">Mixed Urban</option>
+                        <option value="courtyard">Courtyard Blocks (L/U)</option>
+                        <option value="highrise">High-Rise &amp; Plaza</option>
+                        <option value="garden">Garden Villas</option>
+                        <option value="historic">Historic Fabric</option>
                     </select>
                 </label>
                 <label class="cad-field">
-                    <span>Yoğunluk</span>
+                    <span>Density</span>
                     <select id="cad-density">
-                        <option value="0.7">Seyrek</option>
-                        <option value="1" selected>Normal</option>
-                        <option value="1.3">Yoğun</option>
+                        <option value="0.7">Low</option>
+                        <option value="1" selected>Medium</option>
+                        <option value="1.3">High</option>
                     </select>
                 </label>
                 <label class="cad-check">
                     <input type="checkbox" id="cad-auto-gen" checked>
-                    <span>Oto-Kent</span>
+                    <span>Auto-City</span>
                 </label>
             </div>
 
             <div class="cad-ctx hidden" data-cad-ctx="rect,rotrect,polygon">
                 <label class="cad-field">
-                    <span>Fonksiyon</span>
+                    <span>Function</span>
                     <select id="cad-bld-fn">
-                        <option value="Residential">Konut</option>
-                        <option value="Commercial">Ticaret</option>
-                        <option value="Mixed Use">Karma</option>
-                        <option value="Office">Ofis</option>
-                        <option value="Civic">Kamu</option>
-                        <option value="School">Eğitim</option>
+                        <option value="Residential">Residential</option>
+                        <option value="Commercial">Commercial</option>
+                        <option value="Mixed Use">Mixed Use</option>
+                        <option value="Office">Office</option>
+                        <option value="Civic">Civic</option>
+                        <option value="School">School</option>
                     </select>
                 </label>
                 <label class="cad-field">
-                    <span>Çatı</span>
+                    <span>Roof</span>
                     <select id="cad-bld-roof">
-                        <option value="Pyramid">Kırma</option>
-                        <option value="Flat">Teras (Düz)</option>
-                        <option value="Gable">Beşik</option>
-                        <option value="Hip">Dört Eğimli</option>
+                        <option value="Pyramid">Pyramid</option>
+                        <option value="Flat">Flat</option>
+                        <option value="Gable">Gable</option>
+                        <option value="Hip">Hip</option>
                     </select>
                 </label>
                 <label class="cad-field">
-                    <span>Başlangıç</span>
+                    <span>Start</span>
                     <select id="cad-bld-floors">
-                        <option value="2">2 Kat</option>
-                        <option value="3">3 Kat</option>
-                        <option value="4" selected>4 Kat</option>
-                        <option value="6">6 Kat</option>
-                        <option value="8">8 Kat</option>
-                        <option value="12">12 Kat</option>
+                        <option value="2">2 Floors</option>
+                        <option value="3">3 Floors</option>
+                        <option value="4" selected>4 Floors</option>
+                        <option value="6">6 Floors</option>
+                        <option value="8">8 Floors</option>
+                        <option value="12">12 Floors</option>
                     </select>
                 </label>
             </div>
 
             <div class="cad-ctx hidden" data-cad-ctx="block">
                 <label class="cad-field">
-                    <span>Ada Türü</span>
+                    <span>Block Type</span>
                     <select id="cad-block-cat">
-                        <option value="Park">Park / Yeşil Alan</option>
-                        <option value="Residential">Konut Adası</option>
-                        <option value="Commercial">Ticaret / Meydan</option>
-                        <option value="Civic">Kamu / Sosyal Alan</option>
+                        <option value="Park">Park / Green Space</option>
+                        <option value="Residential">Residential Block</option>
+                        <option value="Commercial">Commercial / Plaza</option>
+                        <option value="Civic">Civic / Public Space</option>
                     </select>
                 </label>
             </div>
 
             <div class="cad-ctx hidden" data-cad-ctx="move">
-                <label class="cad-check" title="Açıkken orijinal bina yerinde kalır, yeni kopya yerleştirilir">
+                <label class="cad-check" title="When enabled, keeps the original building and places a copy">
                     <input type="checkbox" id="cad-move-copy">
-                    <span>Kopyala (Çoğalt)</span>
+                    <span>Copy (Duplicate)</span>
                 </label>
-                <span class="cad-tip">Binaya tıkla → hedefe götür (veya ölçü kutusuna metre yaz)</span>
+                <span class="cad-tip">Click a building → move to destination (or type distance in meters)</span>
             </div>
 
             <div class="cad-ctx hidden" data-cad-ctx="rotate">
-                <span class="cad-tip">Binaya tıkla → açıölçerle çevir (Shift = 15° kilit · Ölçü kutusu = kesin derece)</span>
+                <span class="cad-tip">Click a building → rotate with protractor (Shift = 15° snap · Measurement box = exact degrees)</span>
             </div>
 
             <div class="cad-ctx hidden" data-cad-ctx="pushpull">
-                <span class="cad-tip">Binaya tıkla → yukarı/aşağı çek (veya ölçü kutusuna kat / "25m" yaz)</span>
+                <span class="cad-tip">Click a building → drag up/down (or enter floors / "25m" in measurement box)</span>
             </div>
 
             <div class="cad-ctx hidden" data-cad-ctx="tree">
-                <span class="cad-tip">Tıkla veya basılı tutup sürükleyerek alana ağaç dik</span>
+                <span class="cad-tip">Click or press and drag across the site to plant trees</span>
             </div>
 
             <div class="cad-ctx hidden" data-cad-ctx="erase">
-                <span class="cad-tip">Silmek istediğin bina, yol, ada veya ağaca tıkla (Ctrl+Z ile geri alınır)</span>
+                <span class="cad-tip">Click any building, road, block, or tree to delete it (Ctrl+Z to undo)</span>
             </div>
 
-            <div class="cad-ctx hidden" data-cad-ctx="select">
-                <span id="cad-select-tip" class="cad-tip">Düzenlemek için bir binaya tıklayın veya üstten çizim aracı seçin</span>
+            <div class="cad-ctx hidden" data-cad-ctx="select,editroad">
+                <span id="cad-select-tip" class="cad-tip">Click any building or road to edit its properties, or drag road nodes directly in Edit Roads</span>
+                <span id="cad-editroad-tip" class="cad-tip hidden">Drag blue/gold road nodes (junctions stay synced; Alt = detach), green midpoints to bend, or road segments to move</span>
                 <div id="cad-inspector" class="cad-inspector hidden">
                     <div class="cad-stepper">
-                        <button type="button" id="cad-sel-minus" title="1 kat azalt">−</button>
-                        <span id="cad-sel-floors">4 Kat</span>
-                        <button type="button" id="cad-sel-plus" title="1 kat artır">+</button>
+                        <button type="button" id="cad-sel-minus" title="Decrease by 1 floor">−</button>
+                        <span id="cad-sel-floors">4 Floors</span>
+                        <button type="button" id="cad-sel-plus" title="Increase by 1 floor">+</button>
                     </div>
-                    <select id="cad-sel-fn" title="Bina fonksiyonu">
-                        <option value="Residential">Konut</option>
-                        <option value="Commercial">Ticaret</option>
-                        <option value="Mixed Use">Karma</option>
-                        <option value="Office">Ofis</option>
-                        <option value="Civic">Kamu</option>
-                        <option value="School">Eğitim</option>
+                    <select id="cad-sel-fn" title="Building function">
+                        <option value="Residential">Residential</option>
+                        <option value="Commercial">Commercial</option>
+                        <option value="Mixed Use">Mixed Use</option>
+                        <option value="Office">Office</option>
+                        <option value="Civic">Civic</option>
+                        <option value="School">School</option>
                     </select>
-                    <select id="cad-sel-roof" title="Çatı tipi">
-                        <option value="Pyramid">Kırma</option>
-                        <option value="Flat">Teras</option>
-                        <option value="Gable">Beşik</option>
-                        <option value="Hip">Dört Eğimli</option>
+                    <select id="cad-sel-roof" title="Roof type">
+                        <option value="Pyramid">Pyramid</option>
+                        <option value="Flat">Flat</option>
+                        <option value="Gable">Gable</option>
+                        <option value="Hip">Hip</option>
                     </select>
-                    <input type="color" id="cad-sel-color" class="cad-color-pick" title="Cephe rengi">
-                    <button type="button" id="cad-sel-rot15" class="cad-insp-btn" title="15° döndür">+15°</button>
-                    <button type="button" id="cad-sel-dup" class="cad-insp-btn" title="Binayı kopyala">Kopyala</button>
-                    <button type="button" id="cad-sel-del" class="cad-insp-btn cad-insp-del" title="Seçili binayı sil (Del)">Sil</button>
+                    <input type="color" id="cad-sel-color" class="cad-color-pick" title="Facade color">
+                    <button type="button" id="cad-sel-rot15" class="cad-insp-btn" title="Rotate +15°">+15°</button>
+                    <button type="button" id="cad-sel-dup" class="cad-insp-btn" title="Duplicate building">Copy</button>
+                    <button type="button" id="cad-sel-del" class="cad-insp-btn cad-insp-del" title="Delete selected building (Del)">Delete</button>
+                </div>
+                <div id="cad-road-inspector" class="cad-inspector hidden">
+                    <span id="cad-road-sel-meta" class="cad-road-meta">0 m · 2 nodes</span>
+                    <select id="cad-road-sel-class" title="Road classification">
+                        <option value="arterial">Boulevard</option>
+                        <option value="collector">Avenue</option>
+                        <option value="local">Street</option>
+                        <option value="pedestrian">Pedestrian</option>
+                    </select>
+                    <div class="cad-stepper" title="Road carriageway width">
+                        <button type="button" id="cad-road-wid-minus" title="Narrow by 1.0 m">−</button>
+                        <span id="cad-road-sel-width">9.5 m</span>
+                        <button type="button" id="cad-road-wid-plus" title="Widen by 1.0 m">+</button>
+                    </div>
+                    <button type="button" id="cad-road-smooth" class="cad-insp-btn" title="Smooth polyline curve">Smooth</button>
+                    <button type="button" id="cad-road-subdiv" class="cad-insp-btn" title="Insert midpoints on every segment">Subdivide</button>
+                    <button type="button" id="cad-road-del-vert" class="cad-insp-btn" title="Remove active road vertex (Del)">Del Node</button>
+                    <button type="button" id="cad-road-dup" class="cad-insp-btn" title="Duplicate road parallel (+20 m)">Copy</button>
+                    <button type="button" id="cad-road-del" class="cad-insp-btn cad-insp-del" title="Delete selected road">Delete</button>
+                    <label class="cad-check" title="Automatically re-mass auto-generated buildings after moving or editing roads">
+                        <input type="checkbox" id="cad-road-remass">
+                        <span>Live Remass</span>
+                    </label>
                 </div>
             </div>
 
             <div class="cad-snap-controls">
-                <label class="cad-field" title="SketchUp Ölçü Kutusu: Yol uzunluğu (120), dikdörtgen (24,16), kat (8 veya 25m), açı (45) + Enter">
-                    <span>Ölçü</span>
+                <label class="cad-field" title="Value Control Box: Road length (120), rectangle (24,16), floors (8 or 25m), angle (45) + Enter">
+                    <span>Measure</span>
                     <input type="text" id="cad-vcb" class="cad-vcb" placeholder="24,16 / 8 / 45°">
                 </label>
                 <label class="cad-field">
@@ -695,10 +722,10 @@
                         <option value="5" selected>5 m</option>
                         <option value="2">2 m</option>
                         <option value="1">1 m</option>
-                        <option value="0">Serbest</option>
+                        <option value="0">Free</option>
                     </select>
                 </label>
-                <label class="cad-check" title="0° / 45° / 90° dik açı kilidi (Shift ile geçici açılır)">
+                <label class="cad-check" title="0° / 45° / 90° ortho angle lock (hold Shift to toggle temporarily)">
                     <input type="checkbox" id="cad-ortho">
                     <span>Ortho</span>
                 </label>
@@ -706,6 +733,265 @@
         </div>
     </section>
 
-    <script type="module" src="app.js?v=0.8.71"></script>
+    <!-- TestFit-Style Real-Time 3D Urban Planner & Deal Feasibility Studio -->
+    <div id="planner-hud" class="cad-hud planner-hud hidden" aria-live="polite"></div>
+    <section id="planner-dock" class="planner-dock hidden" aria-label="Urban Planner and Deal Feasibility Studio">
+        <div class="planner-header">
+            <div class="planner-title-row">
+                <span class="planner-brand">URBAN PLANNER</span>
+                <div class="planner-tabs" role="tablist">
+                    <button type="button" data-planner-tab="site" class="active">Site &amp; Roads</button>
+                    <button type="button" data-planner-tab="zoning">Zoning &amp; Massing</button>
+                    <button type="button" data-planner-tab="proforma">Pro Forma</button>
+                    <button type="button" data-planner-tab="schemes">Schemes</button>
+                </div>
+                <div class="planner-mode-seg" role="group" aria-label="3D Viewport Mode">
+                    <button type="button" data-planner-mode="orbit" class="active" title="Orbit camera freely">Orbit</button>
+                    <button type="button" data-planner-mode="edit_site" title="Drag 3D site boundary corners to re-solve live">Edit Site</button>
+                    <button type="button" data-planner-mode="draw_site" title="Draw a custom site boundary polygon on the ground">Draw Site</button>
+                    <button type="button" data-planner-mode="paint_zone" title="Click blocks in 3D to paint typologies">Paint Zones</button>
+                </div>
+            </div>
+            <div class="planner-actions">
+                <button type="button" id="pl-save-scheme" class="cad-btn-primary" title="Save snapshot for side-by-side comparison">Save Scheme</button>
+                <button type="button" id="pl-open-cad" title="Hand off masterplan to CAD Studio to drag individual roads or Push/Pull buildings">Open in CAD</button>
+                <button type="button" id="pl-restore-orig" title="Restore the initial sample city">Original</button>
+                <button type="button" id="pl-collapse" title="Collapse studio to inspect 3D scene">Hide</button>
+                <button type="button" id="pl-close" class="cad-btn-close" title="Close Urban Planner (U)">×</button>
+            </div>
+        </div>
+
+        <div id="planner-kpi-strip" class="planner-kpi-strip">
+            <span>Site <b>-- ha</b></span>
+            <span class="pl-sep">·</span>
+            <span>Units <b>--</b></span>
+            <span class="pl-sep">·</span>
+            <span>GFA <b>-- m²</b></span>
+            <span class="pl-sep">·</span>
+            <span>YoC <b>--%</b></span>
+        </div>
+
+        <div class="planner-body">
+            <!-- TAB 1: SITE & ROADS -->
+            <div class="planner-pane" data-planner-pane="site">
+                <div class="planner-grid">
+                    <div class="pl-card">
+                        <div class="pl-card-head">Site Boundary &amp; Street Network</div>
+                        <div class="pl-btn-row">
+                            <button type="button" data-site-preset="full">Full Site</button>
+                            <button type="button" data-site-preset="compact">Compact</button>
+                            <button type="button" data-site-preset="l_site">L-Parcel</button>
+                            <button type="button" data-site-preset="trapezoid">Trapezoid</button>
+                            <button type="button" id="pl-reseed" title="Randomize architectural &amp; park layout variation">Shuffle Seed</button>
+                        </div>
+                        <div class="pl-fields-2">
+                            <label class="pl-field">
+                                <span>Road Layout</span>
+                                <select data-pl-cfg="layoutMode">
+                                    <option value="grid">Orthogonal Grid</option>
+                                    <option value="spine">Boulevard Spine</option>
+                                    <option value="radial">Radial + Ring</option>
+                                    <option value="organic">Organic Curved</option>
+                                    <option value="existing">Use Existing Model Roads</option>
+                                </select>
+                            </label>
+                            <label class="pl-field">
+                                <span>Intersections</span>
+                                <select id="pl-junction-style">
+                                    <option value="Auto">Auto (Smart)</option>
+                                    <option value="Fillet">Curb Fillet</option>
+                                    <option value="Roundabout">Roundabout</option>
+                                    <option value="Raised Table">Raised Table</option>
+                                </select>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="pl-card">
+                        <div class="pl-card-head">Block &amp; Street Geometry</div>
+                        <div class="pl-sliders-2">
+                            <label class="pl-slider">
+                                <span>Block Width <b data-pl-val="blockWidth">96 m</b></span>
+                                <input type="range" min="55" max="150" step="2" value="96" data-pl-cfg="blockWidth">
+                            </label>
+                            <label class="pl-slider">
+                                <span>Block Depth <b data-pl-val="blockDepth">78 m</b></span>
+                                <input type="range" min="48" max="130" step="2" value="78" data-pl-cfg="blockDepth">
+                            </label>
+                            <label class="pl-slider">
+                                <span>Street Angle <b data-pl-val="gridAngleDeg">0°</b></span>
+                                <input type="range" min="-45" max="45" step="5" value="0" data-pl-cfg="gridAngleDeg">
+                            </label>
+                            <label class="pl-slider">
+                                <span>Arterial Width <b data-pl-val="arterialWidth">14.0 m</b></span>
+                                <input type="range" min="10" max="20" step="0.5" value="14" data-pl-cfg="arterialWidth">
+                            </label>
+                            <label class="pl-slider">
+                                <span>Local Width <b data-pl-val="localWidth">8.5 m</b></span>
+                                <input type="range" min="6" max="13" step="0.5" value="8.5" data-pl-cfg="localWidth">
+                            </label>
+                            <label class="pl-slider">
+                                <span>Open Space / Park <b data-pl-val="targetParkPct">16%</b></span>
+                                <input type="range" min="0" max="45" step="2" value="16" data-pl-cfg="targetParkPct">
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="pl-card">
+                        <div class="pl-card-head">Zoning Compliance</div>
+                        <div id="planner-compliance-list" class="planner-compliance"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: ZONING & MASSING -->
+            <div class="planner-pane hidden" data-planner-pane="zoning">
+                <div class="planner-grid">
+                    <div class="pl-card">
+                        <div class="pl-card-head">Primary Typology &amp; 3D Block Zone Painter</div>
+                        <div class="pl-fields-2">
+                            <label class="pl-field">
+                                <span>Primary Typology</span>
+                                <select data-pl-cfg="primaryZone">
+                                    <option value="mixed_midrise">Mixed-Use Mid-Rise</option>
+                                    <option value="wrap_multifamily">Wrap Multifamily (5-over-1)</option>
+                                    <option value="podium_tower">High-Rise Podium + Tower</option>
+                                    <option value="townhomes">Townhomes / Rowhouses</option>
+                                    <option value="single_family">Single-Family Villas</option>
+                                    <option value="industrial">Industrial / Logistics</option>
+                                    <option value="civic_campus">Civic &amp; Campus District</option>
+                                    <option value="park">Park &amp; Open Space</option>
+                                    <option value="parking_deck">Structured Parking Deck</option>
+                                </select>
+                            </label>
+                            <label class="pl-field">
+                                <span>Parking Strategy</span>
+                                <select data-pl-cfg="parkingType">
+                                    <option value="podium">Podium / Structured</option>
+                                    <option value="underground">Underground Garage</option>
+                                    <option value="surface">Surface Lots</option>
+                                </select>
+                            </label>
+                        </div>
+                        <div class="planner-brush-bar" aria-label="Click-to-Zone Block Brush">
+                            <button type="button" data-paint-zone="mixed_midrise">Mixed-Use</button>
+                            <button type="button" data-paint-zone="wrap_multifamily">Wrap Apt</button>
+                            <button type="button" data-paint-zone="podium_tower">High-Rise</button>
+                            <button type="button" data-paint-zone="townhomes">Townhomes</button>
+                            <button type="button" data-paint-zone="single_family">Villas</button>
+                            <button type="button" data-paint-zone="industrial">Industrial</button>
+                            <button type="button" data-paint-zone="civic_campus">Civic</button>
+                            <button type="button" data-paint-zone="park" class="active">Park</button>
+                            <button type="button" data-paint-zone="parking_deck">Parking</button>
+                            <button type="button" id="pl-clear-overrides" class="pl-btn-muted">Reset Blocks</button>
+                        </div>
+                    </div>
+
+                    <div class="pl-card">
+                        <div class="pl-card-head">Envelope, Setbacks &amp; Caps</div>
+                        <div class="pl-sliders-2">
+                            <label class="pl-slider">
+                                <span>Target Floors <b data-pl-val="targetFloors">6 fl</b></span>
+                                <input type="range" min="1" max="24" step="1" value="6" data-pl-cfg="targetFloors">
+                            </label>
+                            <label class="pl-slider">
+                                <span>Max Coverage <b data-pl-val="maxCoveragePct">55%</b></span>
+                                <input type="range" min="20" max="80" step="2" value="55" data-pl-cfg="maxCoveragePct">
+                            </label>
+                            <label class="pl-slider">
+                                <span>Front Setback <b data-pl-val="frontSetback">4.0 m</b></span>
+                                <input type="range" min="1" max="12" step="0.5" value="4" data-pl-cfg="frontSetback">
+                            </label>
+                            <label class="pl-slider">
+                                <span>Parking Ratio <b data-pl-val="parkingRatio">1.15</b></span>
+                                <input type="range" min="0.4" max="2.2" step="0.05" value="1.15" data-pl-cfg="parkingRatio">
+                            </label>
+                            <label class="pl-slider">
+                                <span>FAR Cap <b data-pl-val="maxFarCap">3.00</b></span>
+                                <input type="range" min="0.5" max="8.0" step="0.25" value="3.0" data-pl-cfg="maxFarCap">
+                            </label>
+                            <label class="pl-slider">
+                                <span>Max Height Cap <b data-pl-val="maxHeightFloorsCap">16 fl</b></span>
+                                <input type="range" min="2" max="30" step="1" value="16" data-pl-cfg="maxHeightFloorsCap">
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="pl-card">
+                        <div class="pl-card-head">Residential Unit Mix</div>
+                        <div class="pl-sliders-2">
+                            <label class="pl-slider">
+                                <span>Studio <b data-pl-val="mixStudio">20%</b></span>
+                                <input type="range" min="0" max="60" step="5" value="20" data-pl-cfg="mixStudio">
+                            </label>
+                            <label class="pl-slider">
+                                <span>1-Bed <b data-pl-val="mix1Bed">45%</b></span>
+                                <input type="range" min="0" max="70" step="5" value="45" data-pl-cfg="mix1Bed">
+                            </label>
+                            <label class="pl-slider">
+                                <span>2-Bed <b data-pl-val="mix2Bed">25%</b></span>
+                                <input type="range" min="0" max="60" step="5" value="25" data-pl-cfg="mix2Bed">
+                            </label>
+                            <label class="pl-slider">
+                                <span>3-Bed <b data-pl-val="mix3Bed">10%</b></span>
+                                <input type="range" min="0" max="50" step="5" value="10" data-pl-cfg="mix3Bed">
+                            </label>
+                            <label class="pl-slider">
+                                <span>Avg Unit Area <b data-pl-val="avgUnitSizeM2">74 m²</b></span>
+                                <input type="range" min="48" max="135" step="2" value="74" data-pl-cfg="avgUnitSizeM2">
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 3: LIVE FINANCIAL PRO FORMA -->
+            <div class="planner-pane hidden" data-planner-pane="proforma">
+                <div class="planner-pf-layout">
+                    <div class="pl-card pl-pf-inputs">
+                        <div class="pl-card-head">Deal Assumptions (Live-Linked)</div>
+                        <div class="pl-sliders-2">
+                            <label class="pl-slider">
+                                <span>Land ($/m²) <b data-pl-val="landCostPerM2">$420</b></span>
+                                <input type="range" min="100" max="2000" step="20" value="420" data-pl-cfg="landCostPerM2">
+                            </label>
+                            <label class="pl-slider">
+                                <span>Hard Cost ($/m²) <b data-pl-val="hardCostPerM2">$2,250</b></span>
+                                <input type="range" min="1000" max="4500" step="50" value="2250" data-pl-cfg="hardCostPerM2">
+                            </label>
+                            <label class="pl-slider">
+                                <span>Soft Costs <b data-pl-val="softCostPct">18%</b></span>
+                                <input type="range" min="8" max="32" step="1" value="18" data-pl-cfg="softCostPct">
+                            </label>
+                            <label class="pl-slider">
+                                <span>Rent ($/m²/mo) <b data-pl-val="rentPerM2Mo">$24.0</b></span>
+                                <input type="range" min="10" max="55" step="0.5" value="24" data-pl-cfg="rentPerM2Mo">
+                            </label>
+                            <label class="pl-slider">
+                                <span>OpEx Ratio <b data-pl-val="opexPct">32%</b></span>
+                                <input type="range" min="18" max="50" step="1" value="32" data-pl-cfg="opexPct">
+                            </label>
+                            <label class="pl-slider">
+                                <span>Exit Cap Rate <b data-pl-val="capRatePct">5.5%</b></span>
+                                <input type="range" min="3.5" max="9.0" step="0.1" value="5.5" data-pl-cfg="capRatePct">
+                            </label>
+                        </div>
+                        <div class="pl-export-row">
+                            <button type="button" id="pl-export-csv" class="cad-btn-primary">Export Pro Forma CSV</button>
+                            <button type="button" id="pl-export-geojson">Export Masterplan GeoJSON</button>
+                        </div>
+                    </div>
+                    <div id="planner-proforma-scorecard" class="planner-scorecard"></div>
+                </div>
+            </div>
+
+            <!-- TAB 4: MULTI-SCHEME COMPARISON -->
+            <div class="planner-pane hidden" data-planner-pane="schemes">
+                <div id="planner-schemes-table" class="planner-schemes-wrap"></div>
+            </div>
+        </div>
+    </section>
+
+    <script type="module" src="app.js?v=0.8.80"></script>
 </body>
 </html>

@@ -126,7 +126,7 @@ function getSignTexture(kind) {
       ctx.fill();
     }
   } else if (kind === 'yield') {
-    // Inverted red-bordered white triangle (Yol Ver).
+    // Inverted red-bordered white yield triangle.
     ctx.fillStyle = '#ffffff';
     ctx.strokeStyle = '#dc2626';
     ctx.lineWidth = 14;
@@ -139,7 +139,7 @@ function getSignTexture(kind) {
     ctx.fill();
     ctx.stroke();
   } else if (kind === 'crosswalk') {
-    // Blue square Turkish/European pedestrian crossing sign.
+    // Blue square pedestrian crossing sign.
     ctx.fillStyle = '#0f56b3';
     ctx.fillRect(6, 6, 116, 116);
     ctx.strokeStyle = '#ffffff';
@@ -178,7 +178,7 @@ function getSignTexture(kind) {
       ctx.fill();
     }
   } else if (kind === 'bus') {
-    // Transit stop totem sign (D / Bus).
+    // Transit stop totem sign (B / Bus).
     ctx.fillStyle = '#0b4f8a';
     ctx.fillRect(8, 8, 112, 112);
     ctx.strokeStyle = '#ffffff';
@@ -188,7 +188,7 @@ function getSignTexture(kind) {
     ctx.font = 'bold 64px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('D', 64, 68);
+    ctx.fillText('B', 64, 68);
   }
 
   const tex = new THREE.CanvasTexture(c);
@@ -701,6 +701,18 @@ export function buildProceduralStreetscape(targetGroup, roadNetworkCache, existi
   }
 
   // --- 2. Intersections: Animated Traffic Signals, Roundabout Lights, Signage & Safety Bollards ---
+  const armFrameFor = roadNetworkCache?.armFrameFor || null;
+  const mouthFrame = (arm, jn) => {
+    const custom = armFrameFor ? armFrameFor(arm, jn) : null;
+    if (custom) return custom;
+    return {
+      mx: jn.x + arm.ux * arm.clear,
+      mz: jn.z + arm.uz * arm.clear,
+      ux: arm.ux,
+      uz: arm.uz
+    };
+  };
+
   for (const jn of junctionNodes) {
     const isRoundabout = jn.kind === 'roundabout' && jn.roundabout;
     const isSignalized =
@@ -713,15 +725,15 @@ export function buildProceduralStreetscape(targetGroup, roadNetworkCache, existi
       hasActiveSignals = true;
       for (const arm of jn.arms) {
         // Place cantilever traffic signal on incoming drivers' right-hand sidewalk
-        // just behind the crosswalk / stop line.
-        const lx = arm.uz;
-        const lz = -arm.ux;
-        const setback = arm.clear + 0.9;
+        // just behind the crosswalk / stop line, anchored to the exact curved mouth.
+        const mf = mouthFrame(arm, jn);
+        const lx = mf.uz;
+        const lz = -mf.ux;
         const latOff = arm.halfWidth + (arm.curbWidth || 0.2) + 0.55;
-        const px = jn.x + arm.ux * setback + lx * latOff;
-        const pz = jn.z + arm.uz * setback + lz * latOff;
-        const yaw = Math.atan2(arm.ux, arm.uz);
-        const phaseKey = Math.abs(arm.ux) >= Math.abs(arm.uz) ? 'phaseA' : 'phaseB';
+        const px = mf.mx + mf.ux * 0.9 + lx * latOff;
+        const pz = mf.mz + mf.uz * 0.9 + lz * latOff;
+        const yaw = Math.atan2(mf.ux, mf.uz);
+        const phaseKey = Math.abs(mf.ux) >= Math.abs(mf.uz) ? 'phaseA' : 'phaseB';
         placeClone(phaseKey === 'phaseA' ? signalPhaseA : signalPhaseB, px, walkY(px, pz), pz, yaw);
       }
     }
@@ -754,41 +766,43 @@ export function buildProceduralStreetscape(targetGroup, roadNetworkCache, existi
       // plus high-visibility yellow/black chevron boards inside the central island.
       if (showSigns && signRoundabout && signYield && signChevron) {
         for (const arm of jn.arms) {
-          const lx = arm.uz;
-          const lz = -arm.ux;
+          const mf = mouthFrame(arm, jn);
+          const lx = mf.uz;
+          const lz = -mf.ux;
           const latOff = arm.halfWidth + (arm.curbWidth || 0.2) + 0.52;
-          const yaw = Math.atan2(arm.ux, arm.uz);
+          const yaw = Math.atan2(mf.ux, mf.uz);
 
           // Yield + Roundabout sign at entry flare on incoming right sidewalk.
-          const sx = jn.x + arm.ux * (arm.clear + 1.0) + lx * latOff;
-          const sz = jn.z + arm.uz * (arm.clear + 1.0) + lz * latOff;
+          const sx = mf.mx + mf.ux * 1.0 + lx * latOff;
+          const sz = mf.mz + mf.uz * 1.0 + lz * latOff;
           placeClone(signYield, sx, walkY(sx, sz), sz, yaw);
 
-          const rxSign = jn.x + arm.ux * (arm.clear + 5.6) + lx * latOff;
-          const rzSign = jn.z + arm.uz * (arm.clear + 5.6) + lz * latOff;
+          const rxSign = mf.mx + mf.ux * 5.6 + lx * latOff;
+          const rzSign = mf.mz + mf.uz * 5.6 + lz * latOff;
           placeClone(signRoundabout, rxSign, walkY(rxSign, rzSign), rzSign, yaw);
 
           // Central island chevron facing directly toward approaching arm.
           const rChev = Math.max(1.2, islandRadius - 0.85);
           const cx = jn.x + arm.ux * rChev;
           const cz = jn.z + arm.uz * rChev;
-          placeClone(signChevron, cx, baseRoadY(cx, cz) + 0.22, cz, yaw);
+          placeClone(signChevron, cx, baseRoadY(cx, cz) + 0.22, cz, Math.atan2(arm.ux, arm.uz));
         }
       }
     } else if (showSigns && signCrosswalk && jn.degree >= 3 && !isSignalized) {
       // Crosswalk blue signs on non-signalized T/local junctions.
       for (const arm of jn.arms) {
-        const lx = arm.uz;
-        const lz = -arm.ux;
-        const px = jn.x + arm.ux * (arm.clear + 3.2) + lx * (arm.halfWidth + 0.65);
-        const pz = jn.z + arm.uz * (arm.clear + 3.2) + lz * (arm.halfWidth + 0.65);
-        placeClone(signCrosswalk, px, walkY(px, pz), pz, Math.atan2(arm.ux, arm.uz));
+        const mf = mouthFrame(arm, jn);
+        const lx = mf.uz;
+        const lz = -mf.ux;
+        const px = mf.mx + mf.ux * 3.2 + lx * (arm.halfWidth + 0.65);
+        const pz = mf.mz + mf.uz * 3.2 + lz * (arm.halfWidth + 0.65);
+        placeClone(signCrosswalk, px, walkY(px, pz), pz, Math.atan2(mf.ux, mf.uz));
       }
     }
 
     // Pedestrian safety bollards hugging curved filleted junction corners.
     if (showSigns) {
-      const { cornerCurves } = sampleJunctionPerimeter(jn);
+      const { cornerCurves } = sampleJunctionPerimeter(jn, { armFrameFor });
       for (const cc of cornerCurves) {
         if (cc.isStraight || cc.points.length < 4) continue;
         const pts = cc.points;

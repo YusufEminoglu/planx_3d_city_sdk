@@ -32,14 +32,27 @@ export class StripMesh {
     const n = Math.min(rowA.length, rowB.length);
     if (n < 2) return;
     const base = this.pos.length / 3;
+    const isHorizontal = facing === UP || (Math.abs(facing[0]) < 1e-6 && facing[1] > 0.99 && Math.abs(facing[2]) < 1e-6);
     let flip = false;
-    for (let i = 0; i < n - 1; i++) {
-      const a = rowA[i], b = rowB[i], c = rowA[i + 1];
-      const ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2];
-      const vx = b[0] - a[0], vy = b[1] - a[1], vz = b[2] - a[2];
-      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-      const d = nx * facing[0] + ny * facing[1] + nz * facing[2];
-      if (Math.abs(d) > 1e-9) { flip = d < 0; break; }
+    if (isHorizontal) {
+      let sumD = 0;
+      for (let i = 0; i < n - 1; i++) {
+        const a = rowA[i], b = rowB[i], c = rowA[i + 1];
+        const ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2];
+        const vx = b[0] - a[0], vy = b[1] - a[1], vz = b[2] - a[2];
+        const ny = uz * vx - ux * vz;
+        sumD += ny;
+      }
+      if (Math.abs(sumD) > 1e-9) flip = sumD < 0;
+    } else {
+      for (let i = 0; i < n - 1; i++) {
+        const a = rowA[i], b = rowB[i], c = rowA[i + 1];
+        const ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2];
+        const vx = b[0] - a[0], vy = b[1] - a[1], vz = b[2] - a[2];
+        const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        const d = nx * facing[0] + ny * facing[1] + nz * facing[2];
+        if (Math.abs(d) > 1e-9) { flip = d < 0; break; }
+      }
     }
     for (let i = 0; i < n; i++) {
       for (const [row, uvs, ex] of [[rowA, uvA, extraA], [rowB, uvB, extraB]]) {
@@ -49,10 +62,26 @@ export class StripMesh {
         if (ex) for (const [name, values] of Object.entries(ex)) this.extra[name].data.push(...values[i]);
       }
     }
+    const emitQuadTri = (ia, ib, ic) => {
+      const pa = this.pos[ia * 3], pya = this.pos[ia * 3 + 1], pza = this.pos[ia * 3 + 2];
+      const pb = this.pos[ib * 3], pyb = this.pos[ib * 3 + 1], pzb = this.pos[ib * 3 + 2];
+      const pc = this.pos[ic * 3], pyc = this.pos[ic * 3 + 1], pzc = this.pos[ic * 3 + 2];
+      const ux = pb - pa, uy = pyb - pya, uz = pzb - pza;
+      const vx = pc - pa, vy = pyc - pya, vz = pzc - pza;
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      if (nx * nx + ny * ny + nz * nz < 1e-8) return;
+      if (isHorizontal && ny < 0) this.idx.push(ia, ic, ib);
+      else this.idx.push(ia, ib, ic);
+    };
     for (let i = 0; i < n - 1; i++) {
       const a = base + i * 2, b = a + 1, c = a + 2, d = a + 3;
-      if (flip) this.idx.push(a, b, c, c, b, d);
-      else this.idx.push(a, c, b, c, d, b);
+      if (flip) {
+        emitQuadTri(a, b, c);
+        emitQuadTri(c, b, d);
+      } else {
+        emitQuadTri(a, c, b);
+        emitQuadTri(c, d, b);
+      }
     }
   }
 
@@ -63,6 +92,8 @@ export class StripMesh {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
     const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    // Skip zero-area collinear slivers so Float32 rounding never produces flipped normals.
+    if (nx * nx + ny * ny + nz * nz < 1e-6) return;
     const d = nx * facing[0] + ny * facing[1] + nz * facing[2];
     const base = this.pos.length / 3;
     const verts = [[a, uvA, exA], [b, uvB, exB], [c, uvC, exC]];
@@ -182,7 +213,7 @@ export function resolveRoadProfile({ feature, settings, mappedWidthField, modeTe
   const curbWidth = CURB_WIDTH_DEFAULT;
   const gutterWidth = Math.min(GUTTER_WIDTH_DEFAULT, halfWidth * 0.14);
 
-  // Landscaped central median (refüj) on wide two-way arterials / boulevards.
+  // Landscaped central median on wide two-way arterials / boulevards.
   let medianHalfWidth = 0;
   const mediansEnabled = settings.roadMedians !== false && profileMode !== 'Standard';
   if (mediansEnabled && !oneway && allowsCars) {
@@ -192,7 +223,7 @@ export function resolveRoadProfile({ feature, settings, mappedWidthField, modeTe
     }
   }
 
-  // Landscaped planting verge (yeşil bant) between granite curb and paved sidewalk.
+  // Landscaped planting verge between granite curb and paved sidewalk.
   let vergeWidth = 0;
   const vergeEnabled = settings.roadVerge !== false && profileMode !== 'Standard';
   if (vergeEnabled) {
@@ -255,7 +286,7 @@ function shortestAngleDiff(from, to) {
  *   - armMouths: per arm, { left: [x,z], mid: [x,z], right: [x,z], arm }
  *   - cornerCurves: per corner, { corner, armA, armB, isStraight, points: [{ x, z, nx, nz, t, concaveRadius }] }
  */
-export function sampleJunctionPerimeter(jn) {
+export function sampleJunctionPerimeter(jn, { armFrameFor = null } = {}) {
   const arms = jn.arms;
   const n = arms.length;
   const perimeter = [];
@@ -270,15 +301,26 @@ export function sampleJunctionPerimeter(jn) {
 
   for (let i = 0; i < n; i++) {
     const arm = arms[i];
-    const [rx, rz] = rightNormal(arm.ux, arm.uz);
-    const mx = jn.x + arm.ux * arm.clear;
-    const mz = jn.z + arm.uz * arm.clear;
+    const straightMx = jn.x + arm.ux * arm.clear;
+    const straightMz = jn.z + arm.uz * arm.clear;
+    const custom = armFrameFor ? armFrameFor(arm, jn) : null;
+    const ux = custom ? custom.ux : arm.ux;
+    const uz = custom ? custom.uz : arm.uz;
+    const mx = custom ? custom.mx : straightMx;
+    const mz = custom ? custom.mz : straightMz;
+    const [rx, rz] = rightNormal(ux, uz);
     const lx = mx - rx * arm.halfWidth;
     const lz = mz - rz * arm.halfWidth;
     const rrx = mx + rx * arm.halfWidth;
     const rrz = mz + rz * arm.halfWidth;
+    const mouthShift = Math.hypot(mx - straightMx, mz - straightMz) + Math.hypot(ux - arm.ux, uz - arm.uz) * arm.halfWidth;
     armMouths.push({
       arm,
+      ux,
+      uz,
+      rx,
+      rz,
+      mouthShift,
       left: [lx, lz],
       mid: [mx, mz],
       right: [rrx, rrz]
@@ -303,9 +345,10 @@ export function sampleJunctionPerimeter(jn) {
     }
 
     // 2. Walk along corner[i] from armA right curb (mouthA.right) to armB left curb (mouthB.left).
-    const [nAx, nAz] = rightNormal(armA.ux, armA.uz);
-    const nBx = armB.uz;
-    const nBz = -armB.ux;
+    const nAx = mouthA.rx;
+    const nAz = mouthA.rz;
+    const nBx = -mouthB.rx;
+    const nBz = -mouthB.rz;
     const curvePts = [];
     const addCornerPt = (x, z, nx, nz, concaveRadius = Infinity) => {
       const prev = curvePts[curvePts.length - 1];
@@ -315,15 +358,88 @@ export function sampleJunctionPerimeter(jn) {
       pushPerim(x, z);
     };
 
+    const emitTangentBezier = (p0x, p0z, p3x, p3z, uAx, uAz, uBx, uBz, fallbackQx, fallbackQz, isConcave) => {
+      const chord = Math.hypot(p3x - p0x, p3z - p0z);
+      const den = uAx * uBz - uAz * uBx;
+      let qx = fallbackQx;
+      let qz = fallbackQz;
+      let usedRayHit = false;
+      if (Math.abs(den) > 0.08) {
+        const dx = p3x - p0x;
+        const dz = p3z - p0z;
+        // Solve p0 - kA * uA = p3 - kB * uB  =>  (-uA)*kA + uB*kB = p3 - p0
+        const kA = -(dx * uBz - dz * uBx) / den;
+        const kB = -(dx * uAz - dz * uAx) / den;
+        const maxK = Math.max(chord * 1.4, 24);
+        if (kA > 0.1 && kB > 0.1 && kA < maxK && kB < maxK) {
+          qx = p0x - uAx * kA;
+          qz = p0z - uAz * kA;
+          usedRayHit = true;
+        }
+      }
+      let p1x, p1z, p2x, p2z;
+      const minH = Math.min(chord * 0.28, 3.2);
+      const maxH = Math.max(minH, Math.min(chord * 0.68, 14.0));
+      if (usedRayHit) {
+        const dA = Math.hypot(qx - p0x, qz - p0z);
+        const dB = Math.hypot(qx - p3x, qz - p3z);
+        const hA = Math.max(minH, Math.min(maxH, dA * 0.5523));
+        const hB = Math.max(minH, Math.min(maxH, dB * 0.5523));
+        p1x = p0x - uAx * hA;
+        p1z = p0z - uAz * hA;
+        p2x = p3x - uBx * hB;
+        p2z = p3z - uBz * hB;
+      } else if (qx !== undefined && qz !== undefined) {
+        const k = 0.5523;
+        p1x = p0x + (qx - p0x) * k;
+        p1z = p0z + (qz - p0z) * k;
+        p2x = p3x + (qx - p3x) * k;
+        p2z = p3z + (qz - p3z) * k;
+      } else {
+        const hLen = Math.max(minH, Math.min(chord * 0.38, 8.0));
+        p1x = p0x - uAx * hLen;
+        p1z = p0z - uAz * hLen;
+        p2x = p3x - uBx * hLen;
+        p2z = p3z - uBz * hLen;
+      }
+      const segs = Math.max(8, Math.min(16, Math.ceil(chord / 1.0)));
+      for (let s = 0; s <= segs; s++) {
+        const t = s / segs;
+        const mt = 1 - t;
+        const px = mt ** 3 * p0x + 3 * mt * mt * t * p1x + 3 * mt * t * t * p2x + t ** 3 * p3x;
+        const pz = mt ** 3 * p0z + 3 * mt * mt * t * p1z + 3 * mt * t * t * p2z + t ** 3 * p3z;
+        const dx = 3 * mt * mt * (p1x - p0x) + 6 * mt * t * (p2x - p1x) + 3 * t * t * (p3x - p2x);
+        const dz = 3 * mt * mt * (p1z - p0z) + 6 * mt * t * (p2z - p1z) + 3 * t * t * (p3z - p2z);
+        let nx = dz;
+        let nz = -dx;
+        if (s === 0) { nx = nAx; nz = nAz; }
+        else if (s === segs) { nx = nBx; nz = nBz; }
+        // Approximate curvature radius for concave corners so sidewalk offsets never self-fold.
+        let rCurv = Infinity;
+        if (isConcave && s > 0 && s < segs) {
+          const ddx = 6 * mt * (p2x - 2 * p1x + p0x) + 6 * t * (p3x - 2 * p2x + p1x);
+          const ddz = 6 * mt * (p2z - 2 * p1z + p0z) + 6 * t * (p3z - 2 * p2z + p1z);
+          const speed = Math.hypot(dx, dz);
+          const cross = Math.abs(dx * ddz - dz * ddx);
+          if (cross > 1e-4 && speed > 1e-4) {
+            rCurv = Math.max(1.2, (speed * speed * speed) / cross);
+          }
+        }
+        addCornerPt(px, pz, nx, nz, rCurv);
+      }
+    };
+
     if (!corner || corner.kind === 'straight') {
-      const steps = 4;
-      const nx = nAx + nBx;
-      const nz = nAz + nBz;
+      const steps = 6;
+      const ex = mouthB.left[0] - mouthA.right[0];
+      const ez = mouthB.left[1] - mouthA.right[1];
+      const nx = ez || (nAx + nBx);
+      const nz = -ex || (nAz + nBz);
       for (let s = 0; s <= steps; s++) {
         const f = s / steps;
         addCornerPt(
-          mouthA.right[0] + (mouthB.left[0] - mouthA.right[0]) * f,
-          mouthA.right[1] + (mouthB.left[1] - mouthA.right[1]) * f,
+          mouthA.right[0] + ex * f,
+          mouthA.right[1] + ez * f,
           nx,
           nz,
           Infinity
@@ -332,49 +448,48 @@ export function sampleJunctionPerimeter(jn) {
       finalizeCurveParams(curvePts);
       cornerCurves.push({ corner, armA, armB, isStraight: true, points: curvePts });
     } else if (corner.kind === 'fillet') {
-      // Straight lead-in if armA.clear > corner.sA.
-      addCornerPt(mouthA.right[0], mouthA.right[1], nAx, nAz, Infinity);
-      if (armA.clear > corner.sA + 0.08) {
-        addCornerPt(corner.tAx, corner.tAz, nAx, nAz, corner.radius);
-      }
-      // Circular fillet arc sweeping decreasing angle by (PI - delta).
-      const sweep = Math.max(0.05, Math.PI - corner.delta);
-      const segs = Math.max(6, Math.min(14, Math.ceil((sweep * corner.radius) / 0.85)));
-      for (let s = 1; s <= segs; s++) {
-        const ang = corner.startAngle - (sweep * s) / segs;
-        const px = corner.cx + Math.cos(ang) * corner.radius;
-        const pz = corner.cz + Math.sin(ang) * corner.radius;
-        // Outward normal points from arc toward fillet center C (into sidewalk).
-        addCornerPt(px, pz, corner.cx - px, corner.cz - pz, corner.radius);
-      }
-      // Straight lead-out if armB.clear > corner.sB.
-      if (armB.clear > corner.sB + 0.08) {
-        addCornerPt(mouthB.left[0], mouthB.left[1], nBx, nBz, Infinity);
+      const curvedMouth = mouthA.mouthShift > 0.14 || mouthB.mouthShift > 0.14;
+      if (curvedMouth) {
+        emitTangentBezier(
+          mouthA.right[0], mouthA.right[1],
+          mouthB.left[0], mouthB.left[1],
+          mouthA.ux, mouthA.uz,
+          mouthB.ux, mouthB.uz,
+          undefined, undefined,
+          true
+        );
+      } else {
+        // Straight lead-in if armA.clear > corner.sA.
+        addCornerPt(mouthA.right[0], mouthA.right[1], nAx, nAz, Infinity);
+        if (armA.clear > corner.sA + 0.08) {
+          addCornerPt(corner.tAx, corner.tAz, nAx, nAz, corner.radius);
+        }
+        // Circular fillet arc sweeping decreasing angle by (PI - delta).
+        const sweep = Math.max(0.05, Math.PI - corner.delta);
+        const segs = Math.max(6, Math.min(14, Math.ceil((sweep * corner.radius) / 0.85)));
+        for (let s = 1; s <= segs; s++) {
+          const ang = corner.startAngle - (sweep * s) / segs;
+          const px = corner.cx + Math.cos(ang) * corner.radius;
+          const pz = corner.cz + Math.sin(ang) * corner.radius;
+          // Outward normal points from arc toward fillet center C (into sidewalk).
+          addCornerPt(px, pz, corner.cx - px, corner.cz - pz, corner.radius);
+        }
+        // Straight lead-out if armB.clear > corner.sB.
+        if (armB.clear > corner.sB + 0.08) {
+          addCornerPt(mouthB.left[0], mouthB.left[1], nBx, nBz, Infinity);
+        }
       }
       finalizeCurveParams(curvePts);
       cornerCurves.push({ corner, armA, armB, isStraight: false, points: curvePts });
     } else if (corner.kind === 'outer') {
-      // Reflex outer bend: smooth cubic Bezier tangent to both outer curbs.
-      const p0x = mouthA.right[0], p0z = mouthA.right[1];
-      const p3x = mouthB.left[0], p3z = mouthB.left[1];
-      const qx = corner.qx ?? (p0x + p3x) * 0.5;
-      const qz = corner.qz ?? (p0z + p3z) * 0.5;
-      const k = 0.5523;
-      const p1x = p0x + (qx - p0x) * k;
-      const p1z = p0z + (qz - p0z) * k;
-      const p2x = p3x + (qx - p3x) * k;
-      const p2z = p3z + (qz - p3z) * k;
-      const segs = 12;
-      for (let s = 0; s <= segs; s++) {
-        const t = s / segs;
-        const mt = 1 - t;
-        const px = mt ** 3 * p0x + 3 * mt * mt * t * p1x + 3 * mt * t * t * p2x + t ** 3 * p3x;
-        const pz = mt ** 3 * p0z + 3 * mt * mt * t * p1z + 3 * mt * t * t * p2z + t ** 3 * p3z;
-        const dx = 3 * mt * mt * (p1x - p0x) + 6 * mt * t * (p2x - p1x) + 3 * t * t * (p3x - p2x);
-        const dz = 3 * mt * mt * (p1z - p0z) + 6 * mt * t * (p2z - p1z) + 3 * t * t * (p3z - p2z);
-        // Left normal (dz, -dx) points strictly outward into the sidewalk.
-        addCornerPt(px, pz, dz, -dx, Infinity);
-      }
+      emitTangentBezier(
+        mouthA.right[0], mouthA.right[1],
+        mouthB.left[0], mouthB.left[1],
+        mouthA.ux, mouthA.uz,
+        mouthB.ux, mouthB.uz,
+        corner.qx, corner.qz,
+        false
+      );
       finalizeCurveParams(curvePts);
       cornerCurves.push({ corner, armA, armB, isStraight: false, points: curvePts });
     } else if (corner.kind === 'roundabout') {
@@ -382,7 +497,7 @@ export function sampleJunctionPerimeter(jn) {
       const fB = corner.flareB;
       const outerR = corner.radius;
       addCornerPt(mouthA.right[0], mouthA.right[1], nAx, nAz, Infinity);
-      if (armA.clear > fA.sAlong + 0.08) {
+      if (armA.clear > fA.sAlong + 0.08 || mouthA.mouthShift > 0.14) {
         addCornerPt(fA.tCurbX, fA.tCurbZ, nAx, nAz, fA.radius);
       }
       // Entry flare arc from curb to roundabout circle.
@@ -412,7 +527,7 @@ export function sampleJunctionPerimeter(jn) {
         const pz = fB.cz + Math.sin(ang) * fB.radius;
         addCornerPt(px, pz, fB.cx - px, fB.cz - pz, fB.radius);
       }
-      if (armB.clear > fB.sAlong + 0.08) {
+      if (armB.clear > fB.sAlong + 0.08 || mouthB.mouthShift > 0.14) {
         addCornerPt(mouthB.left[0], mouthB.left[1], nBx, nBz, Infinity);
       }
       finalizeCurveParams(curvePts);
@@ -453,7 +568,8 @@ export function buildJunctionGeometries(
     roadLift,
     tile = ASPHALT_TILE_M,
     roadColor = new THREE.Color(0x6b7280),
-    showRoads = true
+    showRoads = true,
+    armFrameFor = null
   }
 ) {
   const apron = new StripMesh([['aJunction', 4]]);
@@ -475,7 +591,7 @@ export function buildJunctionGeometries(
   const turfCenter = new THREE.Color(0x6da15c);
 
   for (const jn of junctionNodes) {
-    const { perimeter, armMouths } = sampleJunctionPerimeter(jn);
+    const { perimeter, armMouths } = sampleJunctionPerimeter(jn, { armFrameFor });
     if (perimeter.length < 3) continue;
 
     if (jn.kind === 'roundabout' && jn.roundabout) {
@@ -572,8 +688,9 @@ export function buildJunctionGeometries(
       curb.strip(apronOuterBase, apronOuter, UP, curbDark);
       cobble.strip(apronInner, apronOuter, UP, cobbleColor, uvAIn, uvAOut);
 
-      // Central island granite curb wall + top stone.
-      curb.strip(curbWallBot, curbLipOut, [1, 0.2, 0], curbColor);
+      // Central island granite curb wall + top stone (exact outward radial normal for seg 0).
+      const wallMidAng = Math.PI / ringSegs;
+      curb.strip(curbWallBot, curbLipOut, [Math.cos(wallMidAng), 0, Math.sin(wallMidAng)], curbColor);
       curb.strip(curbLipOut, curbLipIn, UP, curbColor);
 
       // Gently domed green turf central island.
@@ -583,7 +700,7 @@ export function buildJunctionGeometries(
         turf.tri(turfMidRing[s], turfMidRing[s + 1], centerPt, UP, turfCenter, uvT[s], uvT[s + 1], [0.5, 0.5]);
       }
 
-      // 3. Triangular curbed splitter islands (ayırıcı adalar) on wide arms.
+      // 3. Triangular curbed splitter islands on wide arms.
       for (const arm of jn.arms) {
         if (arm.halfWidth < 4.3 || arm.clear < outerRadius + 1.8) continue;
         const sStart = outerRadius + 0.55;
@@ -599,6 +716,8 @@ export function buildJunctionGeometries(
           [jn.x + arm.ux * (sEnd + 0.35), jn.z + arm.uz * (sEnd + 0.35)],
           [jn.x + arm.ux * sEnd - rx * wFar, jn.z + arm.uz * sEnd - rz * wFar]
         ];
+        const cxS = pts2d.reduce((acc, p) => acc + p[0], 0) / pts2d.length;
+        const czS = pts2d.reduce((acc, p) => acc + p[1], 0) / pts2d.length;
         const bot = [];
         const top = [];
         for (let k = 0; k <= pts2d.length; k++) {
@@ -607,16 +726,17 @@ export function buildJunctionGeometries(
           bot.push([px, py - 0.01, pz]);
           top.push([px, py + CURB_HEIGHT * 0.88, pz]);
         }
-        // Side faces of splitter island.
+        // Side faces of splitter island (strictly outward away from centroid).
         for (let k = 0; k < pts2d.length; k++) {
           const a = pts2d[k], b = pts2d[(k + 1) % pts2d.length];
           const ex = b[0] - a[0], ez = b[1] - a[1];
-          const outN = [ez, 0, -ex];
-          curb.strip([bot[k], bot[k + 1]], [top[k], top[k + 1]], outN, curbColor);
+          let nx = ez, nz = -ex;
+          const midX = (a[0] + b[0]) * 0.5 - cxS;
+          const midZ = (a[1] + b[1]) * 0.5 - czS;
+          if (nx * midX + nz * midZ < 0) { nx = -nx; nz = -nz; }
+          curb.strip([bot[k], bot[k + 1]], [top[k], top[k + 1]], [nx, 0, nz], curbColor);
         }
         // Top cap of splitter island.
-        const cxS = pts2d.reduce((acc, p) => acc + p[0], 0) / pts2d.length;
-        const czS = pts2d.reduce((acc, p) => acc + p[1], 0) / pts2d.length;
         const cTop = [cxS, baseY(cxS, czS) + CURB_HEIGHT * 0.92, czS];
         for (let k = 0; k < pts2d.length; k++) {
           curb.tri(top[k], top[k + 1], cTop, UP, curbColor);
@@ -639,19 +759,6 @@ export function buildJunctionGeometries(
     const tableLift = isRaised ? 0.125 : 0;
     const m = perimeter.length;
 
-    // Build 2-ring concentric star mesh (hub -> midRing -> perimeter) for smooth DEM draping.
-    const hubY = baseY(hubX, hubZ) + tableLift;
-    const hubPt = [hubX, hubY, hubZ];
-    const hubUv = [hubX / (isRaised ? PAVER_TILE_M : tile), hubZ / (isRaised ? PAVER_TILE_M : tile)];
-    const hubEx = { aJunction: [0, 0, 0, 0] };
-
-    const midRow = [];
-    const outRow = [];
-    const midUv = [];
-    const outUv = [];
-    const midEx = { aJunction: [] };
-    const outEx = { aJunction: [] };
-
     // On a raised table, keep mouth edges at road level (0 lift) and ramp smoothly
     // up to tableLift inside the mid-ring!
     const mouthLiftAt = (px, pz) => {
@@ -670,6 +777,50 @@ export function buildJunctionGeometries(
     };
 
     const useTile = isRaised ? PAVER_TILE_M : tile;
+
+    // Check if the polygon is strictly star-shaped from (hubX, hubZ) without folding.
+    let starValid = true;
+    for (let i = 0; i < m; i++) {
+      const p0 = perimeter[i];
+      const p1 = perimeter[(i + 1) % m];
+      const cross2 = (p0.x - hubX) * (p1.z - hubZ) - (p0.z - hubZ) * (p1.x - hubX);
+      if (cross2 <= 1e-4) {
+        starValid = false;
+        break;
+      }
+    }
+
+    if (!starValid) {
+      // Concave, skewed, or sharply curved junction: use exact earcut triangulation
+      // so zero triangles ever fold or invert.
+      const contour = perimeter.map((p) => new THREE.Vector2(p.x, p.z));
+      const faces = THREE.ShapeUtils.triangulateShape(contour, []);
+      const pts3 = perimeter.map((p) => [p.x, baseY(p.x, p.z) + mouthLiftAt(p.x, p.z), p.z]);
+      const uvs = perimeter.map((p) => [p.x / useTile, p.z / useTile]);
+      const zeroJ = { aJunction: [0, 0, 0, 0] };
+      for (const [i0, i1, i2] of faces) {
+        if (isRaised) {
+          table.tri(pts3[i0], pts3[i1], pts3[i2], UP, tableColor, uvs[i0], uvs[i1], uvs[i2]);
+        } else {
+          apron.tri(pts3[i0], pts3[i1], pts3[i2], UP, roadColor, uvs[i0], uvs[i1], uvs[i2], zeroJ, zeroJ, zeroJ);
+        }
+      }
+      continue;
+    }
+
+    // Build 2-ring concentric star mesh (hub -> midRing -> perimeter) for smooth DEM draping.
+    const hubY = baseY(hubX, hubZ) + tableLift;
+    const hubPt = [hubX, hubY, hubZ];
+    const hubUv = [hubX / useTile, hubZ / useTile];
+    const hubEx = { aJunction: [0, 0, 0, 0] };
+
+    const midRow = [];
+    const outRow = [];
+    const midUv = [];
+    const outUv = [];
+    const midEx = { aJunction: [] };
+    const outEx = { aJunction: [] };
+
     for (let i = 0; i <= m; i++) {
       const p = perimeter[i % m];
       const mx = hubX + (p.x - hubX) * 0.55;
@@ -734,7 +885,8 @@ export function buildJunctionSidewalkCorners(
     walkColor,
     curbColor,
     skirtColor,
-    vergeColor
+    vergeColor,
+    armFrameFor = null
   }
 ) {
   if (!junctionNodes?.length) return;
@@ -742,7 +894,7 @@ export function buildJunctionSidewalkCorners(
   const baseY = (x, z) => smoothRoadDemY(x, z, terrainYFn) + roadLift;
 
   for (const jn of junctionNodes) {
-    const { cornerCurves } = sampleJunctionPerimeter(jn);
+    const { cornerCurves } = sampleJunctionPerimeter(jn, { armFrameFor });
     for (const cc of cornerCurves) {
       if (cc.isStraight || cc.points.length < 2) continue;
       const pts = cc.points;
@@ -763,6 +915,38 @@ export function buildJunctionSidewalkCorners(
       const uvVergeOut = [];
       let anyVerge = false;
 
+      // Compute exact discrete concave offset limits so outer sidewalk & verge
+      // strips never cross or fold on tight curved corners.
+      const maxOffs = pts.map((p) => (
+        Number.isFinite(p.concaveRadius) ? Math.max(0.15, p.concaveRadius * 0.92) : Infinity
+      ));
+      const segLens = new Array(Math.max(0, pts.length - 1)).fill(0);
+      for (let i = 0; i < pts.length - 1; i++) {
+        const dx = pts[i + 1].x - pts[i].x;
+        const dz = pts[i + 1].z - pts[i].z;
+        const ds = Math.hypot(dx, dz);
+        segLens[i] = ds;
+        if (ds > 1e-5) {
+          const tx = dx / ds;
+          const tz = dz / ds;
+          const slope = (pts[i + 1].nx - pts[i].nx) * tx + (pts[i + 1].nz - pts[i].nz) * tz;
+          if (slope < -1e-5) {
+            const rCrit = Math.max(0.12, (-ds / slope) * 0.86);
+            if (rCrit < maxOffs[i]) maxOffs[i] = rCrit;
+            if (rCrit < maxOffs[i + 1]) maxOffs[i + 1] = rCrit;
+          }
+        }
+      }
+      // Smooth abrupt maxOff jumps along the curve so lead-in/lead-out quads stay convex.
+      for (let i = 1; i < pts.length; i++) {
+        const cap = maxOffs[i - 1] + segLens[i - 1] * 0.75;
+        if (cap < maxOffs[i]) maxOffs[i] = cap;
+      }
+      for (let i = pts.length - 2; i >= 0; i--) {
+        const cap = maxOffs[i + 1] + segLens[i] * 0.75;
+        if (cap < maxOffs[i]) maxOffs[i] = cap;
+      }
+
       for (let i = 0; i < pts.length; i++) {
         const p = pts[i];
         const t = p.t;
@@ -771,9 +955,7 @@ export function buildJunctionSidewalkCorners(
         const wW = armA.sidewalkWidth + (armB.sidewalkWidth - armA.sidewalkWidth) * t;
         if (vW > 0.08) anyVerge = true;
 
-        // Safe offset clamp on tight concave fillets so outer sidewalk never
-        // self-intersects past the fillet center C.
-        const maxOff = Number.isFinite(p.concaveRadius) ? Math.max(cW + 0.25, p.concaveRadius - 0.1) : Infinity;
+        const maxOff = maxOffs[i];
         const oCurb = Math.min(cW, maxOff);
         const oVerge = Math.min(cW + vW, maxOff);
         const oWalk = Math.min(cW + vW + wW, maxOff);
@@ -802,9 +984,14 @@ export function buildJunctionSidewalkCorners(
         uvWalkOut.push([p.s / PAVER_TILE_M, oWalk / PAVER_TILE_M]);
       }
 
-      const midPt = pts[Math.floor(pts.length / 2)];
-      const towardRoad = [-midPt.nx, 0, -midPt.nz];
-      const awayFromRoad = [midPt.nx, 0, midPt.nz];
+      // Use segment-0 exact normal (StripMesh tests segment 0 against facing) so
+      // acute corners (>90 deg turn) never flip vertical curb walls inside-out!
+      const p0 = pts[0];
+      const p1 = pts[1];
+      const segNx = p0.nx + p1.nx;
+      const segNz = p0.nz + p1.nz;
+      const towardRoad = [-segNx, 0, -segNz];
+      const awayFromRoad = [segNx, 0, segNz];
 
       curbMesh.strip(inner, curbIn, towardRoad, curbColor);
       curbMesh.strip(curbIn, curbOut, UP, curbColor);
@@ -818,7 +1005,7 @@ export function buildJunctionSidewalkCorners(
 }
 
 /**
- * Build 3D raised landscaped central medians (refüj) with granite curbs and
+ * Build 3D raised landscaped central medians with granite curbs and
  * rounded semicircular nose caps along wide divided boulevards.
  */
 export function buildCentralMedians(
@@ -937,7 +1124,13 @@ export function buildCentralMedians(
           capTop.push([ox, oy + medH, oz]);
           capIn.push([ix, iy + medH, iz]);
         }
-        curb.strip(capBot, capTop, [tx, 0, tz], curbColor);
+        const ang0 = -Math.PI * 0.5 + (0.5 * Math.PI) / segs;
+        const capOut0 = [
+          tx * Math.cos(ang0) + rx * Math.sin(ang0),
+          0,
+          tz * Math.cos(ang0) + rz * Math.sin(ang0)
+        ];
+        curb.strip(capBot, capTop, capOut0, curbColor);
         curb.strip(capTop, capIn, UP, curbColor);
         for (let s = 0; s < segs; s++) {
           turf.tri(capIn[s], capIn[s + 1], cTop, UP, turfColor, [0, 0], [1, 0], [0.5, 1]);

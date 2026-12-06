@@ -260,8 +260,46 @@ function ringsOverlap(ringA, ringB, pad = 1.6) {
 }
 
 /**
+ * Compute all 2D segment-segment crossing points across roadPolylines so CAD
+ * tools and road-vertex dragging can snap magnetically to existing junctions.
+ */
+export function extractRoadJunctionPoints(roadPolylines = []) {
+  const pts = [];
+  const addUnique = (x, z) => {
+    for (const p of pts) {
+      if (Math.hypot(p[0] - x, p[1] - z) < 1.2) return;
+    }
+    pts.push([x, z]);
+  };
+  for (let i = 0; i < roadPolylines.length; i++) {
+    const a = roadPolylines[i]?.points || [];
+    for (let j = i + 1; j < roadPolylines.length; j++) {
+      const b = roadPolylines[j]?.points || [];
+      for (let sa = 1; sa < a.length; sa++) {
+        const [ax, az] = a[sa - 1];
+        const [bx, bz] = a[sa];
+        for (let sb = 1; sb < b.length; sb++) {
+          const [cx, cz] = b[sb - 1];
+          const [dx, dz] = b[sb];
+          const rx = bx - ax, rz = bz - az;
+          const sx = dx - cx, sz = dz - cz;
+          const den = rx * sz - rz * sx;
+          if (Math.abs(den) < 1e-6) continue;
+          const t = ((cx - ax) * sz - (cz - az) * sx) / den;
+          const u = ((cx - ax) * rz - (cz - az) * rx) / den;
+          if (t >= -0.02 && t <= 1.02 && u >= -0.02 && u <= 1.02) {
+            addUnique(ax + rx * t, az + rz * t);
+          }
+        }
+      }
+    }
+  }
+  return pts;
+}
+
+/**
  * SketchUp-style 2D inference snapping:
- * Priority: polygon close > road vertex > road centerline > X/Z axis inference > ortho > metric grid.
+ * Priority: polygon close > road junction > road vertex > site vertex > road centerline > X/Z axis > ortho > metric grid.
  */
 export function snapPoint2D(rawX, rawZ, opts = {}) {
   const {
@@ -269,8 +307,12 @@ export function snapPoint2D(rawX, rawZ, opts = {}) {
     ortho = false,
     anchor = null,
     roadPolylines = [],
+    roadJunctions = null,
+    extraVertices = [],
     draftPoints = [],
-    snapRadius = 5.5
+    snapRadius = 5.5,
+    ignoreRoadIndex = -1,
+    ignoreVertexIndex = -1
   } = opts;
 
   let x = rawX;
@@ -286,11 +328,30 @@ export function snapPoint2D(rawX, rawZ, opts = {}) {
     }
   }
 
-  // 2. Snap to existing road endpoints / vertices
+  // 2. Snap to existing road intersection junctions (highest road priority)
+  const jns = Array.isArray(roadJunctions) ? roadJunctions : (roadPolylines.length > 1 ? extractRoadJunctionPoints(roadPolylines) : []);
+  let bestJnDist = snapRadius * 1.1;
+  let bestJn = null;
+  for (const jp of jns) {
+    const d = Math.hypot(x - jp[0], z - jp[1]);
+    if (d < bestJnDist) {
+      bestJnDist = d;
+      bestJn = jp;
+    }
+  }
+  if (bestJn) {
+    return { x: bestJn[0], z: bestJn[1], snapKind: 'junction', axisHint: null };
+  }
+
+  // 3. Snap to existing road endpoints / vertices and extra vertices (site corners)
   let bestVertDist = snapRadius;
   let bestVert = null;
-  for (const line of roadPolylines) {
-    for (const pt of line.points || []) {
+  for (let ri = 0; ri < roadPolylines.length; ri++) {
+    const line = roadPolylines[ri];
+    const pts = line.points || [];
+    for (let vi = 0; vi < pts.length; vi++) {
+      if (ri === ignoreRoadIndex && (ignoreVertexIndex < 0 || vi === ignoreVertexIndex)) continue;
+      const pt = pts[vi];
       const d = Math.hypot(x - pt[0], z - pt[1]);
       if (d < bestVertDist) {
         bestVertDist = d;
@@ -298,15 +359,23 @@ export function snapPoint2D(rawX, rawZ, opts = {}) {
       }
     }
   }
+  for (const pt of extraVertices || []) {
+    const d = Math.hypot(x - pt[0], z - pt[1]);
+    if (d < bestVertDist) {
+      bestVertDist = d;
+      bestVert = pt;
+    }
+  }
   if (bestVert) {
     return { x: bestVert[0], z: bestVert[1], snapKind: 'vertex', axisHint: null };
   }
 
-  // 3. Snap onto existing road centerlines (clean T-junctions!)
+  // 4. Snap onto existing road centerlines (clean T-junctions & alignment!)
   let bestEdgeDist = snapRadius * 0.9;
   let bestEdgePt = null;
-  for (const line of roadPolylines) {
-    const pts = line.points || [];
+  for (let ri = 0; ri < roadPolylines.length; ri++) {
+    if (ri === ignoreRoadIndex) continue;
+    const pts = roadPolylines[ri].points || [];
     for (let i = 1; i < pts.length; i++) {
       const hit = closestPointOnSegment(x, z, pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]);
       if (hit.dist < bestEdgeDist) {
@@ -319,7 +388,7 @@ export function snapPoint2D(rawX, rawZ, opts = {}) {
     return { x: bestEdgePt[0], z: bestEdgePt[1], snapKind: 'road', axisHint: null };
   }
 
-  // 4. SketchUp-style Red (X) / Blue (Z) axis inference relative to anchor
+  // 5. SketchUp-style Red (X) / Blue (Z) axis inference relative to anchor
   if (anchor && !ortho) {
     const dx = Math.abs(x - anchor[0]);
     const dz = Math.abs(z - anchor[1]);
@@ -335,7 +404,7 @@ export function snapPoint2D(rawX, rawZ, opts = {}) {
     }
   }
 
-  // 5. Ortho angle lock (0/45/90 deg)
+  // 6. Ortho angle lock (0/45/90 deg)
   if (ortho && anchor) {
     const dx = x - anchor[0];
     const dz = z - anchor[1];
@@ -352,7 +421,7 @@ export function snapPoint2D(rawX, rawZ, opts = {}) {
     }
   }
 
-  // 6. Metric grid snap
+  // 7. Metric grid snap
   if (gridStep > 0) {
     if (axisHint !== 'z') x = Math.round(x / gridStep) * gridStep;
     if (axisHint !== 'x') z = Math.round(z / gridStep) * gridStep;
@@ -360,6 +429,94 @@ export function snapPoint2D(rawX, rawZ, opts = {}) {
   }
 
   return { x, z, snapKind, axisHint };
+}
+
+/**
+ * Find all road vertices within `tol` meters of (x, z) so dragging a shared
+ * junction node updates every connected road arm simultaneously.
+ */
+export function findConnectedRoadVertices(roadPolylines, x, z, tol = 3.2) {
+  const matches = [];
+  for (let ri = 0; ri < roadPolylines.length; ri++) {
+    const pts = roadPolylines[ri]?.points || [];
+    for (let vi = 0; vi < pts.length; vi++) {
+      if (Math.hypot(pts[vi][0] - x, pts[vi][1] - z) <= tol) {
+        matches.push({ roadIndex: ri, vertexIndex: vi });
+      }
+    }
+  }
+  return matches;
+}
+
+/**
+ * Find nearest road vertex, segment midpoint, or road segment body to (px, pz).
+ * Returns { kind: 'vertex' | 'midpoint' | 'segment', roadIndex, vertexIndex, segIndex, dist, point }.
+ */
+export function pickRoadHandle(roadPolylines, px, pz, opts = {}) {
+  const { vertexTol = 6.5, midpointTol = 5.2, bodyTol = 7.5, selectedRoadIndex = -1 } = opts;
+
+  // 1. Prioritize vertices of the currently selected road, then all roads
+  let bestVert = null;
+  for (let ri = 0; ri < roadPolylines.length; ri++) {
+    const pts = roadPolylines[ri]?.points || [];
+    const boost = ri === selectedRoadIndex ? 1.25 : 1.0;
+    for (let vi = 0; vi < pts.length; vi++) {
+      const d = Math.hypot(px - pts[vi][0], pz - pts[vi][1]);
+      if (d <= vertexTol * boost && (!bestVert || d < bestVert.dist)) {
+        bestVert = { kind: 'vertex', roadIndex: ri, vertexIndex: vi, segIndex: Math.max(0, vi - 1), dist: d, point: pts[vi] };
+      }
+    }
+  }
+  if (bestVert) return bestVert;
+
+  // 2. Segment midpoints (for click-and-drag vertex insertion!) on selected road or any road
+  let bestMid = null;
+  for (let ri = 0; ri < roadPolylines.length; ri++) {
+    if (selectedRoadIndex >= 0 && ri !== selectedRoadIndex) continue;
+    const pts = roadPolylines[ri]?.points || [];
+    for (let si = 0; si < pts.length - 1; si++) {
+      const mx = (pts[si][0] + pts[si + 1][0]) * 0.5;
+      const mz = (pts[si][1] + pts[si + 1][1]) * 0.5;
+      const segLen = Math.hypot(pts[si + 1][0] - pts[si][0], pts[si + 1][1] - pts[si][1]);
+      if (segLen < 10) continue;
+      const d = Math.hypot(px - mx, pz - mz);
+      if (d <= midpointTol && (!bestMid || d < bestMid.dist)) {
+        bestMid = { kind: 'midpoint', roadIndex: ri, vertexIndex: si + 1, segIndex: si, dist: d, point: [mx, mz] };
+      }
+    }
+  }
+  if (bestMid) return bestMid;
+
+  // 3. Nearest road body segment
+  let bestSeg = null;
+  for (let ri = 0; ri < roadPolylines.length; ri++) {
+    const line = roadPolylines[ri];
+    const pts = line?.points || [];
+    const tol = Math.max(bodyTol, (Number(line.width) || 9) * 0.5 + 3.0);
+    for (let si = 0; si < pts.length - 1; si++) {
+      const hit = closestPointOnSegment(px, pz, pts[si][0], pts[si][1], pts[si + 1][0], pts[si + 1][1]);
+      if (hit.dist <= tol && (!bestSeg || hit.dist < bestSeg.dist)) {
+        bestSeg = { kind: 'segment', roadIndex: ri, vertexIndex: -1, segIndex: si, dist: hit.dist, point: [hit.x, hit.z] };
+      }
+    }
+  }
+  return bestSeg;
+}
+
+/**
+ * Chaikin corner-cutting smooth pass on an open road polyline (preserving endpoints).
+ */
+export function smoothRoadPolyline(pts) {
+  if (!pts || pts.length < 3) return pts ? pts.map((p) => [...p]) : [];
+  const out = [[pts[0][0], pts[0][1]]];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i];
+    const b = pts[i + 1];
+    if (i > 0) out.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25]);
+    if (i < pts.length - 2) out.push([a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]);
+  }
+  out.push([pts[pts.length - 1][0], pts[pts.length - 1][1]]);
+  return out;
 }
 
 /** Deterministic PRNG (Mulberry32). */
@@ -387,35 +544,35 @@ export function roadCorridorHalfWidth(roadWidth, roadClass = 'collector') {
 export const URBAN_TYPOLOGIES = {
   mixed: {
     id: 'mixed',
-    label: 'Karma Kent',
+    label: 'Mixed Urban',
     parkRatio: 0.14,
     setbackScale: 1.0,
     shapeMix: ['rect', 'rect', 'L']
   },
   courtyard: {
     id: 'courtyard',
-    label: 'Avlu Blok (Avrupa)',
+    label: 'Courtyard Blocks (L/U)',
     parkRatio: 0.12,
     setbackScale: 0.85,
     shapeMix: ['U', 'L', 'U', 'rect']
   },
   highrise: {
     id: 'highrise',
-    label: 'Gökdelen & Plaza',
+    label: 'High-Rise & Plaza',
     parkRatio: 0.20,
     setbackScale: 1.25,
     shapeMix: ['tower', 'rect', 'L']
   },
   garden: {
     id: 'garden',
-    label: 'Bahçeli Villa',
+    label: 'Garden Villas',
     parkRatio: 0.22,
     setbackScale: 1.35,
     shapeMix: ['rect']
   },
   historic: {
     id: 'historic',
-    label: 'Tarihi Doku',
+    label: 'Historic Fabric',
     parkRatio: 0.10,
     setbackScale: 0.65,
     shapeMix: ['rect', 'L']
@@ -887,7 +1044,7 @@ export function buildMasterplanRoadTemplate(templateId, toMeters) {
 
 /**
  * Compute live Urban Planning KPIs (Road length, Buildings, Footprint, GFA,
- * Effective FAR/Emsal, Site Coverage/TAKS, Park area, Estimated Population).
+ * Effective FAR, Site Coverage, Park area, Estimated Population).
  */
 export function computePlanMetrics(db, toLocal) {
   if (!db) {

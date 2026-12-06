@@ -8,7 +8,7 @@
 //   - Park/Block Polygon, Tree Brush, and Erase
 //   - SketchUp-style Value Control Box (VCB) for exact metric/floor/angle input
 //   - 5 Urban Typologies, Masterplan Templates (Grid / Radial / Organic), Regenerate Auto-City
-//   - Live Masterplan KPI strip (Road km, Buildings, GFA, FAR/Emsal, Coverage/TAKS, Park, Pop)
+//   - Live Masterplan KPI strip (Road km, Buildings, GFA, FAR, Coverage, Park, Pop)
 //   - Undo/Redo stack + GeoJSON Import & Export
 import * as THREE from 'three';
 import { state } from '../core/state.js';
@@ -27,7 +27,10 @@ import {
   closestPointOnSegment,
   closeRing,
   computePlanMetrics,
+  extractRoadJunctionPoints,
+  findConnectedRoadVertices,
   generateUrbanFabricFromRoads,
+  pickRoadHandle,
   pointInRing,
   rectFromCorners,
   ringArea,
@@ -35,14 +38,16 @@ import {
   rotatedRectFrom3Points,
   rotateRing,
   sampleArcRoadPoints,
+  smoothRoadPolyline,
   snapPoint2D,
   translateRing
 } from './generative_city.js';
 
 const ROAD_PRESETS = {
-  arterial: { width: 14.0, road_type: 'arterial', label: 'Bulvar (14 m)' },
-  collector: { width: 9.5, road_type: 'collector', label: 'Cadde (9.5 m)' },
-  local: { width: 7.0, road_type: 'local', label: 'Sokak (7 m)' }
+  arterial: { width: 14.0, road_type: 'arterial', label: 'Boulevard (14 m)' },
+  collector: { width: 9.5, road_type: 'collector', label: 'Avenue (9.5 m)' },
+  local: { width: 7.0, road_type: 'local', label: 'Street (7 m)' },
+  pedestrian: { width: 4.5, road_type: 'pedestrian', label: 'Pedestrian (4.5 m)' }
 };
 
 const MAX_UNDO = 30;
@@ -58,19 +63,23 @@ cadOverlayGroup.visible = false;
 world.add(cadOverlayGroup);
 
 const cadGridGroup = new THREE.Group();
+const cadRoadEditGroup = new THREE.Group();
 const cadHoverGroup = new THREE.Group();
 const cadSelectGroup = new THREE.Group();
 const cadPreviewGroup = new THREE.Group();
 const cadAxisGroup = new THREE.Group();
 const cadCursorGroup = new THREE.Group();
-cadOverlayGroup.add(cadGridGroup, cadHoverGroup, cadSelectGroup, cadPreviewGroup, cadAxisGroup, cadCursorGroup);
+cadOverlayGroup.add(cadGridGroup, cadRoadEditGroup, cadHoverGroup, cadSelectGroup, cadPreviewGroup, cadAxisGroup, cadCursorGroup);
+
+const cadOpenListeners = [];
 
 const cadState = {
   open: false,
-  // select | road | arcroad | rect | rotrect | polygon | pushpull | move | rotate | block | tree | erase
+  // select | editroad | road | arcroad | rect | rotrect | polygon | pushpull | move | rotate | block | tree | erase
   tool: 'select',
   roadClass: 'arterial',
   autoGenerateCity: true,
+  roadEditLiveRemass: false,
   typology: 'mixed',
   density: 1.0,
   buildingFunction: 'Residential',
@@ -81,7 +90,8 @@ const cadState = {
   gridStep: 5,
   ortho: false,
   // Active drafting / transform state
-  phase: 'idle', // idle | drawing | extrude | pushpull_drag | moving | rotating
+  // idle | drawing | extrude | pushpull_drag | moving | rotating | road_vertex_drag | road_midpoint_drag | road_move_drag
+  phase: 'idle',
   points: [],
   extrudeRing: null,
   extrudeBaseY: 0,
@@ -97,6 +107,9 @@ const cadState = {
   transformAngleRad: 0,
   rotateStartAngle: 0,
   selectedFeatureIndex: -1,
+  selectedRoadIndex: -1,
+  selectedRoadVertexIndex: -1,
+  roadDrag: null,
   hoveredFeatureIndex: -1,
   cursor: null, // { x, z, y, snapKind, axisHint }
   pointerDownAt: null,
@@ -132,6 +145,14 @@ const protractorMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent
 const axisRedMat = new THREE.LineBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.85, depthTest: false });
 const axisBlueMat = new THREE.LineBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.85, depthTest: false });
 const vertexDotMat = new THREE.MeshBasicMaterial({ color: 0x10b981, depthTest: false });
+const roadCenterlineMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.68, depthTest: false });
+const roadSelectedLineMat = new THREE.LineBasicMaterial({ color: 0x10b981, depthTest: false });
+const roadVertexMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, depthTest: false });
+const roadVertexActiveMat = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false });
+const roadJunctionMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, depthTest: false });
+const roadJunctionRingMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide, transparent: true, opacity: 0.72, depthTest: false });
+const roadMidpointMat = new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.9, depthTest: false });
+const roadHoverRingMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide, depthTest: false });
 
 let cursorRingMesh = null;
 let cursorPinMesh = null;
@@ -225,20 +246,183 @@ function pushUndoState() {
   syncDockUi();
 }
 
-function extractRoadPolylinesForSnap() {
+export function extractRoadPolylinesForSnap() {
   const fc = state.layerDataCache?.roadsFc;
   if (!fc?.features?.length) return [];
   const out = [];
-  for (const f of fc.features) {
+  for (let fi = 0; fi < fc.features.length; fi++) {
+    const f = fc.features[fi];
     const g = f?.geometry;
     if (!g) continue;
     const raw = g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [];
-    for (const coords of raw) {
+    const width = Number(f.properties?.width) || Number(settings.roadWidth) || 9.0;
+    const roadType = String(f.properties?.road_type || f.properties?.highway || 'local').toLowerCase();
+    for (let si = 0; si < raw.length; si++) {
+      const coords = raw[si];
       const pts = (coords || []).filter((c) => c && c.length >= 2).map((c) => metersToLocal(c[0], c[1]));
-      if (pts.length >= 2) out.push({ points: pts });
+      if (pts.length >= 2) {
+        out.push({
+          roadIndex: out.length,
+          featureIndex: fi,
+          subLineIndex: si,
+          width,
+          roadType,
+          points: pts
+        });
+      }
     }
   }
   return out;
+}
+
+function writeRoadPolylineCoords(entry, newLocalPoints) {
+  const feat = state.layerDataCache?.roadsFc?.features?.[entry.featureIndex];
+  if (!feat || !feat.geometry || !Array.isArray(newLocalPoints) || newLocalPoints.length < 2) return;
+  const meterCoords = newLocalPoints.map(([lx, lz]) => localToMeters(lx, lz));
+  if (feat.geometry.type === 'LineString') {
+    feat.geometry.coordinates = meterCoords;
+  } else if (feat.geometry.type === 'MultiLineString' && Array.isArray(feat.geometry.coordinates)) {
+    feat.geometry.coordinates[entry.subLineIndex] = meterCoords;
+  }
+  feat.properties = { ...(feat.properties || {}), planx_cad: true };
+}
+
+function polylineLengthMeters(pts) {
+  let total = 0;
+  for (let i = 1; i < (pts?.length || 0); i++) {
+    total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  }
+  return total;
+}
+
+function renderRoadEditHandles() {
+  disposeGroupChildren(cadRoadEditGroup);
+  if (!cadState.open) return;
+  const showAll = cadState.tool === 'editroad';
+  const hasSelected = cadState.selectedRoadIndex >= 0;
+  if (!showAll && !hasSelected) return;
+
+  const polylines = extractRoadPolylinesForSnap();
+  if (!polylines.length) return;
+  if (cadState.selectedRoadIndex >= polylines.length) {
+    cadState.selectedRoadIndex = -1;
+    cadState.selectedRoadVertexIndex = -1;
+  }
+
+  // Detect shared junction coordinates (degree >= 2) so users can see junction-locked nodes
+  const sharedKeys = new Map();
+  for (const r of polylines) {
+    for (const [vx, vz] of r.points) {
+      const key = `${Math.round(vx / 1.5)}_${Math.round(vz / 1.5)}`;
+      sharedKeys.set(key, (sharedKeys.get(key) || 0) + 1);
+    }
+  }
+  const crossingPts = showAll ? extractRoadJunctionPoints(polylines) : [];
+
+  for (const r of polylines) {
+    const isSel = r.roadIndex === cadState.selectedRoadIndex;
+    if (!showAll && !isSel) continue;
+
+    // Road centerline overlay
+    const linePts = r.points.map(([x, z]) => new THREE.Vector3(x, terrainLocalYAt(x, z) + LAYER.road + (isSel ? 0.42 : 0.28), z));
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(linePts), isSel ? roadSelectedLineMat : roadCenterlineMat);
+    line.renderOrder = isSel ? 245 : 225;
+    cadRoadEditGroup.add(line);
+
+    // Vertex handle spheres
+    for (let vi = 0; vi < r.points.length; vi++) {
+      const [vx, vz] = r.points[vi];
+      const vy = terrainLocalYAt(vx, vz) + LAYER.road + 0.9;
+      const key = `${Math.round(vx / 1.5)}_${Math.round(vz / 1.5)}`;
+      const isJunction = (sharedKeys.get(key) || 0) >= 2;
+      const isActiveVert = isSel && vi === cadState.selectedRoadVertexIndex;
+      const radius = isActiveVert ? 1.8 : (isJunction ? 1.55 : (isSel ? 1.35 : 1.05));
+      const mat = isActiveVert ? roadVertexActiveMat : (isJunction ? roadJunctionMat : roadVertexMat);
+      const sphere = new THREE.Mesh(new THREE.SphereGeometry(radius, 12, 10), mat);
+      sphere.position.set(vx, vy, vz);
+      sphere.renderOrder = isActiveVert ? 265 : 250;
+      cadRoadEditGroup.add(sphere);
+
+      if (isJunction || isActiveVert) {
+        const ringGeo = new THREE.RingGeometry(radius + 0.5, radius + 1.1, 20);
+        ringGeo.rotateX(-Math.PI * 0.5);
+        const ring = new THREE.Mesh(ringGeo, isActiveVert ? cursorRingMat : roadJunctionRingMat);
+        ring.position.set(vx, terrainLocalYAt(vx, vz) + LAYER.road + 0.38, vz);
+        ring.renderOrder = 248;
+        cadRoadEditGroup.add(ring);
+      }
+    }
+
+    // Midpoint insert handles on the selected road
+    if (isSel) {
+      for (let si = 1; si < r.points.length; si++) {
+        const ax = r.points[si - 1][0], az = r.points[si - 1][1];
+        const bx = r.points[si][0], bz = r.points[si][1];
+        if (Math.hypot(bx - ax, bz - az) < 8.0) continue;
+        const mx = (ax + bx) * 0.5;
+        const mz = (az + bz) * 0.5;
+        const my = terrainLocalYAt(mx, mz) + LAYER.road + 0.85;
+        const diamond = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), roadMidpointMat);
+        diamond.position.set(mx, my, mz);
+        diamond.renderOrder = 255;
+        cadRoadEditGroup.add(diamond);
+      }
+    }
+  }
+
+  // Subtle gold rings at crossing junctions
+  for (const [jx, jz] of crossingPts) {
+    const key = `${Math.round(jx / 1.5)}_${Math.round(jz / 1.5)}`;
+    if ((sharedKeys.get(key) || 0) >= 2) continue;
+    const rg = new THREE.RingGeometry(1.4, 2.0, 20);
+    rg.rotateX(-Math.PI * 0.5);
+    const rm = new THREE.Mesh(rg, roadJunctionRingMat);
+    rm.position.set(jx, terrainLocalYAt(jx, jz) + LAYER.road + 0.36, jz);
+    rm.renderOrder = 242;
+    cadRoadEditGroup.add(rm);
+  }
+}
+
+function renderRoadDragPreview(polylines, width) {
+  disposeGroupChildren(cadPreviewGroup);
+  const hw = Math.max(2.0, (Number(width) || 9.0) * 0.5);
+  for (const poly of polylines) {
+    if (!poly || poly.length < 2) continue;
+    const lineVecs = [];
+    for (let i = 0; i < poly.length; i++) {
+      const [x, z] = poly[i];
+      const y = terrainLocalYAt(x, z) + LAYER.road + 0.32;
+      lineVecs.push(new THREE.Vector3(x, y, z));
+      if (i > 0) {
+        const [ax, az] = poly[i - 1];
+        const segLen = Math.hypot(x - ax, z - az);
+        if (segLen > 0.3) {
+          const ux = (x - ax) / segLen;
+          const uz = (z - az) / segLen;
+          const nx = -uz * hw;
+          const nz = ux * hw;
+          const ya = terrainLocalYAt(ax, az) + LAYER.road + 0.24;
+          const yb = terrainLocalYAt(x, z) + LAYER.road + 0.24;
+          const verts = new Float32Array([
+            ax - nx, ya, az - nz,
+            ax + nx, ya, az + nz,
+            x + nx, yb, z + nz,
+            ax - nx, ya, az - nz,
+            x + nx, yb, z + nz,
+            x - nx, yb, z - nz
+          ]);
+          const rGeo = new THREE.BufferGeometry();
+          rGeo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+          const rMesh = new THREE.Mesh(rGeo, previewRoadMat);
+          rMesh.renderOrder = 215;
+          cadPreviewGroup.add(rMesh);
+        }
+      }
+    }
+    const cLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(lineVecs), previewLineMat);
+    cLine.renderOrder = 230;
+    cadPreviewGroup.add(cLine);
+  }
 }
 
 function setHudText(text, visible = true, actions = null) {
@@ -256,7 +440,7 @@ function setHudText(text, visible = true, actions = null) {
     const fin = document.createElement('button');
     fin.type = 'button';
     fin.className = 'cad-hud-btn';
-    fin.textContent = actions.finishLabel || '✓ Bitir';
+    fin.textContent = actions.finishLabel || '✓ Finish';
     fin.addEventListener('click', (ev) => {
       ev.stopPropagation();
       actions.onFinish();
@@ -267,7 +451,7 @@ function setHudText(text, visible = true, actions = null) {
     const can = document.createElement('button');
     can.type = 'button';
     can.className = 'cad-hud-btn cad-hud-cancel';
-    can.textContent = '✕ İptal';
+    can.textContent = '✕ Cancel';
     can.addEventListener('click', (ev) => {
       ev.stopPropagation();
       actions.onCancel();
@@ -280,22 +464,22 @@ function setHudText(text, visible = true, actions = null) {
 function updateKpiStrip() {
   if (!kpiEl || !state.layerDataCache) return;
   const m = computePlanMetrics(state.layerDataCache, metersToLocal);
-  const fmt = (n) => Number(n || 0).toLocaleString('tr-TR');
+  const fmt = (n) => Number(n || 0).toLocaleString('en-US');
   const roadKm = (m.roadMeters / 1000).toFixed(2);
   kpiEl.innerHTML =
-    `<span>Yol <b>${roadKm} km</b></span>` +
+    `<span>Roads <b>${roadKm} km</b></span>` +
     `<span class="cad-sep" aria-hidden="true">·</span>` +
-    `<span>Bina <b>${fmt(m.buildings)}</b></span>` +
+    `<span>Buildings <b>${fmt(m.buildings)}</b></span>` +
     `<span class="cad-sep" aria-hidden="true">·</span>` +
-    `<span>İnşaat <b>${fmt(m.gfaM2)} m²</b></span>` +
+    `<span>GFA <b>${fmt(m.gfaM2)} m²</b></span>` +
     `<span class="cad-sep" aria-hidden="true">·</span>` +
-    `<span>Emsal <b>${m.far.toFixed(2)}</b></span>` +
+    `<span>FAR <b>${m.far.toFixed(2)}</b></span>` +
     `<span class="cad-sep" aria-hidden="true">·</span>` +
-    `<span>TAKS <b>%${m.coveragePct.toFixed(1)}</b></span>` +
+    `<span>Coverage <b>${m.coveragePct.toFixed(1)}%</b></span>` +
     `<span class="cad-sep" aria-hidden="true">·</span>` +
-    `<span>Park <b>${fmt(m.parkM2)} m²</b></span>` +
+    `<span>Parks <b>${fmt(m.parkM2)} m²</b></span>` +
     `<span class="cad-sep" aria-hidden="true">·</span>` +
-    `<span>Nüfus <b>~${fmt(m.population)}</b></span>`;
+    `<span>Pop <b>~${fmt(m.population)}</b></span>`;
 }
 
 function updateOrbitMouseBinding() {
@@ -320,7 +504,10 @@ function updateOrbitMouseBinding() {
 
 function clearSelection() {
   cadState.selectedFeatureIndex = -1;
+  cadState.selectedRoadIndex = -1;
+  cadState.selectedRoadVertexIndex = -1;
   disposeGroupChildren(cadSelectGroup);
+  renderRoadEditHandles();
   syncInspectorUi();
 }
 
@@ -331,6 +518,7 @@ function cancelDraft() {
   cadState.targetFeatureIndex = -1;
   cadState.targetOrigRing = null;
   cadState.targetOrigin = null;
+  cadState.roadDrag = null;
   cadState.transformDx = 0;
   cadState.transformDz = 0;
   cadState.transformAngleRad = 0;
@@ -342,38 +530,50 @@ function cancelDraft() {
   requestRender();
 }
 
-function setCadTool(tool) {
+export function setCadTool(tool) {
   cancelDraft();
   disposeGroupChildren(cadHoverGroup);
   cadState.hoveredFeatureIndex = -1;
-  if (tool !== 'select') clearSelection();
+  if (tool !== 'select' && tool !== 'editroad') {
+    clearSelection();
+  } else if (tool === 'editroad') {
+    cadState.selectedFeatureIndex = -1;
+    disposeGroupChildren(cadSelectGroup);
+  }
   cadState.tool = tool;
   updateOrbitMouseBinding();
+  renderRoadEditHandles();
   syncDockUi();
 
   const hints = {
-    select: 'Seç / Gez: Bir binaya tıklayarak kat, fonksiyon, çatı ve rengini canlı düzenleyin',
-    road: 'Yol: Noktaları tıklayın, çift tık/Enter ile bitirin · Ölçü kutusuna uzunluk (m) yazabilirsiniz',
-    arcroad: 'Kavisli Yol: 1) Başlangıç 2) Bitiş 3) Yana çekerek kavis verip tıklayın',
-    rect: 'Dikdörtgen Bina: 2 köşe (veya ölçü kutusuna "24,16") → yukarı çekerek Push/Pull',
-    rotrect: 'Açılı Bina: 1) Cephe başı 2) Cephe sonu (yola paralel) 3) Derinlik → Push/Pull',
-    polygon: 'Çokgen Bina: Köşeleri tıklayın, çift tık/Enter ile kapatıp yukarı çekin (Push/Pull)',
-    pushpull: 'Push/Pull: Herhangi bir binaya tıklayıp yukarı/aşağı çekerek kat sayısını değiştirin',
-    move: 'Taşı / Kopyala: Binaya tıklayın, hedef konuma götürüp tıklayın (Alt veya Kopyala = Çoğalt)',
-    rotate: 'Döndür: Binaya tıklayın, açıölçer etrafında çevirip tıklayın (veya açı yazın: 45)',
-    block: 'Ada / Park: Çokgen köşelerini tıklayın, çift tık veya Enter ile oluşturun',
-    tree: 'Ağaç Fırçası: Tıklayarak veya sürükleyerek alana ağaç dikin',
-    erase: 'Silgi: Silmek istediğiniz bina, yol, ada veya ağaca tıklayın'
+    select: 'Select / Orbit: Click any building or road to inspect and edit its properties live',
+    editroad: 'Edit Roads: Drag any road vertex (junctions stay locked; Alt = detach), drag emerald midpoints to bend, or drag a road segment to move it',
+    road: 'Road: Snaps to existing road junctions, vertices & centerlines · Double-click or press Enter to finish',
+    arcroad: 'Curved Road: 1) Start point 2) End point 3) Drag sideways to bend the arc and click',
+    rect: 'Rectangle Building: Click 2 corners (or enter "24,16") → pull upward to Push/Pull',
+    rotrect: 'Rotated Building: 1) Front edge start 2) Front edge end 3) Depth → Push/Pull',
+    polygon: 'Polygon Building: Click corners, double-click or press Enter to close, then pull up (Push/Pull)',
+    pushpull: 'Push/Pull: Click any building and drag up or down to change its floor count',
+    move: 'Move / Copy: Click a building, move to the target position, and click (Alt or Copy = Duplicate)',
+    rotate: 'Rotate: Click a building, rotate around the protractor, and click (or type an angle: 45)',
+    block: 'Block / Park: Click polygon corners, then double-click or press Enter to create',
+    tree: 'Tree Brush: Click or drag across the ground to plant trees',
+    erase: 'Eraser: Click any building, road, block, or tree to delete it'
   };
   if (cadState.open && hints[tool]) setStatus(hints[tool]);
   requestRender();
 }
 
-function setCadOpen(open) {
+export function registerCadOpenListener(fn) {
+  if (typeof fn === 'function') cadOpenListeners.push(fn);
+}
+
+export function setCadOpen(open) {
   cadState.open = Boolean(open);
   state.cadOpen = cadState.open;
   document.body.classList.toggle('cad-open', cadState.open);
   if (cadState.open) {
+    for (const fn of cadOpenListeners) fn(true);
     const tip = document.getElementById('bldg-detail-tip');
     if (tip) tip.style.display = 'none';
     captureOriginalIfNeeded();
@@ -383,12 +583,16 @@ function setCadOpen(open) {
     dockEl?.classList.remove('hidden');
     document.getElementById('cad-toggle')?.classList.add('active');
     updateKpiStrip();
-    if (cadState.tool === 'select') setCadTool('road');
-    else updateOrbitMouseBinding();
+    if (cadState.tool === 'select') setCadTool('editroad');
+    else {
+      updateOrbitMouseBinding();
+      renderRoadEditHandles();
+    }
   } else {
     cancelDraft();
     clearSelection();
     disposeGroupChildren(cadHoverGroup);
+    disposeGroupChildren(cadRoadEditGroup);
     cadOverlayGroup.visible = false;
     dockEl?.classList.add('hidden');
     document.getElementById('cad-toggle')?.classList.remove('active');
@@ -402,6 +606,17 @@ function setCadOpen(open) {
   }
   syncDockUi();
   requestRender();
+}
+
+export function pushExternalUndo() {
+  pushUndoState();
+}
+
+export function refreshCadAfterExternalChange() {
+  clearSelection();
+  updateKpiStrip();
+  renderRoadEditHandles();
+  syncDockUi();
 }
 
 function raycastGround(clientX, clientY) {
@@ -592,23 +807,23 @@ function renderRoadPreview(points, cursorPt, curved = false) {
     cadPreviewGroup.add(dot);
   }
 
-  const genTag = cadState.autoGenerateCity ? ' · Oto-Kent Açık' : '';
+  const genTag = cadState.autoGenerateCity ? ' · Auto-City On' : '';
   if (curved && points.length === 2) {
-    setHudText(`Kavisli ${preset.label} · Yay ${totalLen.toFixed(1)} m${genTag} · Onay için Tıkla`, true, {
+    setHudText(`Curved ${preset.label} · Arc ${totalLen.toFixed(1)} m${genTag} · Click to confirm`, true, {
       onCancel: () => cancelDraft()
     });
   } else if (curved) {
-    setHudText(`Kavisli ${preset.label} · ${totalLen.toFixed(1)} m · Bitiş noktasına tıkla`, true, {
+    setHudText(`Curved ${preset.label} · ${totalLen.toFixed(1)} m · Click end point`, true, {
       onCancel: () => cancelDraft()
     });
   } else if (points.length >= 2) {
     setHudText(`${preset.label} · ${totalLen.toFixed(1)} m${genTag}`, true, {
-      finishLabel: '✓ Yolu Bitir (Enter)',
+      finishLabel: '✓ Finish Road (Enter)',
       onFinish: () => commitRoad([...cadState.points]),
       onCancel: () => cancelDraft()
     });
   } else {
-    setHudText(`${preset.label} · ${totalLen.toFixed(1)} m${genTag} · Sürükleyip bırakın veya 2. noktaya tıklayın`, true, {
+    setHudText(`${preset.label} · ${totalLen.toFixed(1)} m${genTag} · Drag and release or click next point`, true, {
       onCancel: () => cancelDraft()
     });
   }
@@ -673,7 +888,7 @@ function renderBuildingCage(group, feature, mat, showPushPullArrows = false) {
   }
 }
 
-function ensureUrbanLayersVisible() {
+export function ensureUrbanLayersVisible() {
   settings.showRoads = true;
   settings.showSidewalks = true;
   settings.showCrosswalks = true;
@@ -694,8 +909,38 @@ async function rebuildAndRefresh() {
     if (feat) renderBuildingCage(cadSelectGroup, feat, selectOutlineMat, false);
     else clearSelection();
   }
+  renderRoadEditHandles();
   syncInspectorUi();
   requestRender(1200);
+}
+
+function maybeAutoRemassAfterRoadEdit() {
+  if (!cadState.roadEditLiveRemass || !state.layerDataCache) return;
+  const handDrawnOnly = (state.layerDataCache.buildingsFc?.features || [])
+    .filter((f) => f.properties?.planx_cad && !f.properties?.planx_cad_gen);
+  const nonGenOnly = (state.layerDataCache.buildingsFc?.features || [])
+    .filter((f) => !f.properties?.planx_cad_gen);
+  const hadGen = nonGenOnly.length !== (state.layerDataCache.buildingsFc?.features?.length || 0);
+  state.layerDataCache.buildingsFc.features = hadGen ? nonGenOnly : handDrawnOnly;
+  state.layerDataCache.blocksFc.features = (state.layerDataCache.blocksFc?.features || [])
+    .filter((f) => f.properties?.planx_cad && !f.properties?.planx_cad_gen);
+  state.layerDataCache.treesFc.features = (state.layerDataCache.treesFc?.features || [])
+    .filter((f) => f.properties?.planx_cad && !f.properties?.planx_cad_gen);
+  const gen = generateUrbanFabricFromRoads({
+    roadsFc: state.layerDataCache.roadsFc,
+    buildingsFc: state.layerDataCache.buildingsFc,
+    blocksFc: state.layerDataCache.blocksFc,
+    roiFc: state.layerDataCache.roi,
+    toLocal: metersToLocal,
+    toMeters: localToMeters,
+    targetRoadIndices: null,
+    typology: cadState.typology,
+    density: cadState.density,
+    seed: 5100
+  });
+  state.layerDataCache.buildingsFc.features.push(...gen.newBuildings);
+  state.layerDataCache.blocksFc.features.push(...gen.newBlocks);
+  state.layerDataCache.treesFc.features.push(...gen.newTrees);
 }
 
 async function commitRoad(points) {
@@ -748,13 +993,13 @@ async function commitRoad(points) {
     state.layerDataCache.blocksFc.features.push(...gen.newBlocks);
     state.layerDataCache.treesFc.features.push(...gen.newTrees);
     if (gen.newBuildings.length || gen.newBlocks.length) {
-      genSummary = ` · +${gen.newBuildings.length} bina, +${gen.newBlocks.length} ada, +${gen.newTrees.length} ağaç`;
+      genSummary = ` · +${gen.newBuildings.length} buildings, +${gen.newBlocks.length} blocks, +${gen.newTrees.length} trees`;
     }
   }
 
   ensureUrbanLayersVisible();
   cancelDraft();
-  setStatus(`Yol eklendi (${preset.label})${genSummary}`);
+  setStatus(`Road added (${preset.label})${genSummary}`);
   await rebuildAndRefresh();
 }
 
@@ -762,7 +1007,7 @@ async function commitExtrudedBuilding(ring, floors) {
   if (!state.layerDataCache || !ring || ring.length < 3) return;
   const area = ringArea(ring);
   if (area < 9) {
-    setStatus('Bina tabanı çok küçük (en az 3×3 m).', true);
+    setStatus('Building footprint is too small (minimum 3×3 m).', true);
     cancelDraft();
     return;
   }
@@ -786,7 +1031,7 @@ async function commitExtrudedBuilding(ring, floors) {
   });
   ensureUrbanLayersVisible();
   cancelDraft();
-  setStatus(`Bina oluşturuldu: ${Math.round(floors)} kat · ${Math.round(area)} m² (${cadState.buildingFunction})`);
+  setStatus(`Building created: ${Math.round(floors)} floors · ${Math.round(area)} m² (${cadState.buildingFunction})`);
   await rebuildAndRefresh();
 }
 
@@ -811,7 +1056,7 @@ async function commitPushPullEdit(featureIndex, newFloors) {
   delete feat.properties.height_m;
   delete feat.properties.planx_cad_gen; // Hand-edited buildings are preserved on auto-city regenerate!
   cancelDraft();
-  setStatus(`Bina yüksekliği güncellendi: ${prevFloors} kat → ${clamped} kat`);
+  setStatus(`Building height updated: ${prevFloors} → ${clamped} floors`);
   await rebuildAndRefresh();
 }
 
@@ -832,13 +1077,13 @@ async function commitBuildingTransform(featureIndex, newRing, duplicate = false)
     copy.geometry = { type: 'Polygon', coordinates: [geoRing] };
     blds.features.push(copy);
     cancelDraft();
-    setStatus('Bina kopyalandı.');
+    setStatus('Building duplicated.');
   } else {
     src.geometry = { type: 'Polygon', coordinates: [geoRing] };
     src.properties = { ...(src.properties || {}), planx_cad: true };
     delete src.properties.planx_cad_gen;
     cancelDraft();
-    setStatus('Bina konumu/açısı güncellendi.');
+    setStatus('Building position/rotation updated.');
   }
   await rebuildAndRefresh();
 }
@@ -847,7 +1092,7 @@ async function commitBlockPolygon(ring) {
   if (!state.layerDataCache || !ring || ring.length < 3) return;
   const area = ringArea(ring);
   if (area < 16) {
-    setStatus('Ada alanı çok küçük.', true);
+    setStatus('Block area is too small.', true);
     cancelDraft();
     return;
   }
@@ -890,7 +1135,7 @@ async function commitBlockPolygon(ring) {
 
   ensureUrbanLayersVisible();
   cancelDraft();
-  setStatus(`${cadState.blockCategory} adası eklendi (${Math.round(area)} m²)`);
+  setStatus(`${cadState.blockCategory} block added (${Math.round(area)} m²)`);
   await rebuildAndRefresh();
 }
 
@@ -918,7 +1163,7 @@ async function eraseAt(clientX, clientY) {
     state.layerDataCache.buildingsFc.features.splice(bHit.featureIndex, 1);
     disposeGroupChildren(cadHoverGroup);
     clearSelection();
-    setStatus('Bina silindi (Ctrl+Z ile geri alınabilir).');
+    setStatus('Building deleted (Ctrl+Z to undo).');
     await rebuildAndRefresh();
     return;
   }
@@ -938,7 +1183,7 @@ async function eraseAt(clientX, clientY) {
   if (bestTree >= 0) {
     pushUndoState();
     trees.splice(bestTree, 1);
-    setStatus('Ağaç silindi.');
+    setStatus('Tree deleted.');
     await rebuildAndRefresh();
     return;
   }
@@ -963,7 +1208,7 @@ async function eraseAt(clientX, clientY) {
     pushUndoState();
     const nextRoads = roads.filter((_, idx) => idx !== bestRoad);
     state.layerDataCache.roadsFc = { type: 'FeatureCollection', features: nextRoads };
-    setStatus('Yol silindi.');
+    setStatus('Road deleted.');
     await rebuildAndRefresh();
     return;
   }
@@ -974,12 +1219,12 @@ async function eraseAt(clientX, clientY) {
     if (ring && pointInRing(pt.x, pt.z, ring)) {
       pushUndoState();
       blocks.splice(i, 1);
-      setStatus('Yapı adası / park silindi.');
+      setStatus('Urban block / park deleted.');
       await rebuildAndRefresh();
       return;
     }
   }
-  setStatus('Silinecek nesne bulunamadı.');
+  setStatus('No object found to delete.');
 }
 
 async function clearToBlankSite() {
@@ -1002,14 +1247,14 @@ async function clearToBlankSite() {
   clearSelection();
   cancelDraft();
   setCadTool('road');
-  setStatus('Boş arsa hazır! Yol veya kavisli bulvar çizmeye başlayın.');
+  setStatus('Blank site ready! Start drawing straight or curved boulevards.');
   await rebuildAndRefresh();
 }
 
 async function generateCityForAllRoads(replaceAutoGenerated = false) {
   if (!state.layerDataCache) return;
 
-  // If the user started drawing a road and clicked "Şehir Üret" without pressing Enter, commit that road first!
+  // If the user started drawing a road and clicked "Generate City" without pressing Enter, commit that road first!
   if ((cadState.tool === 'road' || cadState.tool === 'arcroad') && cadState.points.length >= 2) {
     await commitRoad([...cadState.points]);
   }
@@ -1067,7 +1312,7 @@ async function generateCityForAllRoads(replaceAutoGenerated = false) {
   ensureUrbanLayersVisible();
   clearSelection();
   cancelDraft();
-  setStatus(`Generatif kent (${cadState.typology}): +${gen.newBuildings.length} bina, +${gen.newBlocks.length} ada/park, +${gen.newTrees.length} ağaç`);
+  setStatus(`Generative city (${cadState.typology}): +${gen.newBuildings.length} buildings, +${gen.newBlocks.length} blocks/parks, +${gen.newTrees.length} trees`);
   await rebuildAndRefresh();
 }
 
@@ -1102,7 +1347,7 @@ async function applyMasterplanTemplate(templateId) {
   ensureUrbanLayersVisible();
   clearSelection();
   cancelDraft();
-  setStatus(`Şablon kent oluşturuldu (${templateId} · ${cadState.typology}): ${gen.newBuildings.length} bina`);
+  setStatus(`Template city generated (${templateId} · ${cadState.typology}): ${gen.newBuildings.length} buildings`);
   await rebuildAndRefresh();
 }
 
@@ -1112,13 +1357,13 @@ async function restoreOriginalCity() {
   applySnapshot(cadState.originalSnapshot);
   clearSelection();
   cancelDraft();
-  setStatus('Örnek şehir planı geri yüklendi.');
+  setStatus('Sample city plan restored.');
   await rebuildAndRefresh();
 }
 
 async function undoCad() {
   if (!cadState.undoStack.length) {
-    setStatus('Geri alınacak işlem yok.');
+    setStatus('Nothing to undo.');
     return;
   }
   const current = cloneSnapshot();
@@ -1127,13 +1372,13 @@ async function undoCad() {
   clearSelection();
   cancelDraft();
   syncDockUi();
-  setStatus('Son işlem geri alındı.');
+  setStatus('Undid last action.');
   await rebuildAndRefresh();
 }
 
 async function redoCad() {
   if (!cadState.redoStack.length) {
-    setStatus('Yinelenecek işlem yok.');
+    setStatus('Nothing to redo.');
     return;
   }
   const current = cloneSnapshot();
@@ -1142,7 +1387,7 @@ async function redoCad() {
   clearSelection();
   cancelDraft();
   syncDockUi();
-  setStatus('İşlem yinelendi.');
+  setStatus('Redid action.');
   await rebuildAndRefresh();
 }
 
@@ -1172,7 +1417,7 @@ function exportPlanGeoJson() {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  setStatus(`Plan dışa aktarıldı (${bundle.features.length} GeoJSON objesi).`);
+  setStatus(`Plan exported (${bundle.features.length} GeoJSON features).`);
 }
 
 async function importPlanGeoJsonFile(file) {
@@ -1180,7 +1425,7 @@ async function importPlanGeoJsonFile(file) {
   try {
     const text = await file.text();
     const fc = JSON.parse(text);
-    if (!fc || !Array.isArray(fc.features)) throw new Error('Geçersiz GeoJSON FeatureCollection');
+    if (!fc || !Array.isArray(fc.features)) throw new Error('Invalid GeoJSON FeatureCollection');
     pushUndoState();
     const roads = [], blocks = [], buildings = [], trees = [];
     for (const f of fc.features) {
@@ -1204,10 +1449,10 @@ async function importPlanGeoJsonFile(file) {
     ensureUrbanLayersVisible();
     clearSelection();
     cancelDraft();
-    setStatus(`Plan içe aktarıldı: ${roads.length} yol, ${buildings.length} bina, ${blocks.length} ada, ${trees.length} ağaç`);
+    setStatus(`Plan imported: ${roads.length} roads, ${buildings.length} buildings, ${blocks.length} blocks, ${trees.length} trees`);
     await rebuildAndRefresh();
   } catch (err) {
-    setStatus(`GeoJSON okunamadı: ${err?.message || err}`, true);
+    setStatus(`Failed to read GeoJSON: ${err?.message || err}`, true);
   }
 }
 
@@ -1266,7 +1511,7 @@ async function applyVcbInput(raw) {
       cadState.points.push(nextPt);
       renderRoadPreview(cadState.points, cadState.cursor, false);
       requestRender();
-      setStatus(`Yol segmenti eklendi: ${len.toFixed(1)} m`);
+      setStatus(`Road segment added: ${len.toFixed(1)} m`);
       return;
     }
   }
@@ -1312,8 +1557,8 @@ function enterExtrudePhase(ring, clientY, initialFloors, featureIndex = -1) {
   renderExtrusionPreview(ring, cadState.extrudeBaseY, initialFloors, featureIndex >= 0 ? 0xf59e0b : 0x10b981, true);
   setHudText(
     featureIndex >= 0
-      ? `Push/Pull: ${initialFloors} Kat (${(initialFloors * floorH).toFixed(1)} m) · Yukarı/aşağı çek veya kat yaz`
-      : `Extrude: ${initialFloors} Kat (${(initialFloors * floorH).toFixed(1)} m) · ${area} m² · Yukarı/aşağı çek veya kat yaz`
+      ? `Push/Pull: ${initialFloors} Floors (${(initialFloors * floorH).toFixed(1)} m) · Drag up/down or type floors`
+      : `Extrude: ${initialFloors} Floors (${(initialFloors * floorH).toFixed(1)} m) · ${area} m² · Drag up/down or type floors`
   );
   requestRender();
 }
@@ -1327,6 +1572,100 @@ function handlePointerMove(e) {
   if (e.target?.closest?.('#cad-hud, #cad-dock')) return;
   if (!isCanvasEvent(e) && cadState.phase === 'idle') return;
 
+  // 0. Live interactive Road Vertex / Midpoint / Whole-Road Drag
+  if (
+    (cadState.phase === 'road_vertex_drag' || cadState.phase === 'road_midpoint_drag' || cadState.phase === 'road_move_drag') &&
+    cadState.roadDrag
+  ) {
+    const rawHit = raycastGround(e.clientX, e.clientY);
+    if (!rawHit) return;
+    const drag = cadState.roadDrag;
+    const polylines = drag.origPolylines;
+    const primary = polylines[drag.roadIndex];
+    if (!primary) return;
+
+    if (cadState.phase === 'road_vertex_drag' || cadState.phase === 'road_midpoint_drag') {
+      const anchor = drag.vertexIndex > 0
+        ? drag.previewPoints[drag.vertexIndex - 1]
+        : (drag.previewPoints[drag.vertexIndex + 1] || drag.dragStartGround);
+      const snapped = snapPoint2D(rawHit.x, rawHit.z, {
+        gridStep: cadState.gridStep,
+        ortho: cadState.ortho || e.shiftKey,
+        anchor,
+        roadPolylines: polylines,
+        ignoreRoadIndex: drag.roadIndex,
+        ignoreVertexIndex: drag.vertexIndex,
+        snapRadius: 6.5
+      });
+      const nx = snapped.x;
+      const nz = snapped.z;
+      const nextPrimary = drag.origRoadPoints.map((p) => [p[0], p[1]]);
+      if (cadState.phase === 'road_midpoint_drag') {
+        nextPrimary.splice(drag.segIndex + 1, 0, [nx, nz]);
+      } else {
+        nextPrimary[drag.vertexIndex] = [nx, nz];
+      }
+      drag.previewPoints = nextPrimary;
+
+      const previewPolys = [nextPrimary];
+      drag.previewLinked = [];
+      for (const link of drag.linkedVertices || []) {
+        if (link.roadIndex === drag.roadIndex && link.vertexIndex === drag.vertexIndex) continue;
+        const src = polylines[link.roadIndex];
+        if (!src) continue;
+        const copy = src.points.map((p) => [p[0], p[1]]);
+        copy[link.vertexIndex] = [nx, nz];
+        drag.previewLinked.push({ entry: src, points: copy });
+        previewPolys.push(copy);
+      }
+
+      const gy = terrainLocalYAt(nx, nz);
+      cadCursorGroup.visible = true;
+      cadCursorGroup.position.set(nx, gy + LAYER.road + 0.35, nz);
+      cursorRingMat.color.setHex(
+        snapped.snapKind === 'junction' ? 0xf59e0b
+          : snapped.snapKind === 'vertex' ? 0x10b981
+          : snapped.snapKind === 'road' ? 0x38bdf8 : 0xe2e8f0
+      );
+      renderAxisInference(anchor, snapped);
+      renderRoadDragPreview(previewPolys, primary.width);
+
+      const snapTag = snapped.snapKind && snapped.snapKind !== 'free' ? ` · Snap: ${snapped.snapKind}` : '';
+      const armCount = (drag.linkedVertices?.length || 1);
+      const jTag = armCount > 1 ? ` · ${armCount} connected arms` : '';
+      const distMoved = Math.hypot(nx - drag.dragStartGround[0], nz - drag.dragStartGround[1]);
+      setHudText(
+        cadState.phase === 'road_midpoint_drag'
+          ? `Insert Bend Vertex · Δ ${distMoved.toFixed(1)} m${snapTag} · Release to apply`
+          : `Move Road Node · Δ ${distMoved.toFixed(1)} m${jTag}${snapTag} · Release to apply`
+      );
+      requestRender();
+      return;
+    }
+
+    if (cadState.phase === 'road_move_drag') {
+      const snapped = snapPoint2D(rawHit.x, rawHit.z, {
+        gridStep: cadState.gridStep,
+        ortho: cadState.ortho || e.shiftKey,
+        anchor: drag.dragStartGround,
+        roadPolylines: polylines,
+        ignoreRoadIndex: drag.roadIndex,
+        snapRadius: 6.0
+      });
+      const dx = snapped.x - drag.dragStartGround[0];
+      const dz = snapped.z - drag.dragStartGround[1];
+      const shifted = drag.origRoadPoints.map(([px, pz]) => [px + dx, pz + dz]);
+      drag.previewPoints = shifted;
+      drag.movedDist = Math.hypot(dx, dz);
+      renderAxisInference(drag.dragStartGround, snapped);
+      renderRoadDragPreview([shifted], primary.width);
+      const snapTag = snapped.snapKind && snapped.snapKind !== 'free' ? ` · Snap: ${snapped.snapKind}` : '';
+      setHudText(`Move Entire Road · Δ ${drag.movedDist.toFixed(1)} m${snapTag} · Release to apply`);
+      requestRender();
+      return;
+    }
+  }
+
   // 1. Live SketchUp Push/Pull extrusion
   if (cadState.phase === 'extrude' || cadState.phase === 'pushpull_drag') {
     const dyPx = cadState.extrudeStartScreenY - e.clientY;
@@ -1339,8 +1678,8 @@ function handlePointerMove(e) {
       const accent = cadState.phase === 'pushpull_drag' ? 0xf59e0b : 0x10b981;
       renderExtrusionPreview(cadState.extrudeRing, cadState.extrudeBaseY, floors, accent, true);
       const label = cadState.phase === 'pushpull_drag'
-        ? `Push/Pull: ${cadState.extrudeStartFloors} → ${floors} Kat (${(floors * floorH).toFixed(1)} m) · Onay için Tıkla`
-        : `Extrude: ${floors} Kat (${(floors * floorH).toFixed(1)} m) · Taban ${area} m² · Toplam ${area * floors} m² · Onay: Tıkla`;
+        ? `Push/Pull: ${cadState.extrudeStartFloors} → ${floors} Floors (${(floors * floorH).toFixed(1)} m) · Click to confirm`
+        : `Extrude: ${floors} Floors (${(floors * floorH).toFixed(1)} m) · Footprint ${area} m² · GFA ${area * floors} m² · Click to confirm`;
       setHudText(label);
       requestRender();
     }
@@ -1355,7 +1694,8 @@ function handlePointerMove(e) {
       gridStep: cadState.gridStep,
       ortho: cadState.ortho || e.shiftKey,
       anchor: cadState.targetOrigin,
-      snapRadius: 0
+      roadPolylines: extractRoadPolylinesForSnap(),
+      snapRadius: 4.5
     });
     const dx = snapped.x - cadState.targetOrigin[0];
     const dz = snapped.z - cadState.targetOrigin[1];
@@ -1367,13 +1707,12 @@ function handlePointerMove(e) {
     const isCopy = cadState.moveCopyMode || e.altKey;
     renderExtrusionPreview(movedRing, baseY, cadState.targetFloors, isCopy ? 0x38bdf8 : 0xf59e0b, false);
     renderAxisInference(cadState.targetOrigin, snapped);
-    // Displacement guide line
     const yLine = baseY + 0.5;
     cadPreviewGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([
       new THREE.Vector3(cadState.targetOrigin[0], yLine, cadState.targetOrigin[1]),
       new THREE.Vector3(ncx, yLine, ncz)
     ]), hoverOutlineMat));
-    setHudText(`${isCopy ? 'Kopyala' : 'Taşı'}: Δ ${Math.hypot(dx, dz).toFixed(1)} m · Onay için Tıkla`);
+    setHudText(`${isCopy ? 'Copy' : 'Move'}: Δ ${Math.hypot(dx, dz).toFixed(1)} m · Click to confirm`);
     requestRender();
     return;
   }
@@ -1395,8 +1734,57 @@ function handlePointerMove(e) {
     renderExtrusionPreview(rotated, baseY, cadState.targetFloors, 0x38bdf8, false);
     renderProtractorGizmo(cx, cz, baseY, delta);
     const deg = Math.round(THREE.MathUtils.radToDeg(delta));
-    setHudText(`Döndür: ${deg >= 0 ? '+' : ''}${deg}° · Shift = 15° kilit · Onay için Tıkla`);
+    setHudText(`Rotate: ${deg >= 0 ? '+' : ''}${deg}° · Shift = 15° snap · Click to confirm`);
     requestRender();
+    return;
+  }
+
+  // 3b. Edit Road hover feedback
+  if (cadState.tool === 'editroad') {
+    const rawHit = raycastGround(e.clientX, e.clientY);
+    disposeGroupChildren(cadHoverGroup);
+    if (!rawHit) {
+      cadCursorGroup.visible = false;
+      return;
+    }
+    const polylines = extractRoadPolylinesForSnap();
+    const pick = pickRoadHandle(polylines, rawHit.x, rawHit.z, {
+      vertexRadius: 6.0,
+      midpointRadius: 5.0,
+      segmentRadius: 7.5,
+      activeRoadIndex: cadState.selectedRoadIndex
+    });
+    if (pick) {
+      const [hx, hz] = pick.point;
+      const hy = terrainLocalYAt(hx, hz) + LAYER.road + 0.45;
+      cadCursorGroup.visible = false;
+      const ringGeo = new THREE.RingGeometry(1.7, 2.5, 24);
+      ringGeo.rotateX(-Math.PI * 0.5);
+      const ring = new THREE.Mesh(ringGeo, roadHoverRingMat);
+      ring.position.set(hx, hy, hz);
+      ring.renderOrder = 270;
+      cadHoverGroup.add(ring);
+
+      const rEntry = polylines[pick.roadIndex];
+      if (pick.kind === 'vertex') {
+        const linked = findConnectedRoadVertices(polylines, hx, hz, 2.2);
+        if (linked.length > 1) {
+          setHudText(`Junction Node (${linked.length} connected roads) · Drag to move junction together (Alt = detach)`);
+        } else {
+          setHudText(`Road Vertex #${pick.vertexIndex + 1} · Drag to move (snaps to roads/grid)`);
+        }
+      } else if (pick.kind === 'midpoint') {
+        setHudText(`Midpoint Handle · Drag to insert a new bend vertex on this road`);
+      } else {
+        const len = polylineLengthMeters(rEntry?.points || []);
+        setHudText(`Road (${(rEntry?.width || 9).toFixed(1)} m · ${Math.round(len)} m) · Drag to translate entire road or click to select`);
+      }
+      requestRender();
+    } else {
+      cadCursorGroup.visible = false;
+      setHudText('Edit Roads: Hover any existing road vertex, midpoint, or centerline to snap and drag');
+      requestRender();
+    }
     return;
   }
 
@@ -1411,12 +1799,12 @@ function handlePointerMove(e) {
         const lv = buildingLevels(bHit.feature.properties);
         const fn = bHit.feature.properties?.function || 'Building';
         const actLabel = {
-          pushpull: 'Tıkla ve yukarı/aşağı çek',
-          move: cadState.moveCopyMode ? 'Kopyalamak için Tıkla' : 'Taşımak için Tıkla (Alt = Kopyala)',
-          rotate: 'Döndürmek için Tıkla',
-          erase: 'Silmek için Tıkla'
+          pushpull: 'Click and drag up/down',
+          move: cadState.moveCopyMode ? 'Click to duplicate' : 'Click to move (Alt = Copy)',
+          rotate: 'Click to rotate',
+          erase: 'Click to delete'
         }[cadState.tool];
-        setHudText(`${fn} (${lv} Kat) · ${actLabel}`);
+        setHudText(`${fn} (${lv} Floors) · ${actLabel}`);
         requestRender();
       }
     } else if (cadState.hoveredFeatureIndex !== -1) {
@@ -1428,7 +1816,7 @@ function handlePointerMove(e) {
     return;
   }
 
-  // 5. Ground raycast + SketchUp inference snap cursor
+  // 5. Ground raycast + SketchUp inference & existing-road magnetic snap cursor
   const rawHit = raycastGround(e.clientX, e.clientY);
   if (!rawHit) {
     cadCursorGroup.visible = false;
@@ -1440,9 +1828,9 @@ function handlePointerMove(e) {
     gridStep: cadState.gridStep,
     ortho: cadState.ortho || e.shiftKey,
     anchor,
-    roadPolylines: (cadState.tool === 'road' || cadState.tool === 'arcroad') ? extractRoadPolylinesForSnap() : [],
+    roadPolylines: extractRoadPolylinesForSnap(),
     draftPoints: (cadState.tool === 'polygon' || cadState.tool === 'block') ? cadState.points : [],
-    snapRadius: 6.0
+    snapRadius: 6.5
   });
   const gy = terrainLocalYAt(snapped.x, snapped.z);
   cadState.cursor = { x: snapped.x, z: snapped.z, y: gy, snapKind: snapped.snapKind, axisHint: snapped.axisHint };
@@ -1451,8 +1839,9 @@ function handlePointerMove(e) {
   cadCursorGroup.position.set(snapped.x, gy + LAYER.sidewalk + 0.12, snapped.z);
   const colorBySnap = {
     close: 0x10b981,
+    junction: 0xf59e0b,
     vertex: 0x10b981,
-    road: 0xf59e0b,
+    road: 0x38bdf8,
     axis: snapped.axisHint === 'x' ? 0xef4444 : 0x3b82f6,
     ortho: 0x38bdf8,
     grid: 0x38bdf8,
@@ -1481,27 +1870,27 @@ function handlePointerMove(e) {
     renderFootprintPreview(ring, false);
     const w = Math.abs(b[0] - a[0]);
     const d = Math.abs(b[1] - a[1]);
-    setHudText(`Taban: ${w.toFixed(1)} m × ${d.toFixed(1)} m · ${(w * d).toFixed(0)} m² · 2. köşe → Push/Pull`);
+    setHudText(`Footprint: ${w.toFixed(1)} m × ${d.toFixed(1)} m · ${(w * d).toFixed(0)} m² · Click 2nd corner → Push/Pull`);
   } else if (cadState.tool === 'rotrect' && cadState.points.length === 1) {
     const a = cadState.points[0];
     const b = [snapped.x, snapped.z];
     renderFootprintPreview([a, b], false);
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const ang = Math.round(THREE.MathUtils.radToDeg(Math.atan2(b[1] - a[1], b[0] - a[0])));
-    setHudText(`Açılı Bina Cephesi: ${len.toFixed(1)} m (${ang}°) · 2. köşeye tıkla`);
+    setHudText(`Rotated Facade: ${len.toFixed(1)} m (${ang}°) · Click 2nd corner`);
   } else if (cadState.tool === 'rotrect' && cadState.points.length === 2) {
     const ring = rotatedRectFrom3Points(cadState.points[0], cadState.points[1], [snapped.x, snapped.z]);
     renderFootprintPreview(ring, false);
     const w = Math.hypot(ring[1][0] - ring[0][0], ring[1][1] - ring[0][1]);
     const d = Math.hypot(ring[2][0] - ring[1][0], ring[2][1] - ring[1][1]);
-    setHudText(`Açılı Taban: ${w.toFixed(1)} m × ${d.toFixed(1)} m · ${(w * d).toFixed(0)} m² · 3. nokta → Push/Pull`);
+    setHudText(`Rotated Footprint: ${w.toFixed(1)} m × ${d.toFixed(1)} m · ${(w * d).toFixed(0)} m² · Click 3rd point → Push/Pull`);
   } else if ((cadState.tool === 'polygon' || cadState.tool === 'block') && cadState.points.length >= 1) {
     const previewPts = [...cadState.points, [snapped.x, snapped.z]];
     renderFootprintPreview(previewPts, cadState.tool === 'block');
     const area = previewPts.length >= 3 ? ringArea(previewPts) : 0;
-    const prefix = cadState.tool === 'block' ? `Ada (${cadState.blockCategory})` : 'Çokgen Bina';
+    const prefix = cadState.tool === 'block' ? `Block (${cadState.blockCategory})` : 'Polygon Building';
     const actions = cadState.points.length >= 3 ? {
-      finishLabel: cadState.tool === 'block' ? '✓ Adayı Bitir' : '✓ Yükselt (Push/Pull)',
+      finishLabel: cadState.tool === 'block' ? '✓ Finish Block' : '✓ Extrude (Push/Pull)',
       onFinish: () => {
         const ring = [...cadState.points];
         cadState.points = [];
@@ -1510,9 +1899,14 @@ function handlePointerMove(e) {
       },
       onCancel: () => cancelDraft()
     } : { onCancel: () => cancelDraft() };
-    setHudText(`${prefix}: ${cadState.points.length} köşe · ${area.toFixed(0)} m²`, true, actions);
+    setHudText(`${prefix}: ${cadState.points.length} vertices · ${area.toFixed(0)} m²`, true, actions);
   } else if (cadState.tool === 'tree') {
-    setHudText(`Ağaç Dik · (${snapped.x.toFixed(0)} m, ${snapped.z.toFixed(0)} m) · Tıkla veya sürükle`);
+    setHudText(`Plant Tree · (${snapped.x.toFixed(0)} m, ${snapped.z.toFixed(0)} m) · Click or drag`);
+  } else if ((cadState.tool === 'road' || cadState.tool === 'arcroad') && ['junction', 'vertex', 'road'].includes(snapped.snapKind)) {
+    const label = snapped.snapKind === 'junction' ? 'Snapped to Road Junction'
+      : snapped.snapKind === 'vertex' ? 'Snapped to Road Endpoint'
+      : 'Snapped to Road Centerline';
+    setHudText(`${label} · Click to start drawing connected road`);
   }
 
   requestRender();
@@ -1522,8 +1916,89 @@ async function handlePointerDown(e) {
   if (!cadState.open || e.button !== 0 || !isCanvasEvent(e)) return;
   cadState.pointerDownAt = { x: e.clientX, y: e.clientY, t: performance.now() };
 
-  // In 'select' mode while CAD Studio is open, record click for building inspector selection on pointerup (so orbit drag still works cleanly!).
+  // In 'select' mode while CAD Studio is open, record click for building/road inspector selection on pointerup (so orbit drag still works cleanly!).
   if (cadState.tool === 'select') return;
+
+  // Interactive existing-model Road Editing (Vertex / Junction / Midpoint / Whole-Road Drag)
+  if (cadState.tool === 'editroad') {
+    const rawHit = raycastGround(e.clientX, e.clientY);
+    if (!rawHit) return;
+    const polylines = extractRoadPolylinesForSnap();
+    const pick = pickRoadHandle(polylines, rawHit.x, rawHit.z, {
+      vertexRadius: 6.0,
+      midpointRadius: 5.0,
+      segmentRadius: 7.5,
+      activeRoadIndex: cadState.selectedRoadIndex
+    });
+    if (!pick) {
+      cadState.selectedRoadIndex = -1;
+      cadState.selectedRoadVertexIndex = -1;
+      renderRoadEditHandles();
+      syncInspectorUi();
+      requestRender();
+      return;
+    }
+
+    const rEntry = polylines[pick.roadIndex];
+    cadState.selectedFeatureIndex = -1;
+    disposeGroupChildren(cadSelectGroup);
+    cadState.selectedRoadIndex = pick.roadIndex;
+
+    if (pick.kind === 'vertex') {
+      cadState.selectedRoadVertexIndex = pick.vertexIndex;
+      const linked = e.altKey
+        ? [{ roadIndex: pick.roadIndex, vertexIndex: pick.vertexIndex }]
+        : findConnectedRoadVertices(polylines, pick.point[0], pick.point[1], 2.2);
+      cadState.roadDrag = {
+        kind: 'vertex',
+        roadIndex: pick.roadIndex,
+        vertexIndex: pick.vertexIndex,
+        segIndex: -1,
+        origPolylines: polylines,
+        origRoadPoints: rEntry.points.map((p) => [p[0], p[1]]),
+        previewPoints: rEntry.points.map((p) => [p[0], p[1]]),
+        linkedVertices: linked,
+        previewLinked: [],
+        dragStartGround: [pick.point[0], pick.point[1]]
+      };
+      cadState.phase = 'road_vertex_drag';
+    } else if (pick.kind === 'midpoint') {
+      cadState.selectedRoadVertexIndex = pick.segIndex + 1;
+      cadState.roadDrag = {
+        kind: 'midpoint',
+        roadIndex: pick.roadIndex,
+        vertexIndex: pick.segIndex + 1,
+        segIndex: pick.segIndex,
+        origPolylines: polylines,
+        origRoadPoints: rEntry.points.map((p) => [p[0], p[1]]),
+        previewPoints: rEntry.points.map((p) => [p[0], p[1]]),
+        linkedVertices: [],
+        previewLinked: [],
+        dragStartGround: [pick.point[0], pick.point[1]]
+      };
+      cadState.phase = 'road_midpoint_drag';
+    } else {
+      cadState.selectedRoadVertexIndex = -1;
+      cadState.roadDrag = {
+        kind: 'segment',
+        roadIndex: pick.roadIndex,
+        vertexIndex: -1,
+        segIndex: pick.segIndex,
+        origPolylines: polylines,
+        origRoadPoints: rEntry.points.map((p) => [p[0], p[1]]),
+        previewPoints: rEntry.points.map((p) => [p[0], p[1]]),
+        linkedVertices: [],
+        previewLinked: [],
+        dragStartGround: [rawHit.x, rawHit.z],
+        movedDist: 0
+      };
+      cadState.phase = 'road_move_drag';
+    }
+    renderRoadEditHandles();
+    syncInspectorUi();
+    requestRender();
+    return;
+  }
 
   // Confirm active phase on click!
   if (cadState.phase === 'extrude') {
@@ -1549,7 +2024,7 @@ async function handlePointerDown(e) {
   if (cadState.tool === 'pushpull' || cadState.tool === 'move' || cadState.tool === 'rotate') {
     const bHit = raycastBuilding(e.clientX, e.clientY);
     if (!bHit) {
-      setStatus('Önce bir binanın üzerine tıklayın.');
+      setStatus('Click on a building first.');
       return;
     }
     const ring = featureOuterRingLocal(bHit.feature);
@@ -1567,7 +2042,7 @@ async function handlePointerDown(e) {
       cadState.transformDx = 0;
       cadState.transformDz = 0;
       cadState.phase = 'moving';
-      setStatus('Yeni konuma sürükleyip tıklayın (Alt = Kopyala · Ölçü kutusu = kesin mesafe)');
+      setStatus('Move to new location and click (Alt = Copy · Measurement box = exact distance)');
     } else if (cadState.tool === 'rotate') {
       const origin = ringCentroid(ring);
       const gHit = raycastGround(e.clientX, e.clientY);
@@ -1582,7 +2057,7 @@ async function handlePointerDown(e) {
       renderExtrusionPreview(ring, baseY, curFloors, 0x38bdf8, false);
       renderProtractorGizmo(origin[0], origin[1], baseY, 0);
       requestRender();
-      setStatus('Fareyi çevirerek döndürün (Shift = 15° kilit · Ölçü kutusuna açı yazabilirsiniz)');
+      setStatus('Move pointer to rotate (Shift = 15° snap · Type an angle in the measurement box)');
     }
     return;
   }
@@ -1632,7 +2107,7 @@ async function handlePointerDown(e) {
     } else {
       const ring = rectFromCorners(cadState.points[0], pt);
       if (ringArea(ring) < 9) {
-        setStatus('Dikdörtgen çok küçük; biraz daha geniş çekin.');
+        setStatus('Rectangle is too small; drag a wider footprint.');
         return;
       }
       cadState.points = [];
@@ -1648,7 +2123,7 @@ async function handlePointerDown(e) {
     } else {
       const ring = rotatedRectFrom3Points(cadState.points[0], cadState.points[1], pt);
       if (ringArea(ring) < 9) {
-        setStatus('Bina tabanı çok küçük.');
+        setStatus('Building footprint is too small.');
         return;
       }
       cadState.points = [];
@@ -1675,19 +2150,80 @@ async function handlePointerDown(e) {
 async function handlePointerUp(e) {
   if (!cadState.open) return;
 
-  // Quick click in Select mode -> select building for Live CAD Inspector!
+  // Commit interactive Road Vertex / Midpoint / Whole-Road Drag
+  if (
+    (cadState.phase === 'road_vertex_drag' || cadState.phase === 'road_midpoint_drag' || cadState.phase === 'road_move_drag') &&
+    cadState.roadDrag
+  ) {
+    const drag = cadState.roadDrag;
+    const phase = cadState.phase;
+    const primaryEntry = drag.origPolylines[drag.roadIndex];
+    const movedEnough = phase === 'road_move_drag'
+      ? (drag.movedDist || 0) >= 0.65
+      : (() => {
+          const orig = drag.origRoadPoints[drag.vertexIndex] || drag.dragStartGround;
+          const nxt = drag.previewPoints[drag.vertexIndex];
+          return nxt ? Math.hypot(nxt[0] - orig[0], nxt[1] - orig[1]) >= 0.35 : false;
+        })();
+
+    cancelDraft();
+    if (primaryEntry && movedEnough) {
+      pushUndoState();
+      writeRoadPolylineCoords(primaryEntry, drag.previewPoints);
+      for (const linked of drag.previewLinked || []) {
+        writeRoadPolylineCoords(linked.entry, linked.points);
+      }
+      maybeAutoRemassAfterRoadEdit();
+      ensureUrbanLayersVisible();
+      setStatus(
+        phase === 'road_midpoint_drag'
+          ? 'Inserted bend vertex on road.'
+          : phase === 'road_move_drag'
+            ? 'Road translated.'
+            : (drag.previewLinked?.length ? `Junction moved (${drag.previewLinked.length + 1} roads synced).` : 'Road vertex updated.')
+      );
+      await rebuildAndRefresh();
+    } else {
+      renderRoadEditHandles();
+      syncInspectorUi();
+      requestRender();
+    }
+    return;
+  }
+
+  // Quick click in Select mode -> select building OR existing road for Live CAD Inspector!
   if (cadState.tool === 'select' && e.button === 0 && isCanvasEvent(e) && cadState.pointerDownAt) {
     const moved = Math.hypot(e.clientX - cadState.pointerDownAt.x, e.clientY - cadState.pointerDownAt.y);
     if (moved < 5) {
       const bHit = raycastBuilding(e.clientX, e.clientY);
       if (bHit) {
+        cadState.selectedRoadIndex = -1;
+        cadState.selectedRoadVertexIndex = -1;
         cadState.selectedFeatureIndex = bHit.featureIndex;
         renderBuildingCage(cadSelectGroup, bHit.feature, selectOutlineMat, false);
+        renderRoadEditHandles();
         syncInspectorUi();
         requestRender();
-      } else if (cadState.selectedFeatureIndex >= 0) {
-        clearSelection();
-        requestRender();
+      } else {
+        const rawHit = raycastGround(e.clientX, e.clientY);
+        const polylines = rawHit ? extractRoadPolylinesForSnap() : [];
+        const rPick = rawHit ? pickRoadHandle(polylines, rawHit.x, rawHit.z, {
+          vertexRadius: 5.5,
+          midpointRadius: 0,
+          segmentRadius: 7.5
+        }) : null;
+        if (rPick) {
+          cadState.selectedFeatureIndex = -1;
+          disposeGroupChildren(cadSelectGroup);
+          cadState.selectedRoadIndex = rPick.roadIndex;
+          cadState.selectedRoadVertexIndex = rPick.kind === 'vertex' ? rPick.vertexIndex : -1;
+          renderRoadEditHandles();
+          syncInspectorUi();
+          requestRender();
+        } else if (cadState.selectedFeatureIndex >= 0 || cadState.selectedRoadIndex >= 0) {
+          clearSelection();
+          requestRender();
+        }
       }
     }
     return;
@@ -1696,7 +2232,7 @@ async function handlePointerUp(e) {
   if (cadState.tool === 'tree' && cadState.isTreePainting) {
     cadState.isTreePainting = false;
     cadState.lastTreePos = null;
-    setStatus('Ağaçlar dikildi.');
+    setStatus('Trees planted.');
     await rebuildAndRefresh();
     return;
   }
@@ -1758,15 +2294,28 @@ async function handleKeyDown(e) {
     return;
   }
 
-  // Delete key removes selected building in Select mode!
-  if ((e.code === 'Delete' || e.code === 'Backspace') && cadState.tool === 'select' && cadState.selectedFeatureIndex >= 0) {
-    e.preventDefault();
-    pushUndoState();
-    state.layerDataCache.buildingsFc.features.splice(cadState.selectedFeatureIndex, 1);
-    clearSelection();
-    setStatus('Seçili bina silindi.');
-    await rebuildAndRefresh();
-    return;
+  // Delete key removes selected building, selected road vertex, or selected road!
+  if ((e.code === 'Delete' || e.code === 'Backspace') && (cadState.tool === 'select' || cadState.tool === 'editroad')) {
+    if (cadState.selectedFeatureIndex >= 0) {
+      e.preventDefault();
+      pushUndoState();
+      state.layerDataCache.buildingsFc.features.splice(cadState.selectedFeatureIndex, 1);
+      clearSelection();
+      setStatus('Selected building deleted.');
+      await rebuildAndRefresh();
+      return;
+    }
+    if (cadState.selectedRoadIndex >= 0) {
+      e.preventDefault();
+      const polylines = extractRoadPolylinesForSnap();
+      const rEntry = polylines[cadState.selectedRoadIndex];
+      if (rEntry && cadState.selectedRoadVertexIndex >= 0 && rEntry.points.length >= 3) {
+        await deleteSelectedRoadVertex();
+      } else {
+        await deleteSelectedRoad();
+      }
+      return;
+    }
   }
 
   if (e.code === 'Escape') {
@@ -1774,8 +2323,8 @@ async function handleKeyDown(e) {
       e.preventDefault();
       e.stopImmediatePropagation();
       cancelDraft();
-      setStatus('İşlem iptal edildi.');
-    } else if (cadState.selectedFeatureIndex >= 0) {
+      setStatus('Action canceled.');
+    } else if (cadState.selectedFeatureIndex >= 0 || cadState.selectedRoadIndex >= 0) {
       e.preventDefault();
       e.stopImmediatePropagation();
       clearSelection();
@@ -1816,15 +2365,16 @@ async function handleKeyDown(e) {
   if (!e.ctrlKey && !e.metaKey && !e.altKey) {
     const map = {
       '1': 'select',
-      '2': 'road',
-      '3': 'arcroad',
-      '4': 'rect',
-      '5': 'rotrect',
-      '6': 'polygon',
-      '7': 'pushpull',
-      '8': 'move',
-      '9': 'rotate',
-      '0': 'block',
+      '2': 'editroad',
+      '3': 'road',
+      '4': 'arcroad',
+      '5': 'rect',
+      '6': 'rotrect',
+      '7': 'polygon',
+      '8': 'pushpull',
+      '9': 'move',
+      '0': 'rotate',
+      KeyN: 'editroad',
       KeyR: 'rect',
       KeyP: 'pushpull',
       KeyM: 'move',
@@ -1839,32 +2389,132 @@ async function handleKeyDown(e) {
   }
 }
 
+async function mutateSelectedRoad(mutator, statusMsg) {
+  const polylines = extractRoadPolylinesForSnap();
+  const entry = polylines[cadState.selectedRoadIndex];
+  if (!entry) return;
+  const feat = state.layerDataCache?.roadsFc?.features?.[entry.featureIndex];
+  if (!feat) return;
+  pushUndoState();
+  feat.properties = { ...(feat.properties || {}), planx_cad: true };
+  mutator(entry, feat);
+  maybeAutoRemassAfterRoadEdit();
+  ensureUrbanLayersVisible();
+  if (statusMsg) setStatus(statusMsg);
+  await rebuildAndRefresh();
+}
+
+async function deleteSelectedRoadVertex() {
+  const polylines = extractRoadPolylinesForSnap();
+  const entry = polylines[cadState.selectedRoadIndex];
+  if (!entry || cadState.selectedRoadVertexIndex < 0 || entry.points.length <= 2) {
+    setStatus('Select a vertex on a road with 3+ nodes to delete it.');
+    return;
+  }
+  const nextPts = entry.points.filter((_, idx) => idx !== cadState.selectedRoadVertexIndex);
+  pushUndoState();
+  writeRoadPolylineCoords(entry, nextPts);
+  cadState.selectedRoadVertexIndex = Math.min(cadState.selectedRoadVertexIndex, nextPts.length - 1);
+  maybeAutoRemassAfterRoadEdit();
+  setStatus('Road vertex removed.');
+  await rebuildAndRefresh();
+}
+
+async function deleteSelectedRoad() {
+  const polylines = extractRoadPolylinesForSnap();
+  const entry = polylines[cadState.selectedRoadIndex];
+  if (!entry || !state.layerDataCache?.roadsFc) return;
+  pushUndoState();
+  const feat = state.layerDataCache.roadsFc.features[entry.featureIndex];
+  if (feat?.geometry?.type === 'MultiLineString' && feat.geometry.coordinates.length > 1) {
+    feat.geometry.coordinates.splice(entry.subLineIndex, 1);
+  } else {
+    state.layerDataCache.roadsFc.features.splice(entry.featureIndex, 1);
+  }
+  cadState.selectedRoadIndex = -1;
+  cadState.selectedRoadVertexIndex = -1;
+  maybeAutoRemassAfterRoadEdit();
+  setStatus('Selected road deleted.');
+  await rebuildAndRefresh();
+}
+
+async function duplicateSelectedRoad() {
+  const polylines = extractRoadPolylinesForSnap();
+  const entry = polylines[cadState.selectedRoadIndex];
+  if (!entry || !state.layerDataCache?.roadsFc) return;
+  const feat = state.layerDataCache.roadsFc.features[entry.featureIndex];
+  if (!feat) return;
+  const a = entry.points[0];
+  const b = entry.points[entry.points.length - 1];
+  const dx = b[0] - a[0];
+  const dz = b[1] - a[1];
+  const len = Math.hypot(dx, dz) || 1;
+  const ox = (-dz / len) * 20;
+  const oz = (dx / len) * 20;
+  const shifted = entry.points.map(([px, pz]) => localToMeters(px + ox, pz + oz));
+  pushUndoState();
+  state.layerDataCache.roadsFc.features.push({
+    type: 'Feature',
+    properties: {
+      ...(feat.properties || {}),
+      road_id: `CAD_R_${state.layerDataCache.roadsFc.features.length + 1}`,
+      planx_cad: true
+    },
+    geometry: { type: 'LineString', coordinates: shifted }
+  });
+  ensureUrbanLayersVisible();
+  setStatus('Road duplicated (+20 m offset).');
+  await rebuildAndRefresh();
+}
+
 function syncInspectorUi() {
   if (!dockEl) return;
   const insp = dockEl.querySelector('#cad-inspector');
+  const roadInsp = dockEl.querySelector('#cad-road-inspector');
   const tip = dockEl.querySelector('#cad-select-tip');
+  const editRoadTip = dockEl.querySelector('#cad-editroad-tip');
+
   const feat = cadState.selectedFeatureIndex >= 0
     ? state.layerDataCache?.buildingsFc?.features?.[cadState.selectedFeatureIndex]
     : null;
+  const polylines = cadState.selectedRoadIndex >= 0 ? extractRoadPolylinesForSnap() : [];
+  const roadEntry = cadState.selectedRoadIndex >= 0 ? polylines[cadState.selectedRoadIndex] : null;
+  const roadFeat = roadEntry ? state.layerDataCache?.roadsFc?.features?.[roadEntry.featureIndex] : null;
 
-  if (!feat) {
+  if (feat) {
+    insp?.classList.remove('hidden');
+    roadInsp?.classList.add('hidden');
+    tip?.classList.add('hidden');
+    const p = feat.properties || {};
+    const floors = buildingLevels(p);
+    const fEl = dockEl.querySelector('#cad-sel-floors');
+    const fnEl = dockEl.querySelector('#cad-sel-fn');
+    const roofEl = dockEl.querySelector('#cad-sel-roof');
+    const colEl = dockEl.querySelector('#cad-sel-color');
+    if (fEl) fEl.textContent = `${floors} ${floors === 1 ? 'Floor' : 'Floors'}`;
+    if (fnEl) fnEl.value = p.function || 'Residential';
+    if (roofEl) roofEl.value = p.planx_roof_shape || 'Pyramid';
+    if (colEl) colEl.value = p.planx_color || '#e2e8f0';
+  } else if (roadEntry && roadFeat) {
     insp?.classList.add('hidden');
+    roadInsp?.classList.remove('hidden');
+    tip?.classList.add('hidden');
+    editRoadTip?.classList.add('hidden');
+    const rCls = dockEl.querySelector('#cad-road-sel-class');
+    const rWid = dockEl.querySelector('#cad-road-sel-width');
+    const rMeta = dockEl.querySelector('#cad-road-sel-meta');
+    const delVBtn = dockEl.querySelector('#cad-road-del-vert');
+    const rt = String(roadFeat.properties?.road_type || roadEntry.roadType || 'local').toLowerCase();
+    if (rCls) rCls.value = ROAD_PRESETS[rt] ? rt : 'local';
+    if (rWid) rWid.textContent = `${roadEntry.width.toFixed(1)} m`;
+    if (rMeta) rMeta.textContent = `${Math.round(polylineLengthMeters(roadEntry.points))} m · ${roadEntry.points.length} nodes`;
+    if (delVBtn) delVBtn.disabled = !(cadState.selectedRoadVertexIndex >= 0 && roadEntry.points.length >= 3);
+  } else {
+    insp?.classList.add('hidden');
+    roadInsp?.classList.add('hidden');
     tip?.classList.remove('hidden');
-    return;
+    editRoadTip?.classList.remove('hidden');
   }
-  insp?.classList.remove('hidden');
-  tip?.classList.add('hidden');
-
-  const p = feat.properties || {};
-  const floors = buildingLevels(p);
-  const fEl = dockEl.querySelector('#cad-sel-floors');
-  const fnEl = dockEl.querySelector('#cad-sel-fn');
-  const roofEl = dockEl.querySelector('#cad-sel-roof');
-  const colEl = dockEl.querySelector('#cad-sel-color');
-  if (fEl) fEl.textContent = `${floors} Kat`;
-  if (fnEl) fnEl.value = p.function || 'Residential';
-  if (roofEl) roofEl.value = p.planx_roof_shape || 'Pyramid';
-  if (colEl) colEl.value = p.planx_color || '#e2e8f0';
 }
 
 async function mutateSelectedBuilding(mutator, statusMsg) {
@@ -1935,6 +2585,7 @@ export function initCadStudio() {
 
     bindSelect('cad-road-class', 'roadClass');
     bindCheck('cad-auto-gen', 'autoGenerateCity');
+    bindCheck('cad-road-remass', 'roadEditLiveRemass');
     bindSelect('cad-typology', 'typology');
     bindSelect('cad-density', 'density', true);
     bindSelect('cad-bld-fn', 'buildingFunction');
@@ -1992,15 +2643,15 @@ export function initCadStudio() {
     });
     dockEl.querySelector('#cad-sel-fn')?.addEventListener('change', (e) => {
       const val = e.target.value;
-      mutateSelectedBuilding((f) => { f.properties.function = val; }, `Fonksiyon: ${val}`);
+      mutateSelectedBuilding((f) => { f.properties.function = val; }, `Function: ${val}`);
     });
     dockEl.querySelector('#cad-sel-roof')?.addEventListener('change', (e) => {
       const val = e.target.value;
-      mutateSelectedBuilding((f) => { f.properties.planx_roof_shape = val; }, `Çatı: ${val}`);
+      mutateSelectedBuilding((f) => { f.properties.planx_roof_shape = val; }, `Roof: ${val}`);
     });
     dockEl.querySelector('#cad-sel-color')?.addEventListener('change', (e) => {
       const val = e.target.value;
-      mutateSelectedBuilding((f) => { f.properties.planx_color = val; }, 'Cephe rengi güncellendi.');
+      mutateSelectedBuilding((f) => { f.properties.planx_color = val; }, 'Facade color updated.');
     });
     dockEl.querySelector('#cad-sel-rot15')?.addEventListener('click', () => {
       mutateSelectedBuilding((f) => {
@@ -2009,7 +2660,7 @@ export function initCadStudio() {
         const [cx, cz] = ringCentroid(ring);
         const rot = rotateRing(ring, cx, cz, Math.PI / 12);
         f.geometry = { type: 'Polygon', coordinates: [closeRing(rot.map(([x, z]) => localToMeters(x, z)))] };
-      }, 'Bina +15° döndürüldü.');
+      }, 'Building rotated +15°.');
     });
     dockEl.querySelector('#cad-sel-dup')?.addEventListener('click', async () => {
       const feat = state.layerDataCache?.buildingsFc?.features?.[cadState.selectedFeatureIndex];
@@ -2024,9 +2675,54 @@ export function initCadStudio() {
       pushUndoState();
       state.layerDataCache.buildingsFc.features.splice(cadState.selectedFeatureIndex, 1);
       clearSelection();
-      setStatus('Seçili bina silindi.');
+      setStatus('Selected building deleted.');
       await rebuildAndRefresh();
     });
+
+    // Selected Road Live Inspector controls (works in both Select & Edit Roads modes!)
+    dockEl.querySelector('#cad-road-sel-class')?.addEventListener('change', (e) => {
+      const val = e.target.value;
+      const preset = ROAD_PRESETS[val] || ROAD_PRESETS.local;
+      mutateSelectedRoad((_entry, feat) => {
+        feat.properties.road_type = preset.road_type;
+        feat.properties.width = preset.width;
+      }, `Road class set to ${preset.label}`);
+    });
+    dockEl.querySelector('#cad-road-wid-minus')?.addEventListener('click', () => {
+      mutateSelectedRoad((entry, feat) => {
+        feat.properties.width = Math.max(3.5, Number((entry.width - 1.0).toFixed(1)));
+      }, 'Road width narrowed.');
+    });
+    dockEl.querySelector('#cad-road-wid-plus')?.addEventListener('click', () => {
+      mutateSelectedRoad((entry, feat) => {
+        feat.properties.width = Math.min(28.0, Number((entry.width + 1.0).toFixed(1)));
+      }, 'Road width widened.');
+    });
+    dockEl.querySelector('#cad-road-smooth')?.addEventListener('click', () => {
+      mutateSelectedRoad((entry) => {
+        if (entry.points.length < 3) return;
+        const smoothed = smoothRoadPolyline(entry.points);
+        writeRoadPolylineCoords(entry, smoothed);
+      }, 'Road alignment smoothed.');
+    });
+    dockEl.querySelector('#cad-road-subdiv')?.addEventListener('click', () => {
+      mutateSelectedRoad((entry) => {
+        const next = [];
+        for (let i = 0; i < entry.points.length; i++) {
+          next.push(entry.points[i]);
+          if (i + 1 < entry.points.length) {
+            next.push([
+              (entry.points[i][0] + entry.points[i + 1][0]) * 0.5,
+              (entry.points[i][1] + entry.points[i + 1][1]) * 0.5
+            ]);
+          }
+        }
+        writeRoadPolylineCoords(entry, next);
+      }, 'Road segments subdivided.');
+    });
+    dockEl.querySelector('#cad-road-del-vert')?.addEventListener('click', deleteSelectedRoadVertex);
+    dockEl.querySelector('#cad-road-dup')?.addEventListener('click', duplicateSelectedRoad);
+    dockEl.querySelector('#cad-road-del')?.addEventListener('click', deleteSelectedRoad);
 
     // Global CAD & Generative City actions
     dockEl.querySelector('#cad-gen-city')?.addEventListener('click', () => generateCityForAllRoads(false));

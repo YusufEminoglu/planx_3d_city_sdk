@@ -269,22 +269,26 @@ export function computeCornerFillet(jx, jz, armA, armB, requestedRadius) {
   }
 
   // Standard concave corner fillet (0 < delta < PI - eps).
-  const sinD = Math.max(0.18, Math.sin(delta));
+  // Guard acute angles (delta < ~25 deg) so setbacks never explode across the block.
+  const sinD = Math.max(0.28, Math.sin(delta));
   const cosD = Math.cos(delta);
-  const cotHalf = (1 + cosD) / sinD; // cot(delta / 2)
+  const cotHalf = Math.min(3.8, (1 + cosD) / sinD); // bounded cot(delta / 2)
 
-  // Sharp corner vertex setbacks (R = 0).
-  const sA0 = Math.max(0, (hwB + hwA * cosD) / sinD);
-  const sB0 = Math.max(0, (hwA + hwB * cosD) / sinD);
+  // Sharp corner vertex setbacks (R = 0), capped to avoid giant stretched aprons.
+  const maxSharp = Math.max(hwA, hwB) * 3.2 + 4.0;
+  const sA0 = Math.min(maxSharp, Math.max(0, (hwB + hwA * cosD) / sinD));
+  const sB0 = Math.min(maxSharp, Math.max(0, (hwA + hwB * cosD) / sinD));
 
   // Clamp radius so neither tangent point overshoots available arm space.
-  const roomA = Math.max(0, armA.maxSpace - sA0);
-  const roomB = Math.max(0, armB.maxSpace - sB0);
+  const capA = Math.min(armA.maxSpace, 24.0);
+  const capB = Math.min(armB.maxSpace, 24.0);
+  const roomA = Math.max(0, capA - sA0);
+  const roomB = Math.max(0, capB - sB0);
   const maxRByRoom = Math.min(roomA, roomB) / Math.max(0.25, cotHalf);
-  const R = Math.max(0.6, Math.min(requestedRadius, maxRByRoom, 16));
+  const R = Math.max(0.5, Math.min(requestedRadius, maxRByRoom, 16));
 
-  const sA = Math.min(armA.maxSpace, sA0 + R * cotHalf);
-  const sB = Math.min(armB.maxSpace, sB0 + R * cotHalf);
+  const sA = Math.min(capA, sA0 + R * cotHalf);
+  const sB = Math.min(capB, sB0 + R * cotHalf);
 
   // Exact fillet center and tangent points.
   const cx = jx + armA.ux * sA + nAx * (hwA + R);
@@ -393,12 +397,12 @@ function resolveJunctionNode(node, { junctionStyle = 'Auto', filletRadius = 5.0,
   const goodAnglesForRoundabout = minDelta >= 0.72; // >= ~41 deg
 
   let kind = /** @type {'fillet' | 'roundabout' | 'raised_table'} */ ('fillet');
-  if (junctionStyle === 'Roundabout') {
+  const styleNorm = String(junctionStyle || 'Auto').toLowerCase();
+  if (styleNorm === 'roundabout' || styleNorm === 'roundabouts') {
     if (hasRoundaboutRoom && goodAnglesForRoundabout) kind = 'roundabout';
-  } else if (junctionStyle === 'Raised Table') {
+  } else if (styleNorm === 'raised table' || styleNorm === 'raised_table') {
     if (n >= 3) kind = 'raised_table';
-  } else if (junctionStyle === 'Auto') {
-    // pln3113 + 02UrbanPlanning smart rule:
+  } else if (styleNorm === 'auto') {
     // Major 4-arm+ arterial crossings with ample space automatically become
     // modern landscaped roundabouts; all other crossings use tangent-arc fillets.
     if (n >= 4 && arterialCount >= 4 && hasRoundaboutRoom && goodAnglesForRoundabout) {
@@ -473,7 +477,8 @@ function resolveJunctionNode(node, { junctionStyle = 'Auto', filletRadius = 5.0,
     }
     node.corners = corners;
     for (const arm of arms) {
-      arm.clear = Math.min(arm.maxSpace, Math.max(arm.clearLeft, arm.clearRight, outerR + 0.6) + 0.35);
+      const minFloor = Math.max(arm.clearLeft, arm.clearRight, outerR + 0.6, (arm.endOffset || 0) + 0.4);
+      arm.clear = Math.max(Math.max(arm.clearLeft, arm.clearRight), Math.min(arm.maxSpace, minFloor + 0.35));
     }
     return;
   }
@@ -501,7 +506,8 @@ function resolveJunctionNode(node, { junctionStyle = 'Auto', filletRadius = 5.0,
   node.corners = corners;
   for (const arm of arms) {
     const extra = kind === 'raised_table' ? 1.0 : 0.4;
-    arm.clear = Math.min(arm.maxSpace, Math.max(arm.clearLeft, arm.clearRight, 1.0) + extra);
+    const reqClear = Math.max(arm.clearLeft, arm.clearRight, (arm.endOffset || 0) + 0.4, 1.0);
+    arm.clear = Math.max(Math.max(arm.clearLeft, arm.clearRight), Math.min(arm.maxSpace, reqClear + extra));
   }
 }
 
@@ -625,24 +631,41 @@ export function buildRoadNetwork(
     return jn;
   };
 
-  /** Add a leaving arm to a junction node, deduplicating identical (line, dir, along). */
+  /** Add a leaving arm to a junction node, deduplicating identical (line, dir) and suppressing stubs. */
   const addArm = (jn, li, dir, along, isEnd) => {
     const line = lines[li];
     const len = info[li].length;
-    // Ignore tiny stub arms shorter than 0.6 m.
     const remaining = dir > 0 ? len - along : along;
-    if (remaining < 0.6) return;
+    // Ignore tiny stub arms near a line endpoint so crossings don't create bogus dead-end ears.
+    const minStub = isEnd ? 0.6 : Math.max(3.0, line.halfWidth * 0.85);
+    if (remaining < minStub) return;
+    // Never allow the same (line, dir) twice on the same junction node!
     for (const ex of jn.arms) {
-      if (ex.line === li && ex.dir === dir && Math.abs(ex.along - along) < mergeSnap * 1.5) return;
+      if (ex.line === li && ex.dir === dir) return;
     }
     const [ux, uz] = polylineDirectionAt(line.points, along, dir);
+    const angle = wrapTwoPi(Math.atan2(uz, ux));
+    // Guard against nearly collinear duplicate arms (e.g. merged overlapping segments < ~10 deg).
+    for (const ex of jn.arms) {
+      let diff = Math.abs(angle - ex.angle);
+      if (diff > Math.PI) diff = TWO_PI - diff;
+      if (diff < 0.18) return;
+    }
+    // Track how far an endpoint arm's actual polyline start/end sits past jn along (ux, uz).
+    let endOffset = 0;
+    if (isEnd) {
+      const pts = line.points;
+      const ep = along <= 1e-4 ? pts[0] : pts[pts.length - 1];
+      const proj = (ep[0] - jn.x) * ux + (ep[1] - jn.z) * uz;
+      if (proj > 0.05) endOffset = proj;
+    }
     jn.arms.push({
       line: li,
       dir,
       along,
       ux,
       uz,
-      angle: wrapTwoPi(Math.atan2(uz, ux)),
+      angle,
       halfWidth: line.halfWidth,
       sidewalkWidth: line.sidewalkWidth ?? 1.9,
       curbWidth: line.curbWidth ?? 0.2,
@@ -650,7 +673,8 @@ export function buildRoadNetwork(
       medianHalfWidth: line.medianHalfWidth ?? 0,
       roadClass: line.roadClass || 'collector',
       isEnd,
-      maxSpace: remaining * 0.45,
+      endOffset,
+      maxSpace: Math.max(1.5, endOffset + remaining * 0.45),
       clear: 0,
       clearLeft: 0,
       clearRight: 0
@@ -663,15 +687,73 @@ export function buildRoadNetwork(
   const recordEvent = (li, along, node) => {
     if (!lineEvents.has(li)) lineEvents.set(li, []);
     const list = lineEvents.get(li);
-    if (!list.some((ev) => ev.node === node && Math.abs(ev.along - along) < mergeSnap)) {
+    if (!list.some((ev) => ev.node === node && Math.abs(ev.along - along) < mergeSnap * 2.5)) {
       list.push({ along, node });
     }
   };
 
-  // 3. Process endpoint clusters (3+ ends, sharp 2-arm bends, and T-junctions).
+  // Helper: find any through-road segment(s) touched by point (px, pz), excluding lines in excludeSet.
+  const findTouchedSegments = (px, pz, excludeLines) => {
+    const gx = Math.floor(px / cell);
+    const gz = Math.floor(pz / cell);
+    /** @type {Map<number, { d: number, line: number, at: number, side: number, px: number, pz: number }>} */
+    const bestByLine = new Map();
+    for (let i = -1; i <= 1; i++) {
+      for (let j = -1; j <= 1; j++) {
+        for (const seg of segGrid.get(`${gx + i}:${gz + j}`) || []) {
+          if (excludeLines.has(seg.line)) continue;
+          const { d, t } = segmentDistance(px, pz, seg.ax, seg.az, seg.bx, seg.bz);
+          const reach = lines[seg.line].halfWidth + snap;
+          const prev = bestByLine.get(seg.line);
+          if (d <= reach && (!prev || d < prev.d)) {
+            const sx = seg.bx - seg.ax;
+            const sz = seg.bz - seg.az;
+            const hitX = seg.ax + sx * t;
+            const hitZ = seg.az + sz * t;
+            const lateral = (px - hitX) * -sz + (pz - hitZ) * sx;
+            bestByLine.set(seg.line, {
+              d,
+              line: seg.line,
+              at: seg.along + t * Math.hypot(sx, sz),
+              side: lateral >= 0 ? 1 : -1,
+              px: hitX,
+              pz: hitZ
+            });
+          }
+        }
+      }
+    }
+    return [...bestByLine.values()].sort((a, b) => a.d - b.d);
+  };
+
+  // 3. Process endpoint clusters (1, 2, or 3+ ends), including clusters touching another road mid-segment!
   for (const node of endNodes) {
     const ends = node.ends;
-    if (ends.length >= 3) {
+    const endLineSet = new Set(ends.map((e) => e.line));
+    const touched = findTouchedSegments(node.x, node.z, endLineSet);
+
+    if (touched.length > 0) {
+      // One or more endpoints touch a through-road mid-segment (e.g. T-junction or split ring crossing a boulevard).
+      const primaryHit = touched[0];
+      const jn = junctionNodeAt(primaryHit.px, primaryHit.pz);
+      for (const e of ends) {
+        const end = endOf(e);
+        end.junction = true;
+        end.clear = Math.max(0, lines[primaryHit.line].halfWidth - primaryHit.d) + 0.5;
+        const otherEndLinks = ends.filter((o) => o !== e).map(linkTo);
+        end.links = [...otherEndLinks, ...touched.map((h) => ({ line: h.line, at: h.at, dir: 0 }))];
+        const alongE = e.atStart ? 0 : info[e.line].length;
+        const dirE = e.atStart ? 1 : -1;
+        addArm(jn, e.line, dirE, alongE, true);
+        recordEvent(e.line, alongE, jn);
+      }
+      for (const hit of touched) {
+        // Attach through-road arms (stub suppression skips tiny tails < 3m).
+        addArm(jn, hit.line, 1, hit.at, false);
+        addArm(jn, hit.line, -1, hit.at, false);
+        recordEvent(hit.line, hit.at, jn);
+      }
+    } else if (ends.length >= 3) {
       const jn = junctionNodeAt(node.x, node.z);
       for (const e of ends) {
         const end = endOf(e);
@@ -710,60 +792,16 @@ export function buildRoadNetwork(
         endOf(a).clear = lines[b.line].halfWidth + 0.5;
         endOf(b).clear = lines[a.line].halfWidth + 0.5;
       }
-    } else if (ends.length === 1) {
-      // Dead end, unless it touches the side of another road (T-junction).
-      const e = ends[0];
-      const gx = Math.floor(node.x / cell);
-      const gz = Math.floor(node.z / cell);
-      let best = null;
-      for (let i = -1; i <= 1; i++) {
-        for (let j = -1; j <= 1; j++) {
-          for (const seg of segGrid.get(`${gx + i}:${gz + j}`) || []) {
-            if (seg.line === e.line) continue;
-            const { d, t } = segmentDistance(node.x, node.z, seg.ax, seg.az, seg.bx, seg.bz);
-            const reach = lines[seg.line].halfWidth + snap;
-            if (d <= reach && (!best || d < best.d)) {
-              const sx = seg.bx - seg.ax;
-              const sz = seg.bz - seg.az;
-              const px = seg.ax + sx * t;
-              const pz = seg.az + sz * t;
-              const lateral = (node.x - px) * -sz + (node.z - pz) * sx;
-              best = {
-                d,
-                line: seg.line,
-                at: seg.along + t * Math.hypot(sx, sz),
-                side: lateral >= 0 ? 1 : -1,
-                px,
-                pz
-              };
-            }
-          }
-        }
-      }
-      const end = endOf(e);
-      if (best) {
-        end.junction = true;
-        end.clear = Math.max(0, lines[best.line].halfWidth - best.d) + 0.5;
-        end.links = [{ line: best.line, at: best.at, dir: 0 }];
-        const jn = junctionNodeAt(best.px, best.pz);
-        const alongE = e.atStart ? 0 : info[e.line].length;
-        const dirE = e.atStart ? 1 : -1;
-        addArm(jn, e.line, dirE, alongE, true);
-        addArm(jn, best.line, 1, best.at, false);
-        addArm(jn, best.line, -1, best.at, false);
-        recordEvent(e.line, alongE, jn);
-        recordEvent(best.line, best.at, jn);
-      }
     }
   }
 
   // 4. Roads that cross mid-segment without a shared node.
   const seen = new Set();
-  const nearEnd = (li, x, z) => {
-    const pts = lines[li].points;
-    const a = pts[0];
-    const b = pts[pts.length - 1];
-    return Math.hypot(a[0] - x, a[1] - z) <= snap || Math.hypot(b[0] - x, b[1] - z) <= snap;
+  const existingNodeNear = (x, z, radius) => {
+    for (const jn of junctionNodes) {
+      if (Math.hypot(jn.x - x, jn.z - z) <= radius) return jn;
+    }
+    return null;
   };
   for (const segs of segGrid.values()) {
     for (let i = 0; i < segs.length; i++) {
@@ -785,10 +823,11 @@ export function buildRoadNetwork(
         if (t < 0 || t > 1 || u < 0 || u > 1) continue;
         const x = p.ax + rx * t;
         const z = p.az + rz * t;
-        if (nearEnd(p.line, x, z) || nearEnd(q.line, x, z)) continue;
         const atP = p.along + t * Math.hypot(rx, rz);
         const atQ = q.along + u * Math.hypot(sx, sz);
-        const jn = junctionNodeAt(x, z);
+        // Reuse any nearby endpoint/crossing junction node instead of spawning a duplicate next to it!
+        const nearby = existingNodeNear(x, z, Math.max(mergeSnap, lines[p.line].halfWidth, lines[q.line].halfWidth) + 1.0);
+        const jn = nearby || junctionNodeAt(x, z);
         addArm(jn, p.line, 1, atP, false);
         addArm(jn, p.line, -1, atP, false);
         addArm(jn, q.line, 1, atQ, false);
@@ -810,8 +849,9 @@ export function buildRoadNetwork(
       const nextDist = idx < evs.length - 1 ? (evs[idx + 1].along - ev.along) * 0.45 : (totalLen - ev.along) * 0.85;
       for (const arm of ev.node.arms) {
         if (arm.line !== li) continue;
-        if (Math.abs(arm.along - ev.along) > mergeSnap * 1.5) continue;
-        arm.maxSpace = Math.max(1.5, arm.dir > 0 ? nextDist : prevDist);
+        if (Math.abs(arm.along - ev.along) > mergeSnap * 2.5) continue;
+        const avail = (arm.dir > 0 ? nextDist : prevDist) + (arm.endOffset || 0);
+        arm.maxSpace = Math.max(1.5, avail);
       }
     }
   }
@@ -848,17 +888,19 @@ export function buildRoadNetwork(
   for (const rec of lineNodeMap.values()) {
     const li = rec.line;
     const len = info[li].length;
-    const cAfter = rec.posArm ? rec.posArm.clear : 0;
-    const cBefore = rec.negArm ? rec.negArm.clear : 0;
+    const offAfter = rec.posArm ? (rec.posArm.endOffset || 0) : 0;
+    const offBefore = rec.negArm ? (rec.negArm.endOffset || 0) : 0;
+    const cAfter = rec.posArm ? Math.max(0, rec.posArm.clear - offAfter) : 0;
+    const cBefore = rec.negArm ? Math.max(0, rec.negArm.clear - offBefore) : 0;
     const clearMax = Math.max(cAfter, cBefore);
 
     // Per-side sidewalk cutout setbacks along the line's forward direction:
     // For posArm (dir +1, going forward): line's right (+1) = posArm.clearRight, line's left (-1) = posArm.clearLeft.
     // For negArm (dir -1, going backward): line's right (+1) = negArm.clearLeft, line's left (-1) = negArm.clearRight.
-    const clearRightAfter = rec.posArm ? rec.posArm.clearRight : 0;
-    const clearLeftAfter = rec.posArm ? rec.posArm.clearLeft : 0;
-    const clearRightBefore = rec.negArm ? rec.negArm.clearLeft : 0;
-    const clearLeftBefore = rec.negArm ? rec.negArm.clearRight : 0;
+    const clearRightAfter = rec.posArm ? Math.max(0, rec.posArm.clearRight - offAfter) : 0;
+    const clearLeftAfter = rec.posArm ? Math.max(0, rec.posArm.clearLeft - offAfter) : 0;
+    const clearRightBefore = rec.negArm ? Math.max(0, rec.negArm.clearLeft - offBefore) : 0;
+    const clearLeftBefore = rec.negArm ? Math.max(0, rec.negArm.clearRight - offBefore) : 0;
 
     // Check if this junction is at start or end of line.
     if (rec.at <= mergeSnap && rec.posArm) {
@@ -879,25 +921,24 @@ export function buildRoadNetwork(
       clearLeftAfter,
       clearRightAfter,
       nodeId: rec.node.id,
-      kind: rec.node.kind
+      kind: rec.node.kind,
+      degree: rec.node.degree,
+      topology: rec.node.topology
     });
 
     // Sidewalk gaps on right (+1) and left (-1) sides of the line:
     // Skip gap on a straight-through back side of a T-junction (where both
     // adjacent corners are 'straight'), so the sidewalk flows seamlessly!
     const isStraightSide = (side) => {
-      // Check if the corner connecting negArm and posArm on `side` is 'straight'.
       if (!rec.posArm || !rec.negArm) return false;
       const posIdx = rec.node.arms.indexOf(rec.posArm);
       const negIdx = rec.node.arms.indexOf(rec.negArm);
       const deg = rec.node.arms.length;
       if (side > 0) {
-        // Right side of line = right side of posArm -> left side of negArm.
         if ((posIdx + 1) % deg === negIdx) {
           return rec.node.corners[posIdx]?.kind === 'straight';
         }
       } else {
-        // Left side of line = right side of negArm -> left side of posArm.
         if ((negIdx + 1) % deg === posIdx) {
           return rec.node.corners[negIdx]?.kind === 'straight';
         }
@@ -906,13 +947,13 @@ export function buildRoadNetwork(
     };
 
     if (!isStraightSide(1)) {
-      const fromR = rec.negArm ? rec.at - Math.max(clearRightBefore, cBefore) : rec.at - 0.5;
-      const toR = rec.posArm ? rec.at + Math.max(clearRightAfter, cAfter) : rec.at + 0.5;
+      const fromR = rec.negArm ? rec.at - Math.max(clearRightBefore, cBefore) : Math.max(0, rec.at - 0.5);
+      const toR = rec.posArm ? rec.at + Math.max(clearRightAfter, cAfter) : Math.min(len, rec.at + 0.5);
       if (toR > fromR + 0.2) info[li].gaps.push({ from: fromR, to: toR, side: 1 });
     }
     if (!isStraightSide(-1)) {
-      const fromL = rec.negArm ? rec.at - Math.max(clearLeftBefore, cBefore) : rec.at - 0.5;
-      const toL = rec.posArm ? rec.at + Math.max(clearLeftAfter, cAfter) : rec.at + 0.5;
+      const fromL = rec.negArm ? rec.at - Math.max(clearLeftBefore, cBefore) : Math.max(0, rec.at - 0.5);
+      const toL = rec.posArm ? rec.at + Math.max(clearLeftAfter, cAfter) : Math.min(len, rec.at + 0.5);
       if (toL > fromL + 0.2) info[li].gaps.push({ from: fromL, to: toL, side: -1 });
     }
   }

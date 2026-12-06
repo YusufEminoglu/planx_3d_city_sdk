@@ -556,7 +556,25 @@ export async function buildRoadsAndTraffic(roadsFc, buildToken = state.sceneBuil
   if (isSceneBuildStale(buildToken)) return;
 
   const { lines, network } = roadNetworkFor(roadsFc);
-  traffic.roadNetwork = { lines, network };
+  const armFrameFor = (arm, jn) => {
+    const line = lines[arm.line];
+    const info = network[arm.line];
+    if (!line || !info) return null;
+    const curve = roadCurve(line);
+    const len = curve.getLength();
+    if (len < 1e-4) return null;
+    const scale = len / Math.max(1e-6, info.length);
+    const jRec = info.junctions.find((r) => r.nodeId === jn.id);
+    if (!jRec) return null;
+    const clear = arm.dir > 0 ? (jRec.clearAfter ?? jRec.clear) : (jRec.clearBefore ?? jRec.clear);
+    const cutDist = Math.max(0, Math.min(len, (jRec.at + arm.dir * clear) * scale));
+    const u = Math.max(0, Math.min(1, cutDist / len));
+    const p = curve.getPointAt(u);
+    const t = curve.getTangentAt(u);
+    const h = Math.hypot(t.x, t.z) || 1;
+    return { mx: p.x, mz: p.z, ux: (t.x / h) * arm.dir, uz: (t.z / h) * arm.dir };
+  };
+  traffic.roadNetwork = { lines, network, armFrameFor };
   const amenityPoints = settings.roadColorMode === 'Amenity distance' ? estimateAmenityPoints() : [];
   const camberOn = settings.roadCamber !== false;
   const roads = new StripMesh([['aRoad', 4], ['aRoadB', 4]]);
@@ -593,7 +611,8 @@ export async function buildRoadsAndTraffic(roadsFc, buildToken = state.sceneBuil
       at: j.at * scale,
       clearBefore: (j.clearBefore ?? j.clear) * scale,
       clearAfter: (j.clearAfter ?? j.clear) * scale,
-      kind: j.kind || 'fillet'
+      kind: j.kind || 'fillet',
+      degree: j.degree ?? 3
     }));
 
     const jCuts = jList.map((j) => ({
@@ -608,12 +627,17 @@ export async function buildRoadsAndTraffic(roadsFc, buildToken = state.sceneBuil
     const latOffsets = [-hw, -(hw - gutterW), 0, hw - gutterW, hw];
 
     for (const [spanA, spanB] of openSpans) {
-      // Find nearest junction before spanA and after spanB.
+      const spanLen = spanB - spanA;
+      // Find nearest real intersection (degree >= 3) before spanA and after spanB.
+      // Skip 2-arm street bends and ultra-short stubs so crosswalks/stop bars never misalign.
       let jPrev = null;
       let jNext = null;
-      for (const j of jList) {
-        if (j.at <= spanA + 0.25) jPrev = j;
-        if (!jNext && j.at >= spanB - 0.25) jNext = j;
+      if (spanLen >= 8.0) {
+        for (const j of jList) {
+          if (j.degree < 3) continue;
+          if (j.at <= spanA + 0.25) jPrev = j;
+          if (!jNext && j.at >= spanB - 0.25) jNext = j;
+        }
       }
 
       // Split span at its midpoint so each half carries its nearest junction frame.
@@ -738,7 +762,8 @@ export async function buildRoadsAndTraffic(roadsFc, buildToken = state.sceneBuil
     roadLift: LAYER.road,
     tile,
     roadColor: sampleRoadColor,
-    showRoads: settings.showRoads
+    showRoads: settings.showRoads,
+    armFrameFor
   });
   if (jGeos.apronGeo) {
     const jMat = createJunctionAsphaltMaterial({
@@ -822,7 +847,7 @@ export async function buildRoadsAndTraffic(roadsFc, buildToken = state.sceneBuil
     roadGroup.add(mesh);
   }
 
-  // 3D raised landscaped central medians (refüj) on divided boulevards.
+  // 3D raised landscaped central medians on divided boulevards.
   if (settings.showRoads) {
     const medians = buildCentralMedians(lines, network, {
       curveFor: roadCurve,
@@ -955,10 +980,11 @@ function buildProceduralSidewalkStrips(roadsFc, buildToken = state.sceneBuildTok
     const vW = line.vergeWidth || 0;
     const wW = line.sidewalkWidth || SIDEWALK_WIDTH;
 
-    // Precompute crosswalk drop-curb intervals along this line (behind each junction clearance).
+    // Precompute crosswalk drop-curb intervals along this line (behind each 3+ arm junction clearance).
     const rampZones = [];
     if (settings.showCrosswalks) {
       for (const j of info.junctions) {
+        if ((j.degree ?? 3) < 3) continue;
         const at = j.at * scale;
         const cB = (j.clearBefore ?? j.clear) * scale;
         const cA = (j.clearAfter ?? j.clear) * scale;
@@ -1074,6 +1100,24 @@ function buildProceduralSidewalkStrips(roadsFc, buildToken = state.sceneBuildTok
   }
 
   // Seamless curved corner curbs, planting verges & sidewalk returns around every junction!
+  const armFrameForSw = (arm, jn) => {
+    const line = lines[arm.line];
+    const info = network[arm.line];
+    if (!line || !info) return null;
+    const curve = roadCurve(line);
+    const len = curve.getLength();
+    if (len < 1e-4) return null;
+    const scale = len / Math.max(1e-6, info.length);
+    const jRec = info.junctions.find((r) => r.nodeId === jn.id);
+    if (!jRec) return null;
+    const clear = arm.dir > 0 ? (jRec.clearAfter ?? jRec.clear) : (jRec.clearBefore ?? jRec.clear);
+    const cutDist = Math.max(0, Math.min(len, (jRec.at + arm.dir * clear) * scale));
+    const u = Math.max(0, Math.min(1, cutDist / len));
+    const p = curve.getPointAt(u);
+    const t = curve.getTangentAt(u);
+    const h = Math.hypot(t.x, t.z) || 1;
+    return { mx: p.x, mz: p.z, ux: (t.x / h) * arm.dir, uz: (t.z / h) * arm.dir };
+  };
   buildJunctionSidewalkCorners(network.junctionNodes, {
     terrainYFn: terrainLocalYAt,
     roadLift: LAYER.road,
@@ -1084,7 +1128,8 @@ function buildProceduralSidewalkStrips(roadsFc, buildToken = state.sceneBuildTok
     walkColor,
     curbColor,
     skirtColor,
-    vergeColor
+    vergeColor,
+    armFrameFor: armFrameForSw
   });
 
   const walkGeo = walk.build();

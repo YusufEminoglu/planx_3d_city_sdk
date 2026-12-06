@@ -40,6 +40,7 @@ import { takeScreenshot } from './ui/exports.js';
 import { updateTraffic, hitPedestrian } from './layers/mobility.js';
 import { updateStreetscape } from './streetscape.js';
 import { initCadStudio } from './cad/cad_studio.js';
+import { initUrbanPlanner } from './cad/urban_planner_ui.js';
 
 let _pendingPixelRatio = null;
 
@@ -825,3 +826,4 @@ if (autoOrbitBtn) {
 initDockUi();
 initTourUi();
 initCadStudio();
+initUrbanPlanner();

@@ -113,7 +113,7 @@ const cursorRingMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE
 const cursorPinMat = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false });
 const previewLineMat = new THREE.LineBasicMaterial({ color: 0x10b981, depthTest: false });
 const previewFloorLineMat = new THREE.LineBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.72, depthTest: false });
-const previewRoadMat = new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false });
+const previewRoadMat = new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.64, side: THREE.DoubleSide, depthWrite: false });
 const previewMassMat = new THREE.MeshStandardMaterial({
   color: 0x10b981,
   emissive: 0x059669,
@@ -241,13 +241,39 @@ function extractRoadPolylinesForSnap() {
   return out;
 }
 
-function setHudText(text, visible = true) {
+function setHudText(text, visible = true, actions = null) {
   if (!hudEl) return;
   if (!visible || !text) {
     hudEl.classList.add('hidden');
+    hudEl.innerHTML = '';
     return;
   }
-  hudEl.textContent = text;
+  hudEl.innerHTML = '';
+  const span = document.createElement('span');
+  span.textContent = text;
+  hudEl.appendChild(span);
+  if (actions?.onFinish) {
+    const fin = document.createElement('button');
+    fin.type = 'button';
+    fin.className = 'cad-hud-btn';
+    fin.textContent = actions.finishLabel || '✓ Bitir';
+    fin.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      actions.onFinish();
+    });
+    hudEl.appendChild(fin);
+  }
+  if (actions?.onCancel) {
+    const can = document.createElement('button');
+    can.type = 'button';
+    can.className = 'cad-hud-btn cad-hud-cancel';
+    can.textContent = '✕ İptal';
+    can.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      actions.onCancel();
+    });
+    hudEl.appendChild(can);
+  }
   hudEl.classList.remove('hidden');
 }
 
@@ -346,6 +372,7 @@ function setCadTool(tool) {
 function setCadOpen(open) {
   cadState.open = Boolean(open);
   state.cadOpen = cadState.open;
+  document.body.classList.toggle('cad-open', cadState.open);
   if (cadState.open) {
     const tip = document.getElementById('bldg-detail-tip');
     if (tip) tip.style.display = 'none';
@@ -557,21 +584,33 @@ function renderRoadPreview(points, cursorPt, curved = false) {
   cLine.renderOrder = 220;
   cadPreviewGroup.add(cLine);
 
-  // Vertex handle spheres for clicked points
+  // Vertex handle spheres for clicked points (scaled clearly for overview cameras)
   for (const [vx, vz] of points) {
-    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.65, 8, 8), vertexDotMat);
-    dot.position.set(vx, terrainLocalYAt(vx, vz) + LAYER.road + 0.4, vz);
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(1.35, 10, 10), vertexDotMat);
+    dot.position.set(vx, terrainLocalYAt(vx, vz) + LAYER.road + 0.85, vz);
     dot.renderOrder = 235;
     cadPreviewGroup.add(dot);
   }
 
-  const genTag = cadState.autoGenerateCity ? ' · Generatif Kent Açık' : '';
+  const genTag = cadState.autoGenerateCity ? ' · Oto-Kent Açık' : '';
   if (curved && points.length === 2) {
-    setHudText(`Kavisli ${preset.label} · Yay ${totalLen.toFixed(1)} m${genTag} · Onay için Tıkla`);
+    setHudText(`Kavisli ${preset.label} · Yay ${totalLen.toFixed(1)} m${genTag} · Onay için Tıkla`, true, {
+      onCancel: () => cancelDraft()
+    });
   } else if (curved) {
-    setHudText(`Kavisli ${preset.label} · ${totalLen.toFixed(1)} m · Bitiş noktasına tıkla`);
+    setHudText(`Kavisli ${preset.label} · ${totalLen.toFixed(1)} m · Bitiş noktasına tıkla`, true, {
+      onCancel: () => cancelDraft()
+    });
+  } else if (points.length >= 2) {
+    setHudText(`${preset.label} · ${totalLen.toFixed(1)} m${genTag}`, true, {
+      finishLabel: '✓ Yolu Bitir (Enter)',
+      onFinish: () => commitRoad([...cadState.points]),
+      onCancel: () => cancelDraft()
+    });
   } else {
-    setHudText(`${preset.label} · ${totalLen.toFixed(1)} m${genTag} · Bitir: Çift Tık / Enter`);
+    setHudText(`${preset.label} · ${totalLen.toFixed(1)} m${genTag} · Sürükleyip bırakın veya 2. noktaya tıklayın`, true, {
+      onCancel: () => cancelDraft()
+    });
   }
 }
 
@@ -656,6 +695,7 @@ async function rebuildAndRefresh() {
     else clearSelection();
   }
   syncInspectorUi();
+  requestRender(1200);
 }
 
 async function commitRoad(points) {
@@ -669,9 +709,9 @@ async function commitRoad(points) {
 
   pushUndoState();
   const preset = ROAD_PRESETS[cadState.roadClass] || ROAD_PRESETS.arterial;
-  const roadsFc = state.layerDataCache.roadsFc;
-  const newRoadIndex = roadsFc.features.length;
-  roadsFc.features.push({
+  const prevRoadsFc = state.layerDataCache.roadsFc || { type: 'FeatureCollection', features: [] };
+  const newRoadIndex = prevRoadsFc.features.length;
+  const newRoadFeature = {
     type: 'Feature',
     properties: {
       road_id: `CAD_R_${newRoadIndex + 1}`,
@@ -683,7 +723,12 @@ async function commitRoad(points) {
       type: 'LineString',
       coordinates: clean.map(([lx, lz]) => localToMeters(lx, lz))
     }
-  });
+  };
+  const roadsFc = {
+    type: 'FeatureCollection',
+    features: [...prevRoadsFc.features, newRoadFeature]
+  };
+  state.layerDataCache.roadsFc = roadsFc;
 
   let genSummary = '';
   if (cadState.autoGenerateCity) {
@@ -916,7 +961,8 @@ async function eraseAt(clientX, clientY) {
   }
   if (bestRoad >= 0) {
     pushUndoState();
-    roads.splice(bestRoad, 1);
+    const nextRoads = roads.filter((_, idx) => idx !== bestRoad);
+    state.layerDataCache.roadsFc = { type: 'FeatureCollection', features: nextRoads };
     setStatus('Yol silindi.');
     await rebuildAndRefresh();
     return;
@@ -962,18 +1008,30 @@ async function clearToBlankSite() {
 
 async function generateCityForAllRoads(replaceAutoGenerated = false) {
   if (!state.layerDataCache) return;
-  const roadsFc = state.layerDataCache.roadsFc;
+
+  // If the user started drawing a road and clicked "Şehir Üret" without pressing Enter, commit that road first!
+  if ((cadState.tool === 'road' || cadState.tool === 'arcroad') && cadState.points.length >= 2) {
+    await commitRoad([...cadState.points]);
+  }
+
+  let roadsFc = state.layerDataCache.roadsFc;
+  // If the site is blank (0 roads), auto-create a starter masterplan boulevard grid + full 3D city immediately!
   if (!roadsFc?.features?.length) {
-    setStatus('Önce en az bir yol çizin veya Şablon seçin.', true);
+    await applyMasterplanTemplate('grid');
     return;
   }
+
   pushUndoState();
   if (replaceAutoGenerated) {
-    state.layerDataCache.buildingsFc.features = state.layerDataCache.buildingsFc.features.filter((f) => !f.properties?.planx_cad_gen);
-    state.layerDataCache.blocksFc.features = state.layerDataCache.blocksFc.features.filter((f) => !f.properties?.planx_cad_gen);
-    state.layerDataCache.treesFc.features = state.layerDataCache.treesFc.features.filter((f) => !f.properties?.planx_cad_gen);
+    const handDrawnOnly = state.layerDataCache.buildingsFc.features.filter((f) => f.properties?.planx_cad && !f.properties?.planx_cad_gen);
+    const nonGenOnly = state.layerDataCache.buildingsFc.features.filter((f) => !f.properties?.planx_cad_gen);
+    // If regenerating on the initial sample city (where no buildings have planx_cad_gen yet), clear sample buildings while keeping hand-drawn CAD buildings
+    const hadGen = nonGenOnly.length !== state.layerDataCache.buildingsFc.features.length;
+    state.layerDataCache.buildingsFc.features = hadGen ? nonGenOnly : handDrawnOnly;
+    state.layerDataCache.blocksFc.features = state.layerDataCache.blocksFc.features.filter((f) => f.properties?.planx_cad && !f.properties?.planx_cad_gen);
+    state.layerDataCache.treesFc.features = state.layerDataCache.treesFc.features.filter((f) => f.properties?.planx_cad && !f.properties?.planx_cad_gen);
   }
-  const gen = generateUrbanFabricFromRoads({
+  let gen = generateUrbanFabricFromRoads({
     roadsFc,
     buildingsFc: state.layerDataCache.buildingsFc,
     blocksFc: state.layerDataCache.blocksFc,
@@ -985,11 +1043,30 @@ async function generateCityForAllRoads(replaceAutoGenerated = false) {
     density: cadState.density,
     seed: Math.floor(Math.random() * 90000) + 100
   });
+  // If every parcel along existing roads was already full, replace non-hand-drawn buildings with the freshly generated city
+  if (gen.newBuildings.length === 0 && !replaceAutoGenerated) {
+    state.layerDataCache.buildingsFc.features = state.layerDataCache.buildingsFc.features.filter((f) => f.properties?.planx_cad && !f.properties?.planx_cad_gen);
+    state.layerDataCache.blocksFc.features = state.layerDataCache.blocksFc.features.filter((f) => f.properties?.planx_cad && !f.properties?.planx_cad_gen);
+    state.layerDataCache.treesFc.features = state.layerDataCache.treesFc.features.filter((f) => f.properties?.planx_cad && !f.properties?.planx_cad_gen);
+    gen = generateUrbanFabricFromRoads({
+      roadsFc,
+      buildingsFc: state.layerDataCache.buildingsFc,
+      blocksFc: state.layerDataCache.blocksFc,
+      roiFc: state.layerDataCache.roi,
+      toLocal: metersToLocal,
+      toMeters: localToMeters,
+      targetRoadIndices: null,
+      typology: cadState.typology,
+      density: cadState.density,
+      seed: Math.floor(Math.random() * 90000) + 100
+    });
+  }
   state.layerDataCache.buildingsFc.features.push(...gen.newBuildings);
   state.layerDataCache.blocksFc.features.push(...gen.newBlocks);
   state.layerDataCache.treesFc.features.push(...gen.newTrees);
   ensureUrbanLayersVisible();
   clearSelection();
+  cancelDraft();
   setStatus(`Generatif kent (${cadState.typology}): +${gen.newBuildings.length} bina, +${gen.newBlocks.length} ada/park, +${gen.newTrees.length} ağaç`);
   await rebuildAndRefresh();
 }
@@ -1247,6 +1324,7 @@ function isCanvasEvent(e) {
 
 function handlePointerMove(e) {
   if (!cadState.open || cadState.tool === 'select') return;
+  if (e.target?.closest?.('#cad-hud, #cad-dock')) return;
   if (!isCanvasEvent(e) && cadState.phase === 'idle') return;
 
   // 1. Live SketchUp Push/Pull extrusion
@@ -1422,8 +1500,17 @@ function handlePointerMove(e) {
     renderFootprintPreview(previewPts, cadState.tool === 'block');
     const area = previewPts.length >= 3 ? ringArea(previewPts) : 0;
     const prefix = cadState.tool === 'block' ? `Ada (${cadState.blockCategory})` : 'Çokgen Bina';
-    const closeHint = snapped.snapKind === 'close' ? ' · Kapatmak için Tıkla' : ' · Kapat: İlk Nokta / Çift Tık / Enter';
-    setHudText(`${prefix}: ${cadState.points.length} köşe · ${area.toFixed(0)} m²${closeHint}`);
+    const actions = cadState.points.length >= 3 ? {
+      finishLabel: cadState.tool === 'block' ? '✓ Adayı Bitir' : '✓ Yükselt (Push/Pull)',
+      onFinish: () => {
+        const ring = [...cadState.points];
+        cadState.points = [];
+        if (cadState.tool === 'block') commitBlockPolygon(ring);
+        else enterExtrudePhase(ring, window.innerHeight * 0.5, cadState.defaultFloors, -1);
+      },
+      onCancel: () => cancelDraft()
+    } : { onCancel: () => cancelDraft() };
+    setHudText(`${prefix}: ${cadState.points.length} köşe · ${area.toFixed(0)} m²`, true, actions);
   } else if (cadState.tool === 'tree') {
     setHudText(`Ağaç Dik · (${snapped.x.toFixed(0)} m, ${snapped.z.toFixed(0)} m) · Tıkla veya sürükle`);
   }
@@ -1612,6 +1699,16 @@ async function handlePointerUp(e) {
     setStatus('Ağaçlar dikildi.');
     await rebuildAndRefresh();
     return;
+  }
+
+  // Drag-and-release Road support: press Point A, drag across ground, release Point B -> instantly creates the 3D road (+ city)!
+  if (cadState.tool === 'road' && cadState.phase === 'drawing' && cadState.points.length === 1 && cadState.pointerDownAt && cadState.cursor) {
+    const screenDist = Math.hypot(e.clientX - cadState.pointerDownAt.x, e.clientY - cadState.pointerDownAt.y);
+    const groundDist = Math.hypot(cadState.cursor.x - cadState.points[0][0], cadState.cursor.z - cadState.points[0][1]);
+    if (screenDist >= 22 && groundDist >= 12) {
+      await commitRoad([cadState.points[0], [cadState.cursor.x, cadState.cursor.z]]);
+      return;
+    }
   }
 
   // Drag-and-release Push/Pull support when dragged >= 16px vertically

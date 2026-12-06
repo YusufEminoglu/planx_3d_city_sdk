@@ -1836,20 +1836,32 @@ body.presentation-mode .lil-gui {
     position: fixed;
     left: 16px;
     bottom: 16px;
-    z-index: 40;
-    max-width: min(460px, calc(100vw - 32px));
-    padding: 8px 12px;
+    z-index: 120;
+    max-width: min(520px, calc(100vw - 32px));
+    padding: 8px 14px;
     border-radius: 10px;
-    background: rgba(15, 23, 42, 0.88);
-    color: #e2e8f0;
-    font: 12px/1.4 'Montserrat', sans-serif;
+    background: rgba(15, 23, 42, 0.94);
+    border: 1px solid rgba(94, 234, 212, 0.28);
+    color: #f8fafc;
+    font: 600 12px/1.4 'Montserrat', sans-serif;
     pointer-events: none;
     opacity: 0;
     transform: translateY(6px);
-    transition: opacity 0.25s, transform 0.25s;
+    transition: opacity 0.22s, transform 0.22s;
+    box-shadow: 0 10px 26px rgba(2, 6, 23, 0.45);
+}
+body.cad-open #dem-status {
+    top: 66px;
+    bottom: auto;
+    left: 50%;
+    transform: translate(-50%, -6px);
+}
+body.cad-open #dem-status.is-visible {
+    opacity: 1;
+    transform: translate(-50%, 0);
 }
 #dem-status.is-visible { opacity: 1; transform: none; }
-#dem-status.is-error { background: rgba(127, 29, 29, 0.92); }
+#dem-status.is-error { background: rgba(127, 29, 29, 0.95); border-color: rgba(248, 113, 113, 0.45); }
 
 /* Zoning scenario: split divider and summary table. */
 #split-divider {
@@ -1920,19 +1932,39 @@ body.cad-drawing canvas { cursor: crosshair; }
     bottom: 148px;
     transform: translateX(-50%);
     z-index: 95;
-    padding: 6px 14px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
     border-radius: 8px;
-    background: rgba(15, 23, 42, 0.95);
-    border: 1px solid rgba(16, 185, 129, 0.48);
+    background: rgba(15, 23, 42, 0.96);
+    border: 1px solid rgba(16, 185, 129, 0.55);
     color: #f8fafc;
     font-size: 12px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
-    pointer-events: none;
-    box-shadow: 0 8px 24px rgba(2, 6, 23, 0.45);
+    pointer-events: auto;
+    box-shadow: 0 8px 24px rgba(2, 6, 23, 0.48);
 }
 .cad-hud.hidden { display: none; }
+.cad-hud-btn {
+    height: 24px;
+    padding: 0 9px;
+    border-radius: 5px;
+    border: 1px solid rgba(52, 211, 153, 0.45);
+    background: #059669;
+    color: #ffffff;
+    font: 700 11px/1 'Montserrat', sans-serif;
+    cursor: pointer;
+}
+.cad-hud-btn:hover { background: #047857; }
+.cad-hud-btn.cad-hud-cancel {
+    background: rgba(51, 65, 85, 0.9);
+    border-color: rgba(148, 163, 184, 0.35);
+    color: #e2e8f0;
+}
+.cad-hud-btn.cad-hud-cancel:hover { background: rgba(185, 28, 28, 0.85); color: #ffffff; }
 
 .cad-dock {
     position: fixed;

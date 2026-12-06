@@ -119,6 +119,10 @@ function featureRoadWidth(feature) {
       return Math.max(5, Math.min(20, value - 3));
     }
   }
+  const explicitW = parseFloat(feature?.properties?.width);
+  if (Number.isFinite(explicitW) && explicitW > 0) {
+    return Math.max(5, Math.min(20, explicitW));
+  }
   return Math.max(5, Math.min(20, settings.roadWidth));
 }
 
@@ -403,6 +407,20 @@ function roadLinesFrom(roadsFc) {
 }
 
 let roadNetworkCache = { fc: null, key: '', lines: [], network: [] };
+function roadFeaturesSignature(roadsFc) {
+  const feats = roadsFc?.features || [];
+  let sig = `${feats.length}:`;
+  for (let i = 0; i < feats.length; i++) {
+    const f = feats[i];
+    const g = f?.geometry;
+    const coords = g?.type === 'LineString' ? g.coordinates : g?.type === 'MultiLineString' ? g.coordinates?.[0] : null;
+    const n = coords?.length || 0;
+    const c0 = n ? coords[0] : null;
+    const c1 = n ? coords[n - 1] : null;
+    sig += `${n},${c0 ? Math.round(c0[0]) : 0},${c0 ? Math.round(c0[1]) : 0},${c1 ? Math.round(c1[0]) : 0},${c1 ? Math.round(c1[1]) : 0},${f?.properties?.width ?? ''};`;
+  }
+  return sig;
+}
 function roadNetworkFor(roadsFc) {
   const key = [
     settings.roadWidth,
@@ -414,7 +432,8 @@ function roadNetworkFor(roadsFc) {
     settings.roundaboutRadius ?? 7.5,
     mappedField('road_width_field') || '',
     mappedField('road_hierarchy_field') || '',
-    JSON.stringify(state.projectManifest?.roadAccess || null)
+    JSON.stringify(state.projectManifest?.roadAccess || null),
+    roadFeaturesSignature(roadsFc)
   ].join('|');
   if (roadNetworkCache.fc !== roadsFc || roadNetworkCache.key !== key) {
     const lines = roadLinesFrom(roadsFc);
@@ -513,7 +532,10 @@ export async function buildRoadsAndTraffic(roadsFc, buildToken = state.sceneBuil
   traffic.carShadows = null;
   traffic.headlightPools = null;
   traffic.roadNetwork = null;
-  if (!roadsFc?.features?.length) return;
+  if (!roadsFc?.features?.length) {
+    roadNetworkCache = { fc: null, key: '', lines: [], network: [] };
+    return;
+  }
 
   // Road surfaces of the material catalogue: Asphalt, Cobblestone and
   // ConcretePaver (a shared street: no lane markings).

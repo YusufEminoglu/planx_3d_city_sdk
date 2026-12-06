@@ -90,6 +90,13 @@ export function addGui() {
   roads.addColor(settings, 'roadColor').name(t('roadCol')).onChange(rebuildScene);
   roads.addColor(settings, 'sidewalkColor').name(t('sidewalkCol')).onChange(rebuildScene);
   roads.add(settings, 'roadWidth', 5.0, 20.0, 0.5).name(t('roadW')).onChange(rebuildScene);
+  roads.add(settings, 'roadPlatformProfile', ['Complete Street', 'Boulevard', 'Standard']).name('Street profile').onChange(rebuildScene);
+  roads.add(settings, 'roadMedians').name('Central medians').onChange(rebuildScene);
+  roads.add(settings, 'roadVerge').name('Planting verges').onChange(rebuildScene);
+  roads.add(settings, 'roadCamber').name('Road crown').onChange(rebuildScene);
+  roads.add(settings, 'junctionStyle', ['Auto', 'Fillet', 'Roundabout', 'Raised Table']).name('Junction type').onChange(rebuildScene);
+  roads.add(settings, 'junctionFilletRadius', 2.0, 12.0, 0.5).name('Corner fillet (m)').onChange(rebuildScene);
+  roads.add(settings, 'roundaboutRadius', 4.5, 15.0, 0.5).name('Roundabout R (m)').onChange(rebuildScene);
   roads.add(settings, 'trafficSpeed', 0, 5, 0.1).name(t('trafficSpd'));
   roads.add(settings, 'showSidewalks').name(t('showSidewalks')).onChange(rebuildScene);
   roads.add(settings, 'showPedestrianPaths').name(t('showPedestrianPaths')).onChange(rebuildScene);
@@ -113,6 +120,8 @@ export function addGui() {
   const sfGroup = globalGui.addFolder(t('sfFolder'));
   sfGroup.add(settings, 'showLights').name(t('sfLights')).onChange(rebuildScene);
   sfGroup.add(settings, 'lightStyle', uniqueAssetVariants('lights', ['Modern Arc', 'Classic Post', 'Dual Head', 'Slim Post'])).onChange(rebuildScene);
+  sfGroup.add(settings, 'showTrafficSignals').name(t('sfSignals')).onChange(rebuildScene);
+  sfGroup.add(settings, 'showStreetSigns').name(t('sfSigns')).onChange(rebuildScene);
   sfGroup.add(settings, 'showBenches').name(t('sfBenches')).onChange(rebuildScene);
   sfGroup.add(settings, 'benchStyle', uniqueAssetVariants('benches', ['Wood Plank', 'Concrete Slab', 'Curved Metal'])).onChange(rebuildScene);
   sfGroup.add(settings, 'showBins').name(t('sfBins')).onChange(rebuildScene);

@@ -1,24 +1,22 @@
 // @ts-check
-// Street surfaces: tileable asphalt and interlocking-paver textures with
-// normal maps, and the road material that paints lane markings, stop lines,
-// zebra crossings, tyre tracks and gutter grime in the fragment shader.
+// Street surfaces: tileable asphalt, interlocking pavers, and granite cobble
+// aprons with normal maps, plus the road material that paints lane markings,
+// median-edge lines, stop/yield bars, zebra crossings, tyre tracks, and
+// recessed drainage gutter shading in the fragment shader.
 //
-// Markings in the shader cost no geometry or draw calls, stay sharp at any
-// distance (anti-aliased with screen-space derivatives) and never z-fight.
 // Each road vertex carries its road frame:
-//   aRoad  = (lateral m, right of the line positive; along m; half width; length)
-//   aRoadB = (lanes per direction; one-way flag; signed distance along the
-//             road to the nearest junction; that junction's clearance)
-// A clearance > 0 marks a junction (a road end or a crossing road): markings
-// stop short of it, and zebra crossings and stop lines are painted in front.
-// Texture coordinates are world metres (scaled), so roads that overlap at a
-// junction sample the same texels and their overlap cannot be seen.
+//   aRoad  = (lateral m, right positive; along m; half width; median half-width)
+//   aRoadB = (lanes per direction; oneway + 4*roundaboutApproach; signed
+//             distance along the road to nearest junction; junction clearance)
+// Texture coordinates are world metres (scaled), so road strips and junction
+// aprons sample identical texels and meet seamlessly.
 import * as THREE from 'three';
 import { rendererMaxAnisotropy } from './textures.js';
 
-/** Metres covered by one asphalt / paver texture tile. */
+/** Metres covered by one asphalt / paver / cobble texture tile. */
 export const ASPHALT_TILE_M = 6;
 export const PAVER_TILE_M = 1.6;
+export const COBBLE_TILE_M = 1.8;
 
 // Tileable value noise on a size x size grid (wraps at the edges).
 function valueNoise(size, cells, seed) {
@@ -243,6 +241,53 @@ export function createPaverSurface() {
   return paverCache;
 }
 
+let cobbleCache = null;
+/**
+ * Granite setts / porphyry cobblestones for roundabout truck aprons and
+ * raised table intersections (neutral near-white, tinted via vertex colours).
+ * @returns {{ map: any, normalMap: any }}
+ */
+export function createCobbleApronSurface() {
+  if (cobbleCache) return cobbleCache;
+  const size = 256;
+  const rand = seededRandom(7331);
+  const grain = fbm(size, [16, 32, 64], 19);
+  const cols = 12;
+  const rows = 12;
+  const bw = size / cols;
+  const bh = size / rows;
+  const tones = new Float32Array(cols * rows).map(() => 0.78 + rand() * 0.22);
+  const lum = new Float32Array(size * size);
+  const height = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) {
+    const row = Math.floor(y / bh) % rows;
+    const fy = y - Math.floor(y / bh) * bh;
+    const shift = (row % 2) * bw * 0.45;
+    for (let x = 0; x < size; x++) {
+      const xs = (x + shift) % size;
+      const col = Math.floor(xs / bw) % cols;
+      const fx = xs - Math.floor(xs / bw) * bw;
+      const edge = Math.min(fx, bw - fx, fy, bh - fy);
+      const dome = Math.min(1, edge / 4.2);
+      const i = y * size + x;
+      const g = (grain[i] - 0.5) * 0.16;
+      lum[i] = edge < 1.3 ? 0.42 : tones[row * cols + col] * (0.76 + 0.24 * dome) + g;
+      height[i] = dome * 1.15 + g * 0.4;
+    }
+  }
+  const map = canvasTexture(size, (px) => {
+    for (let i = 0; i < lum.length; i++) {
+      const v = Math.max(0, Math.min(255, Math.round(lum[i] * 255)));
+      px[i * 4] = v;
+      px[i * 4 + 1] = v;
+      px[i * 4 + 2] = v;
+      px[i * 4 + 3] = 255;
+    }
+  }, THREE.SRGBColorSpace);
+  cobbleCache = { map, normalMap: normalMapFromHeight(height, size, 1.8) };
+  return cobbleCache;
+}
+
 // Shared by every road material, so toggling markings is one uniform write.
 const roadUniforms = {
   uRoadMarkings: { value: 1 },
@@ -280,70 +325,110 @@ const ROAD_FRAGMENT_MAIN = `
   float lat = vRoad.x;
   float along = vRoad.y;
   float hw = vRoad.z;
-  float len = vRoad.w;
+  // Median half-width (> 0 on boulevards with raised central median).
+  float medianHw = max(0.0, vRoad.w);
   float lanes = max(1.0, vRoadB.x);
-  // 0: two-way, 1: one-way along the line, 2: one-way against it.
-  float oneway = step(0.5, vRoadB.y);
-  float onewayBack = step(1.5, vRoadB.y);
+  // vRoadB.y packs: onewayMode in [0..2] plus +4.0 when approaching a roundabout.
+  float rawMode = vRoadB.y;
+  float isRoundabout = step(3.5, rawMode);
+  float onewayMode = rawMode - isRoundabout * 4.0;
+  float oneway = step(0.5, onewayMode);
+  float onewayBack = step(1.5, onewayMode);
   float dJ = vRoadB.z;
   float hasJ = step(0.01, vRoadB.w);
-  // Distance beyond the junction box (< 0 inside it).
+  // Distance beyond the junction tangent cut (< 0 inside junction).
   float dist = mix(1e4, abs(dJ) - vRoadB.w, hasJ);
   // 1 on open road, 0 inside a junction box.
-  float open = smoothstep(-0.2, 0.2, dist);
+  float open = smoothstep(-0.18, 0.18, dist);
   float alat = abs(lat);
-  // Large-scale variation breaks the texture repeat.
+  // Large-scale variation breaks the texture repeat (shared with junction apron).
 #ifdef USE_MAP
   float big = texture2D(map, vMapUv * 0.071).r;
 #else
   float big = 0.9;
 #endif
   diffuseColor.rgb *= mix(0.86, 1.08, big);
-  // Gutter grime along the curbs, darker tyre tracks in each lane.
-  diffuseColor.rgb *= 1.0 - 0.18 * smoothstep(hw - 0.7, hw, alat) * open;
-  float laneW = (oneway > 0.5 ? 2.0 * hw : hw) / lanes;
-  float laneLat = oneway > 0.5 ? lat + hw : alat;
+
+  // Recessed drainage gutter channel & curb-edge AO shadow (02UrbanPlanning ROW).
+  float gutterOuter = smoothstep(hw - 0.44, hw - 0.05, alat) * open;
+  float gutterSeam = roadBand(alat, hw - 0.38, 0.03) * open;
+  diffuseColor.rgb *= 1.0 - 0.15 * gutterOuter - 0.09 * gutterSeam;
+
+  // Median curb gutter grime when a raised central median exists.
+  float hasMedian = step(0.15, medianHw) * step(1.5, dist);
+  if (hasMedian > 0.5) {
+    float medGutter = smoothstep(medianHw + 0.36, medianHw, alat) * step(medianHw - 0.05, alat);
+    diffuseColor.rgb *= 1.0 - 0.14 * medGutter * open;
+  }
+
+  // Subtle darker tyre tracks in each driving lane.
+  float usableW = oneway > 0.5 ? (2.0 * hw) : max(1.2, hw - medianHw);
+  float laneW = usableW / lanes;
+  float laneLat = oneway > 0.5 ? (lat + hw) : max(0.0, alat - medianHw);
   float inLane = fract(laneLat / laneW) * laneW - laneW * 0.5;
-  float tracks = roadBand(abs(inLane), 0.85, 0.28);
-  diffuseColor.rgb *= 1.0 - 0.07 * tracks * open;
+  float tracks = roadBand(abs(inLane), min(0.85, laneW * 0.28), 0.26);
+  float inCarriageway = step(medianHw, alat);
+  diffuseColor.rgb *= 1.0 - 0.065 * tracks * open * inCarriageway;
+
   float paint = 0.0;
-  if (uRoadMarkings > 0.5 && hw >= 2.4) {
-    // Edge lines.
-    if (hw >= 3.0) paint += roadBand(alat, hw - 0.32, 0.07);
-    // Centre: dashed, or double solid on wide two-way roads.
+  float yellowPaint = 0.0;
+  if (uRoadMarkings > 0.5 && hw >= 2.2) {
+    // Outer carriageway edge lines inside the drainage gutter.
+    if (hw >= 3.0) paint += roadBand(alat, hw - 0.44, 0.07);
+
+    // Centre markings: median edge line on divided boulevards, double solid on
+    // wide undivided roads, dashed centre line on collector/local streets.
     if (oneway < 0.5) {
-      if (hw >= 6.0) paint += roadBand(alat, 0.13, 0.06);
-      else paint += roadBand(lat, 0.0, 0.065) * roadDash(along, 3.0, 8.0);
+      if (medianHw > 0.15) {
+        yellowPaint += roadBand(alat, medianHw + 0.18, 0.075) * open;
+      } else if (hw >= 5.6) {
+        yellowPaint += roadBand(alat, 0.12, 0.06) * open;
+      } else {
+        paint += roadBand(lat, 0.0, 0.065) * roadDash(along, 3.0, 8.0);
+      }
     }
+
     // Lane dividers between lanes of one direction.
     for (int k = 1; k < 4; k++) {
       float fk = float(k);
       if (fk >= lanes) break;
-      float off = oneway > 0.5 ? -hw + fk * laneW : fk * laneW;
+      float off = oneway > 0.5 ? (-hw + fk * laneW) : (medianHw + fk * laneW);
       float x = oneway > 0.5 ? lat : alat;
       paint += roadBand(x, off, 0.06) * roadDash(along, 3.0, 9.0);
     }
     paint *= open;
-    // Stop lines across the incoming lanes (right of travel) at junctions.
-    float stopAt = uRoadCrosswalks > 0.5 ? 5.0 : 0.6;
-    // Traffic along the line meets the junction from dJ < 0 in the right
-    // half (lat > 0), traffic against it from dJ > 0 in the left half.
+
+    // Stop lines (or dashed yield bar on roundabout approaches) across incoming lanes.
+    float stopAt = uRoadCrosswalks > 0.5 ? 5.2 : 0.8;
     float ahead = step(dJ, 0.0);
     float twoWayIn = mix(step(lat, 0.0), step(0.0, lat), ahead);
     float onewayIn = mix(ahead, 1.0 - ahead, onewayBack);
     float incoming = hasJ * mix(twoWayIn, onewayIn, oneway);
-    float stopBar = step(alat, hw - 0.35);
-    paint += roadBand(dist, stopAt, 0.2) * incoming * stopBar;
+    float stopBarMask = step(medianHw + 0.2, alat) * step(alat, hw - 0.45);
+    if (isRoundabout > 0.5) {
+      // Roundabout yield line (dashed triangles/blocks at entry).
+      float yieldDash = roadBandW(fract(alat * 1.4), 0.5, 0.28, fwidth(alat) * 1.1 + 1e-4);
+      paint += roadBand(dist, 0.9, 0.24) * incoming * stopBarMask * yieldDash;
+    } else {
+      paint += roadBand(dist, stopAt, 0.22) * incoming * stopBarMask;
+    }
   }
-  if (uRoadCrosswalks > 0.5 && hw >= 2.4) {
-    // Zebra crossings in front of junction ends: 0.5 m bars every metre.
-    float stripes = roadBandW(fract(lat + 0.25), 0.5, 0.25, fwidth(lat) * 0.75 + 1e-4) * step(alat, hw - 0.25);
-    paint += stripes * hasJ * roadBand(dist, 2.7, 1.5);
+
+  if (uRoadCrosswalks > 0.5 && hw >= 2.2) {
+    // Crisp zebra pedestrian crossings recessed cleanly behind the fillet tangent.
+    float crossCenter = isRoundabout > 0.5 ? 3.8 : 2.6;
+    float stripes = roadBandW(fract(lat + 0.25), 0.5, 0.24, fwidth(lat) * 0.75 + 1e-4);
+    float crossSpan = step(alat, hw - 0.32) * (1.0 - step(0.15, medianHw) * step(alat, medianHw + 0.12));
+    paint += stripes * hasJ * roadBand(dist, crossCenter, 1.45) * crossSpan;
   }
+
   paint = clamp(paint, 0.0, 1.0);
-  // Worn white paint, not multiplied by the road colour.
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78) * mix(0.8, 1.0, big), paint * 0.92);
-  roadPaint = paint;
+  yellowPaint = clamp(yellowPaint, 0.0, 1.0);
+  vec3 whiteCol = vec3(0.84) * mix(0.84, 1.0, big);
+  vec3 amberCol = vec3(0.86, 0.68, 0.20) * mix(0.85, 1.0, big);
+  diffuseColor.rgb = mix(diffuseColor.rgb, amberCol, yellowPaint * 0.92);
+  diffuseColor.rgb = mix(diffuseColor.rgb, whiteCol, paint * 0.93);
+  roadPaint = clamp(paint + yellowPaint, 0.0, 1.0);
 }
 `;
 
@@ -373,9 +458,86 @@ export function createRoadMaterial({ map = null, normalMap = null, roughness = 0
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${ROAD_FRAGMENT_COMMON}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\nfloat roadPaint = 0.0;\n${ROAD_FRAGMENT_MAIN}`)
-      // Paint is a little smoother than the asphalt around it.
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.7, roadPaint);');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.68, roadPaint);');
   };
-  mat.customProgramCacheKey = () => `planx-road-${markings ? 1 : 0}`;
+  mat.customProgramCacheKey = () => `planx-road-v2-${markings ? 1 : 0}`;
+  return mat;
+}
+
+/**
+ * Junction apron asphalt material matching createRoadMaterial's large-scale
+ * mottle and tone so road strips and junction polygons meet invisibly.
+ * Optionally paints roundabout circulatory ring markings via aJunction = (r, rInner, rOuter, isRoundabout).
+ * @param {{ map?: any, normalMap?: any, roughness?: number, markings?: boolean }} opts
+ */
+export function createJunctionAsphaltMaterial({ map = null, normalMap = null, roughness = 0.94, markings = true } = {}) {
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map,
+    normalMap,
+    roughness,
+    metalness: 0,
+    vertexColors: true,
+    polygonOffset: true,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4
+  });
+  if (normalMap) mat.normalScale.set(0.7, 0.7);
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uRoadMarkings = markings ? roadUniforms.uRoadMarkings : { value: 0 };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 aJunction;\nvarying vec4 vJunction;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvJunction = aJunction;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec4 vJunction;
+uniform float uRoadMarkings;
+float jBand(float x, float centre, float hw) {
+  float w = fwidth(x) * 0.75 + 1e-4;
+  return smoothstep(hw + w, hw - w, abs(x - centre));
+}`
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+float jPaint = 0.0;
+{
+#ifdef USE_MAP
+  float big = texture2D(map, vMapUv * 0.071).r;
+#else
+  float big = 0.9;
+#endif
+  diffuseColor.rgb *= mix(0.86, 1.08, big);
+  // Roundabout circulatory ring markings when vJunction.w > 0.5:
+  // vJunction = (local dx, local dz, apronOuterR, outerCircR)
+  if (uRoadMarkings > 0.5 && vJunction.w > 0.5) {
+    float r = length(vJunction.xy);
+    float rIn = vJunction.z;
+    float rOut = vJunction.w;
+    // Inner circulatory edge line just outside truck apron.
+    jPaint += jBand(r, rIn + 0.22, 0.07);
+    // Dashed circulatory lane divider if ring is wide enough (>= 5.2 m).
+    if (rOut - rIn >= 5.2) {
+      float rMid = 0.5 * (rIn + rOut);
+      float ang = atan(vJunction.y, vJunction.x);
+      float arcLen = (ang + 3.14159265) * rMid;
+      float m = mod(arcLen, 5.0);
+      float w = fwidth(arcLen) + 1e-4;
+      float dash = smoothstep(0.0, w, m) * smoothstep(2.3 + w, 2.3, m);
+      jPaint += jBand(r, rMid, 0.065) * dash;
+    }
+    // Outer circulatory edge shading & crisp ring line.
+    float outerGutter = smoothstep(rOut - 0.45, rOut, r);
+    diffuseColor.rgb *= 1.0 - 0.14 * outerGutter;
+    jPaint = clamp(jPaint, 0.0, 1.0);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84) * mix(0.84, 1.0, big), jPaint * 0.92);
+  }
+}`
+      )
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.68, jPaint);');
+  };
+  mat.customProgramCacheKey = () => `planx-junction-v1-${markings ? 1 : 0}`;
   return mat;
 }

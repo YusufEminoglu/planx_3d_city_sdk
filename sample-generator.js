@@ -18,7 +18,8 @@ const EXTENT_M = 600.0;
 const DEM_RES_M = 3.0;
 const TEXTURE_RES_M = 1.0;
 const BLOCK_GRID = 3;
-const ROAD_WIDTH_M = 12.0;
+const ROAD_WIDTH_M = 20.0;
+const ROI_MARGIN_M = 8.0;
 
 const STREAM_LOCAL_PTS = [
   [50.0, 100.0],
@@ -554,20 +555,83 @@ function feature(geometry, properties) {
   return { type: 'Feature', properties, geometry };
 }
 
+// Interior-only road definitions in local [0..600] coordinates (no roads along
+// the 4 outer ROI boundaries): two crossing arterial boulevards, two crossing
+// collector avenues, and four internal residential local T-streets.
+function sampleRoadDefs() {
+  const cell = EXTENT_M / BLOCK_GRID; // 200 m
+  const edgeStop = 18.0; // keep road stubs cleanly inside ROI
+  return [
+    // Primary East-West Arterial Boulevard (y = 200)
+    { id: 'R1', road_type: 'arterial', width: 14.0, pts: [[edgeStop, cell], [EXTENT_M - edgeStop, cell]] },
+    // Primary North-South Arterial Boulevard (x = 200) — crosses R1 at (200, 200) -> Roundabout
+    { id: 'R2', road_type: 'arterial', width: 14.0, pts: [[cell, edgeStop], [cell, EXTENT_M - edgeStop]] },
+    // Secondary East-West Collector Avenue (y = 400)
+    { id: 'R3', road_type: 'collector', width: 9.5, pts: [[edgeStop, cell * 2], [EXTENT_M - edgeStop, cell * 2]] },
+    // Secondary North-South Collector Avenue (x = 400)
+    { id: 'R4', road_type: 'collector', width: 9.5, pts: [[cell * 2, edgeStop], [cell * 2, EXTENT_M - edgeStop]] },
+    // Internal Local Streets forming realistic T-junctions inside blocks (never on ROI edges)
+    { id: 'R5', road_type: 'local', width: 7.0, pts: [[100.0, cell * 2], [100.0, EXTENT_M - 34.0]] },
+    { id: 'R6', road_type: 'local', width: 7.0, pts: [[cell * 2, 500.0], [EXTENT_M - 34.0, 500.0]] },
+    { id: 'R7', road_type: 'local', width: 7.0, pts: [[500.0, cell], [500.0, cell * 2]] },
+    { id: 'R8', road_type: 'local', width: 7.0, pts: [[cell, 100.0], [34.0, 100.0]] },
+  ];
+}
+
+function distPointToSeg(px, py, ax, ay, bx, by) {
+  const vx = bx - ax;
+  const vy = by - ay;
+  const l2 = vx * vx + vy * vy || 1;
+  const t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / l2));
+  return Math.hypot(px - (ax + vx * t), py - (ay + vy * t));
+}
+
+function minRoadClearanceLocal(lx, ly, roadDefs) {
+  let best = Infinity;
+  for (const r of roadDefs) {
+    const halfCorridor = r.width * 0.5 + (r.road_type === 'arterial' ? 4.8 : r.road_type === 'collector' ? 3.8 : 2.8);
+    for (let i = 1; i < r.pts.length; i++) {
+      const d = distPointToSeg(lx, ly, r.pts[i - 1][0], r.pts[i - 1][1], r.pts[i][0], r.pts[i][1]) - halfCorridor;
+      if (d < best) best = d;
+    }
+  }
+  return best;
+}
+
 function blockCells() {
   const cell = EXTENT_M / BLOCK_GRID;
-  const inset = ROAD_WIDTH_M * 0.5;
+  const roadInset = ROAD_WIDTH_M * 0.5 + 1.5; // 11.5 m clear of interior boulevard/collector ROW
+  const localInset = 6.8;
+  const outerInset = ROI_MARGIN_M;
   const cells = [];
+
   for (let r = 0; r < BLOCK_GRID; r++) {
     for (let c = 0; c < BLOCK_GRID; c++) {
-      cells.push([
-        c,
-        r,
-        ORIGIN_X + c * cell + inset,
-        ORIGIN_Y + r * cell + inset,
-        ORIGIN_X + (c + 1) * cell - inset,
-        ORIGIN_Y + (r + 1) * cell - inset,
-      ]);
+      const lx0 = c === 0 ? outerInset : c * cell + roadInset;
+      const lx1 = c === BLOCK_GRID - 1 ? EXTENT_M - outerInset : (c + 1) * cell - roadInset;
+      const ly0 = r === 0 ? outerInset : r * cell + roadInset;
+      const ly1 = r === BLOCK_GRID - 1 ? EXTENT_M - outerInset : (r + 1) * cell - roadInset;
+
+      // Split the 4 blocks traversed by internal local T-streets cleanly into sub-blocks.
+      if (c === 0 && r === 2) {
+        // Split by R5 (x = 100)
+        cells.push([c, r, ORIGIN_X + lx0, ORIGIN_Y + ly0, ORIGIN_X + (100 - localInset), ORIGIN_Y + ly1]);
+        cells.push([c, r, ORIGIN_X + (100 + localInset), ORIGIN_Y + ly0, ORIGIN_X + lx1, ORIGIN_Y + ly1]);
+      } else if (c === 2 && r === 2) {
+        // Split by R6 (y = 500)
+        cells.push([c, r, ORIGIN_X + lx0, ORIGIN_Y + ly0, ORIGIN_X + lx1, ORIGIN_Y + (500 - localInset)]);
+        cells.push([c, r, ORIGIN_X + lx0, ORIGIN_Y + (500 + localInset), ORIGIN_X + lx1, ORIGIN_Y + ly1]);
+      } else if (c === 2 && r === 1) {
+        // Split by R7 (x = 500)
+        cells.push([c, r, ORIGIN_X + lx0, ORIGIN_Y + ly0, ORIGIN_X + (500 - localInset), ORIGIN_Y + ly1]);
+        cells.push([c, r, ORIGIN_X + (500 + localInset), ORIGIN_Y + ly0, ORIGIN_X + lx1, ORIGIN_Y + ly1]);
+      } else if (c === 0 && r === 0) {
+        // Split by R8 (y = 100)
+        cells.push([c, r, ORIGIN_X + lx0, ORIGIN_Y + ly0, ORIGIN_X + lx1, ORIGIN_Y + (100 - localInset)]);
+        cells.push([c, r, ORIGIN_X + lx0, ORIGIN_Y + (100 + localInset), ORIGIN_X + lx1, ORIGIN_Y + ly1]);
+      } else {
+        cells.push([c, r, ORIGIN_X + lx0, ORIGIN_Y + ly0, ORIGIN_X + lx1, ORIGIN_Y + ly1]);
+      }
     }
   }
   return cells;
@@ -575,6 +639,7 @@ function blockCells() {
 
 function generateSampleLayers(seed = 7) {
   const layers = {};
+  const roadDefs = sampleRoadDefs();
 
   layers.roi = {
     name: 'sample_roi',
@@ -589,6 +654,7 @@ function generateSampleLayers(seed = 7) {
 
   const blockFunctions = [
     'RESIDENTIAL',
+    'RESIDENTIAL',
     'COMMERCIAL',
     'MIXED',
     'EDUCATION',
@@ -596,7 +662,10 @@ function generateSampleLayers(seed = 7) {
     'PARK',
     'RESIDENTIAL',
     'RESIDENTIAL',
+    'RESIDENTIAL',
     'MIXED',
+    'COMMERCIAL',
+    'RESIDENTIAL',
   ];
   const cells = blockCells();
   layers.blocks = {
@@ -615,12 +684,29 @@ function generateSampleLayers(seed = 7) {
   const buildings = [];
   let bid = 0;
   for (const [, , x0, y0, x1, y1] of cells) {
-    const count = rnd.randint(4, 7);
+    const cellW = x1 - x0;
+    const cellH = y1 - y0;
+    const areaScale = Math.max(0.45, Math.min(1.0, (cellW * cellH) / (175 * 175)));
+    const count = Math.max(2, Math.round(rnd.randint(4, 7) * areaScale));
     for (let k = 0; k < count; k++) {
-      const bw = rnd.uniform(10.0, 22.0);
-      const bh = rnd.uniform(10.0, 22.0);
-      const cx = rnd.uniform(x0 + bw * 0.6, x1 - bw * 0.6);
-      const cy = rnd.uniform(y0 + bh * 0.6, y1 - bh * 0.6);
+      const bw = Math.min(cellW * 0.45, rnd.uniform(11.0, 22.0));
+      const bh = Math.min(cellH * 0.45, rnd.uniform(11.0, 22.0));
+      if (bw < 7 || bh < 7) continue;
+      let placed = null;
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const cx = rnd.uniform(x0 + bw * 0.55 + 2.5, x1 - bw * 0.55 - 2.5);
+        const cy = rnd.uniform(y0 + bh * 0.55 + 2.5, y1 - bh * 0.55 - 2.5);
+        const lx = cx - ORIGIN_X;
+        const ly = cy - ORIGIN_Y;
+        const clear = minRoadClearanceLocal(lx, ly, roadDefs);
+        const diagR = Math.hypot(bw, bh) * 0.52;
+        if (clear >= diagR + 1.5 && Math.hypot(lx - 200, ly - 200) > diagR + 18.0) {
+          placed = [cx, cy];
+          break;
+        }
+      }
+      if (!placed) continue;
+      const [cx, cy] = placed;
       const floors = rnd.randint(2, 9);
       bid += 1;
       buildings.push(
@@ -639,49 +725,38 @@ function generateSampleLayers(seed = 7) {
     features: buildings,
   };
 
-  const cell = EXTENT_M / BLOCK_GRID;
-  const roads = [];
-  for (let i = 0; i <= BLOCK_GRID; i++) {
-    const y = round3(ORIGIN_Y + i * cell);
-    roads.push(
-      feature(
-        { type: 'LineString', coordinates: [[ORIGIN_X, y], [ORIGIN_X + EXTENT_M, y]] },
-        { road_id: `R${roads.length + 1}`, road_type: 'collector' }
-      )
-    );
-  }
-  for (let i = 0; i <= BLOCK_GRID; i++) {
-    const x = round3(ORIGIN_X + i * cell);
-    roads.push(
-      feature(
-        { type: 'LineString', coordinates: [[x, ORIGIN_Y], [x, ORIGIN_Y + EXTENT_M]] },
-        { road_id: `R${roads.length + 1}`, road_type: 'collector' }
-      )
-    );
-  }
   layers.roads = {
     name: 'sample_roads',
     geometryType: 'LineString',
-    features: roads,
+    features: roadDefs.map((r) =>
+      feature(
+        {
+          type: 'LineString',
+          coordinates: r.pts.map(([lx, ly]) => [round3(ORIGIN_X + lx), round3(ORIGIN_Y + ly)]),
+        },
+        {
+          road_id: r.id,
+          road_type: r.road_type,
+          width: r.width,
+        }
+      )
+    ),
   };
 
   const trnd = new LCG(seed + 4);
   const trees = [];
   for (const [, , x0, y0, x1, y1] of cells) {
-    const count = trnd.randint(6, 14);
+    const count = trnd.randint(5, 11);
     for (let k = 0; k < count; k++) {
+      const tx = round3(trnd.uniform(x0 + 2, x1 - 2));
+      const ty = round3(trnd.uniform(y0 + 2, y1 - 2));
+      if (minRoadClearanceLocal(tx - ORIGIN_X, ty - ORIGIN_Y, roadDefs) < 2.2) continue;
       trees.push(
         feature(
-          {
-            type: 'Point',
-            coordinates: [
-              round3(trnd.uniform(x0 + 1, x1 - 1)),
-              round3(trnd.uniform(y0 + 1, y1 - 1)),
-            ],
-          },
+          { type: 'Point', coordinates: [tx, ty] },
           {
             tree_id: `T${trees.length + 1}`,
-            height: Math.round(trnd.uniform(5.0, 12.0) * 10) / 10,
+            height: Math.round(trnd.uniform(5.5, 12.5) * 10) / 10,
           }
         )
       );
@@ -903,6 +978,16 @@ export function generateSampleData(dataDir = path.join(__dirname, 'public', 'dat
       treeVariantCount: 8,
       treeHeightRandomExpr: '',
       showRoadMarkings: true,
+      showFurniture: true,
+      showLights: true,
+      showTrafficSignals: true,
+      showStreetSigns: true,
+      showBenches: true,
+      showBins: true,
+      showBusStops: true,
+      showTrees: true,
+      showCars: true,
+      showPedestrians: true,
       showLedges: true,
       showStorefronts: true,
       buildingSetback: 1.2,

@@ -52,8 +52,8 @@ function _doHoverBuilding(hit) {
 const hoverTip = document.getElementById('bldg-hover-tip');
 let _hoverThrottle = 0;
 window.addEventListener('mousemove', (e) => {
-  if (state.isWalkMode || state.isGameMode) { if (hoverTip) hoverTip.style.display = 'none'; _unhoverBuilding(); return; }
-  if (e.target.closest('#ui-container') || e.target.closest('.lil-gui') || e.target.closest('#recording-container')) {
+  if (state.isWalkMode || state.isGameMode || state.cadActive) { if (hoverTip) hoverTip.style.display = 'none'; _unhoverBuilding(); return; }
+  if (e.target.closest('#ui-container') || e.target.closest('.lil-gui') || e.target.closest('#recording-container') || e.target.closest('#cad-dock')) {
     if (hoverTip) hoverTip.style.display = 'none'; _unhoverBuilding(); return;
   }
   const now = performance.now();
@@ -113,8 +113,8 @@ window.addEventListener('click', (e) => {
 }, { capture: true });
 
 window.addEventListener('click', (e) => {
-  if (state.isWalkMode || state.isGameMode) return;
-  if (e.target.closest('#ui-container') || e.target.closest('.lil-gui') || e.target.closest('#recording-container')) return;
+  if (state.isWalkMode || state.isGameMode || state.cadActive || state.cadOpen) return;
+  if (e.target.closest('#ui-container') || e.target.closest('.lil-gui') || e.target.closest('#recording-container') || e.target.closest('#cad-dock')) return;
   if (e.target.closest('#bldg-detail-tip')) return;
 
   const mouse = new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
@@ -165,8 +165,8 @@ window.addEventListener('click', (e) => {
 
 // Double-click: fly camera to building
 window.addEventListener('dblclick', (e) => {
-  if (state.isWalkMode || state.isGameMode) return;
-  if (e.target.closest('#ui-container') || e.target.closest('.lil-gui') || e.target.closest('#recording-container')) return;
+  if (state.isWalkMode || state.isGameMode || state.cadActive) return;
+  if (e.target.closest('#ui-container') || e.target.closest('.lil-gui') || e.target.closest('#recording-container') || e.target.closest('#cad-dock')) return;
   const mouse = new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   rc.setFromCamera(mouse, camera);
   const hits = rc.intersectObjects(buildingPickTargets(buildingGroup));

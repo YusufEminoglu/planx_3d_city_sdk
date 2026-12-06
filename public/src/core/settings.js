@@ -9,7 +9,7 @@ import { state } from './state.js';
 import { isPortableMode } from './scene.js';
 
 export const FACADE_TEXTURE_SCALE_MULTIPLIER = 4.85;
-export const SETTINGS_SCHEMA_VERSION = 12;
+export const SETTINGS_SCHEMA_VERSION = 14;
 
 export const functionColorState = {};
 export const functionFacadeState = {};
@@ -151,6 +151,13 @@ export const settings = {
   sidewalkColor: '#c9bfa2',
   roadColorMode: 'Default',
   roadWidth: 8.0,
+  roadPlatformProfile: 'Complete Street',
+  roadMedians: true,
+  roadVerge: true,
+  roadCamber: true,
+  junctionStyle: 'Auto',
+  junctionFilletRadius: 5.0,
+  roundaboutRadius: 7.5,
   showBikeLanes: true,
   bikeLaneWidth: 3.0,
   bikeLaneColor: '#16a34a',
@@ -168,7 +175,7 @@ export const settings = {
   showHardscape: false,
   showBuildings: true,
   facadeTextureScale: FACADE_TEXTURE_SCALE_MULTIPLIER,
-  showTrees: false,
+  showTrees: true,
   treeRenderMode: 'Stylized',
   treeRandomize: true,
   treeVariantCount: 8,
@@ -183,19 +190,21 @@ export const settings = {
   tumulusScaleY: 1.0,
   tumulusScaleZ: 1.0,
   tumulusRotation: 0.0,
-  showFurniture: false,
-  showCars: false,
+  showFurniture: true,
+  showCars: true,
   showRoads: true,
   showSidewalks: true,
   showPedestrianPaths: true,
   showCrosswalks: true,
-  showLights: false,
+  showLights: true,
   lightStyle: 'Modern Arc',
-  showBenches: false,
+  showTrafficSignals: true,
+  showStreetSigns: true,
+  showBenches: true,
   benchStyle: 'Wood Plank',
-  showBins: false,
-  binStyle: 'Square Box',
-  showBusStops: false,
+  showBins: true,
+  binStyle: 'Dual Recycle',
+  showBusStops: true,
   stopStyle: 'Glass Shelter',
   fastTerrainSegments: 120,
   demMeshQuality: 160,
@@ -205,7 +214,7 @@ export const settings = {
   depthOfField: false,
   atmosphere: 'Cinematic',
   treeWind: false,
-  showPedestrians: false,
+  showPedestrians: true,
   pedestrianDensity: 0.5,
   weather: 'Clear',
   fov: 58,
@@ -296,8 +305,9 @@ export const PERSISTED_SETTING_KEYS = [
   'showXyzTiles', 'xyzTileUrl',
   'assetTheme',
   'floorHeight', 'roofTexture', 'roofShape', 'roofHeight', 'roadStyle', 'roadColor', 'sidewalkColor', 'roadColorMode', 'roadWidth',
+  'roadPlatformProfile', 'roadMedians', 'roadVerge', 'roadCamber', 'junctionStyle', 'junctionFilletRadius', 'roundaboutRadius',
   'showBikeLanes', 'bikeLaneWidth', 'bikeLaneColor', 'showBikes', 'bikeDensity', 'bikeSpeed',
-  'showLights', 'lightStyle', 'showBenches', 'benchStyle', 'showBins', 'binStyle', 'showBusStops', 'stopStyle',
+  'showLights', 'lightStyle', 'showTrafficSignals', 'showStreetSigns', 'showBenches', 'benchStyle', 'showBins', 'binStyle', 'showBusStops', 'stopStyle',
   'showIslands', 'showParcels', 'showHardscape', 'showBuildings', 'showTrees', 'showFurniture', 'showMosques',
   'showTumulus', 'tumulusScaleX', 'tumulusScaleY', 'tumulusScaleZ', 'tumulusRotation',
   'mosqueScaleX', 'mosqueScaleY', 'mosqueScaleZ', 'mosqueRotation',
@@ -355,6 +365,18 @@ function loadPersistedSettings() {
       if (schemaVersion < 10) {
         settings.buildingMode = 'Auto Smart Massing';
       }
+      if (schemaVersion < 14) {
+        settings.showFurniture = true;
+        settings.showLights = true;
+        settings.showTrafficSignals = true;
+        settings.showStreetSigns = true;
+        settings.showBenches = true;
+        settings.showBins = true;
+        settings.showBusStops = true;
+        settings.showTrees = true;
+        settings.showCars = true;
+        settings.showPedestrians = true;
+      }
     }
     if (!BUILDING_MODE_OPTIONS.includes(settings.buildingMode)) {
       settings.buildingMode = 'Auto Smart Massing';
@@ -375,6 +397,12 @@ function loadPersistedSettings() {
     settings.parkTexture = presetValue(settings.parkTexture, textureSets.island, 'Grass');
     if (!['Auto by function', 'Function styles'].includes(settings.facadeMode)) {
       settings.facadeMode = settings.facadeMode === 'Catalogue textures' ? 'Function styles' : 'Auto by function';
+    }
+    if (!['Complete Street', 'Boulevard', 'Standard'].includes(settings.roadPlatformProfile)) {
+      settings.roadPlatformProfile = 'Complete Street';
+    }
+    if (!['Auto', 'Fillet', 'Roundabout', 'Raised Table'].includes(settings.junctionStyle)) {
+      settings.junctionStyle = 'Auto';
     }
   } catch (err) {
     console.warn('Could not restore PlanX viewer settings', err);

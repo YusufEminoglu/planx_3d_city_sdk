@@ -56,6 +56,8 @@ export const state = {
   splitFraction: 0.5,
   // Viewshed point picking: the next click on the scene sets the observer.
   viewshedPicking: false,
+  // Interactive 3D CAD & SketchUp Push/Pull drafting mode.
+  cadActive: false,
   isRecording: false,
   // While a video is being rendered frame by frame, or a VR headset drives
   // the frames, the live loop stands by.

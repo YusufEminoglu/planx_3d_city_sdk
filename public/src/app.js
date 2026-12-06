@@ -38,6 +38,8 @@ import { stopRecording } from './ui/recording.js';
 import { applyView } from './ui/views.js';
 import { takeScreenshot } from './ui/exports.js';
 import { updateTraffic, hitPedestrian } from './layers/mobility.js';
+import { updateStreetscape } from './streetscape.js';
+import { initCadStudio } from './cad/cad_studio.js';
 
 let _pendingPixelRatio = null;
 
@@ -379,6 +381,7 @@ function animate() {
     || settings.weather !== 'Clear' || stoneProjectiles.length > 0 || state.flyT < 1.0
     || settings.autoOrbit || settings.autoTime || tourState.playing || _windOn;
   if (_windOn) updateWind(_now / 1000);
+  if (updateStreetscape(_now / 1000)) requestRender();
   // The opaque loading overlay hides the scene while it is being built:
   // drawing behind it only competes with the build (and its workers).
   if (_loadingEl && _loadingEl.style.display !== 'none' && _loadingEl.style.opacity !== '0') return;
@@ -821,3 +824,4 @@ if (autoOrbitBtn) {
 
 initDockUi();
 initTourUi();
+initCadStudio();

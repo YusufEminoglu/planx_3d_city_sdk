@@ -9,6 +9,8 @@ import { metersToLocal } from '../core/data.js';
 import { clearGroup } from '../core/scene_util.js';
 import { terrainLocalYAt } from '../terrain/terrain.js';
 import { uploadedModels } from '../core/model_store.js';
+import { getRoadNetworkCache } from './mobility.js';
+import { buildProceduralStreetscape } from '../streetscape.js';
 
 function nearestRoadInfo(x, z) {
   let bestDist = Infinity;
@@ -355,21 +357,21 @@ export function buildFurnitureLayer() {
     });
   };
 
-  const isNight = (state.solar.elevationDeg ?? 30) < -3;
-  if (settings.showLights) {
-    placeItem(lights, lightGeo, 'lights');
-    if (isNight && lights && lights.features) {
-      lights.features.forEach((f) => {
-        if (!f.geometry || f.geometry.type !== 'Point') return;
-        const [x, z] = metersToLocal(f.geometry.coordinates[0], f.geometry.coordinates[1]);
-        const y = terrainLocalYAt(x, z) + (settings.furnitureGroundOffset ?? 0.02) + (settings.lightElevation || 0) + 4.2;
-        const pl = new THREE.PointLight(0xffcc88, 1.4, 24);
-        pl.position.set(x, y, z);
-        furnitureGroup.add(pl);
-      });
-    }
-  }
+  const countPoints = (fc) => (fc && Array.isArray(fc.features)
+    ? fc.features.filter((f) => f && f.geometry && f.geometry.type === 'Point').length
+    : 0);
+
+  if (settings.showLights) placeItem(lights, lightGeo, 'lights');
   if (settings.showBenches) placeItem(benches, benchGeo, 'benches');
   if (settings.showBins) placeItem(bins, binMesh, 'bins');
   if (settings.showBusStops) placeItem(busstops, stopGeo, 'busstops');
+
+  // Synthesize architectural street lighting, 2-phase traffic signals, regulatory signs,
+  // pedestrian corner bollards, verge planters, and complete sidewalk ensembles along roads.
+  buildProceduralStreetscape(furnitureGroup, getRoadNetworkCache(), {
+    lights: countPoints(lights),
+    benches: countPoints(benches),
+    bins: countPoints(bins),
+    busstops: countPoints(busstops)
+  });
 }

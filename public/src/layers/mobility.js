@@ -9,8 +9,13 @@ import { propFirst, presetValue, parseNumberProp, featureLabelText, normalizeAcc
 import { colorObjectFromHex, rgbaFromColor, mixedColor, rendererMaxAnisotropy } from '../textures.js';
 import { buildRoadNetwork, nextLineAtEnd } from '../road_network.js';
 import {
-  ASPHALT_TILE_M, PAVER_TILE_M, createAsphaltSurface, createPaverSurface, createRoadMaterial, setRoadMarkingFlags
+  ASPHALT_TILE_M, PAVER_TILE_M, createAsphaltSurface, createPaverSurface, createCobbleApronSurface,
+  createRoadMaterial, createJunctionAsphaltMaterial, setRoadMarkingFlags
 } from '../road_surface.js';
+import {
+  StripMesh, UP, CURB_HEIGHT, smoothRoadDemY, roadCrownOffset, resolveRoadProfile,
+  buildJunctionGeometries, buildJunctionSidewalkCorners, buildCentralMedians
+} from '../road_platform.js';
 import {
   VEHICLE_TYPES, createVehicleGeometry, createVehicleMaterial, setVehicleNight, createPersonGeometry,
   createPersonMaterial, setPeopleTime, createBlobShadowGeometry, createBlobShadowMaterial, createHeadlightPoolMaterial
@@ -360,6 +365,7 @@ function roadLanesPerDirection(props, width, oneway) {
 
 function roadLinesFrom(roadsFc) {
   const lines = [];
+  const widthField = mappedField('road_width_field');
   for (const f of roadsFc?.features || []) {
     for (const coords of lineSetsFromGeometry(f.geometry)) {
       const points = [];
@@ -372,17 +378,23 @@ function roadLinesFrom(roadsFc) {
         points.push([x, z]);
       }
       if (points.length < 2) continue;
-      const width = featureRoadWidth(f);
       const props = f.properties || {};
       const oneway = roadOneway(props);
+      const allowsCars = roadAllowsCars(f);
+      const profile = resolveRoadProfile({
+        feature: f,
+        settings,
+        mappedWidthField: widthField,
+        modeText: roadModeText(f),
+        allowsCars,
+        oneway
+      });
       lines.push({
         feature: f,
         points,
-        width,
-        halfWidth: width / 2,
+        ...profile,
         oneway,
-        lanes: roadLanesPerDirection(props, width, oneway),
-        allowsCars: roadAllowsCars(f),
+        allowsCars,
         curve: null
       });
     }
@@ -392,16 +404,36 @@ function roadLinesFrom(roadsFc) {
 
 let roadNetworkCache = { fc: null, key: '', lines: [], network: [] };
 function roadNetworkFor(roadsFc) {
-  const key = `${settings.roadWidth}|${mappedField('road_width_field') || ''}|${JSON.stringify(state.projectManifest?.roadAccess || null)}`;
+  const key = [
+    settings.roadWidth,
+    settings.roadPlatformProfile || 'Complete Street',
+    settings.roadMedians !== false ? 1 : 0,
+    settings.roadVerge !== false ? 1 : 0,
+    settings.junctionStyle || 'Auto',
+    settings.junctionFilletRadius ?? 5.0,
+    settings.roundaboutRadius ?? 7.5,
+    mappedField('road_width_field') || '',
+    mappedField('road_hierarchy_field') || '',
+    JSON.stringify(state.projectManifest?.roadAccess || null)
+  ].join('|');
   if (roadNetworkCache.fc !== roadsFc || roadNetworkCache.key !== key) {
     const lines = roadLinesFrom(roadsFc);
-    roadNetworkCache = { fc: roadsFc, key, lines, network: buildRoadNetwork(lines) };
+    const network = buildRoadNetwork(lines, {
+      junctionStyle: settings.junctionStyle || 'Auto',
+      filletRadius: Number(settings.junctionFilletRadius) || 5.0,
+      roundaboutRadius: Number(settings.roundaboutRadius) || 7.5
+    });
+    roadNetworkCache = { fc: roadsFc, key, lines, network };
   }
   return roadNetworkCache;
 }
 
-// Centre-line curve resampled every ~3 m with the terrain height baked in,
-// so it hugs the DEM; y is the road surface.
+export function getRoadNetworkCache() {
+  return roadNetworkCache;
+}
+
+// Centre-line curve resampled every ~3 m with the smoothed terrain height baked in,
+// so road strips, junction aprons, curbs, sidewalks, and traffic share one surface.
 function makeTerrainCurve(points, lift, step = 3) {
   const xzCurve = new THREE.CatmullRomCurve3(points.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal');
   const len = xzCurve.getLength();
@@ -409,7 +441,7 @@ function makeTerrainCurve(points, lift, step = 3) {
   const pts = [];
   for (let i = 0; i <= n; i++) {
     const tp = xzCurve.getPointAt(i / n);
-    tp.y = terrainLocalYAt(tp.x, tp.z) + lift;
+    tp.y = smoothRoadDemY(tp.x, tp.z, terrainLocalYAt) + lift;
     pts.push(tp);
   }
   const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
@@ -468,66 +500,6 @@ function curveFrames(curve, from, to, step = 3) {
   return out;
 }
 
-// Indexed triangle strips collected into one geometry.
-class StripMesh {
-  constructor(extra = []) {
-    this.pos = [];
-    this.uv = [];
-    this.col = [];
-    this.idx = [];
-    this.extra = Object.fromEntries(extra.map(([name, size]) => [name, { size, data: [] }]));
-  }
-
-  /**
-   * Two rows of vertices [x, y, z] joined into quads; `facing` is the
-   * direction the faces should look (the winding is chosen to match).
-   */
-  strip(rowA, rowB, facing, color, uvA = null, uvB = null, extraA = null, extraB = null) {
-    const n = Math.min(rowA.length, rowB.length);
-    if (n < 2) return;
-    const base = this.pos.length / 3;
-    let flip = false;
-    for (let i = 0; i < n - 1; i++) {
-      const a = rowA[i], b = rowB[i], c = rowA[i + 1];
-      const ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2];
-      const vx = b[0] - a[0], vy = b[1] - a[1], vz = b[2] - a[2];
-      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-      const d = nx * facing[0] + ny * facing[1] + nz * facing[2];
-      if (Math.abs(d) > 1e-9) { flip = d < 0; break; }
-    }
-    for (let i = 0; i < n; i++) {
-      for (const [row, uvs, ex] of [[rowA, uvA, extraA], [rowB, uvB, extraB]]) {
-        this.pos.push(row[i][0], row[i][1], row[i][2]);
-        this.col.push(color.r, color.g, color.b);
-        if (uvs) this.uv.push(uvs[i][0], uvs[i][1]);
-        if (ex) for (const [name, values] of Object.entries(ex)) this.extra[name].data.push(...values[i]);
-      }
-    }
-    for (let i = 0; i < n - 1; i++) {
-      const a = base + i * 2, b = a + 1, c = a + 2, d = a + 3;
-      if (flip) this.idx.push(a, b, c, c, b, d);
-      else this.idx.push(a, c, b, c, d, b);
-    }
-  }
-
-  build() {
-    if (!this.idx.length) return null;
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    if (this.uv.length) geo.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
-    for (const [name, { size, data }] of Object.entries(this.extra)) {
-      if (data.length) geo.setAttribute(name, new THREE.Float32BufferAttribute(data, size));
-    }
-    geo.setIndex(this.idx);
-    geo.computeVertexNormals();
-    geo.computeBoundingSphere();
-    return geo;
-  }
-}
-
-const UP = [0, 1, 0];
-
 export async function buildRoadsAndTraffic(roadsFc, buildToken = state.sceneBuildToken) {
   clearGroup(roadGroup);
   clearGroup(carGroup);
@@ -564,7 +536,16 @@ export async function buildRoadsAndTraffic(roadsFc, buildToken = state.sceneBuil
   const { lines, network } = roadNetworkFor(roadsFc);
   traffic.roadNetwork = { lines, network };
   const amenityPoints = settings.roadColorMode === 'Amenity distance' ? estimateAmenityPoints() : [];
+  const camberOn = settings.roadCamber !== false;
   const roads = new StripMesh([['aRoad', 4], ['aRoadB', 4]]);
+  const subBase = new StripMesh();
+  const subBaseColor = new THREE.Color(0x52565c);
+  const baseRoadY = (x, z) => smoothRoadDemY(x, z, terrainLocalYAt) + LAYER.road;
+
+  let sampleRoadColor = new THREE.Color(settings.roadColor).multiplyScalar(roadStyle === 'Asphalt' ? 1.3 : 1);
+  if (roadStyle === 'Cobblestone' && settings.roadColorMode === 'Default') sampleRoadColor = new THREE.Color(0xffffff);
+  else if (roadStyle === 'ConcretePaver' && settings.roadColorMode === 'Default') sampleRoadColor = new THREE.Color(0xbdb5a6);
+
   for (let li = 0; li < lines.length; li++) {
     const line = lines[li];
     line.curve = null;
@@ -576,40 +557,121 @@ export async function buildRoadsAndTraffic(roadsFc, buildToken = state.sceneBuil
     const scale = len / Math.max(1e-6, network[li].length);
     const ends = network[li];
     const hw = line.halfWidth;
-    // Photo / drawn paving keeps its own colours unless a colour mode is on;
-    // the neutral asphalt takes the road colour (lifted for its grey).
+    const gutterW = line.gutterWidth || 0.36;
+    const mHw = line.medianHalfWidth || 0;
+
     let color;
     if (roadStyle === 'Cobblestone' && settings.roadColorMode === 'Default') color = new THREE.Color(0xffffff);
     else if (roadStyle === 'ConcretePaver' && settings.roadColorMode === 'Default') color = new THREE.Color(0xbdb5a6);
     else color = roadVisualColor(line.feature, amenityPoints).multiplyScalar(roadStyle === 'Asphalt' ? 1.3 : 1);
-    // Each stretch of road knows its nearest junction (signed distance and
-    // clearance): split the ribbon where that changes.
-    const junctions = ends.junctions.map((j) => ({ at: j.at * scale, clear: j.clear * scale }));
-    const cuts = [0];
-    for (let j = 1; j < junctions.length; j++) cuts.push((junctions[j - 1].at + junctions[j].at) / 2);
-    cuts.push(len);
-    for (let k = 0; k < cuts.length - 1; k++) {
-      const jn = junctions[k] || null;
-      const frames = curveFrames(curve, cuts[k], cuts[k + 1], 3);
-      const rowA = [], rowB = [], uvA = [], uvB = [], exA = { aRoad: [], aRoadB: [] }, exB = { aRoad: [], aRoadB: [] };
-      for (const { p, rx, rz, along } of frames) {
-        const ax = p.x + rx * hw, az = p.z + rz * hw;
-        const bx = p.x - rx * hw, bz = p.z - rz * hw;
-        rowA.push([ax, p.y, az]);
-        rowB.push([bx, p.y, bz]);
-        // World-space texture coordinates: overlapping roads match.
-        uvA.push([ax / tile, az / tile]);
-        uvB.push([bx / tile, bz / tile]);
-        const roadB = [line.lanes, line.oneway, jn ? along - jn.at : 1e4, jn ? jn.clear : 0];
-        exA.aRoad.push([hw, along, hw, len]);
-        exB.aRoad.push([-hw, along, hw, len]);
-        exA.aRoadB.push(roadB);
-        exB.aRoadB.push(roadB);
+
+    // Trim carriageway stretches outside every junction's exact tangent clearance
+    // so road strips and junction aprons meet seamlessly with zero Z-fighting.
+    const jList = ends.junctions.map((j) => ({
+      at: j.at * scale,
+      clearBefore: (j.clearBefore ?? j.clear) * scale,
+      clearAfter: (j.clearAfter ?? j.clear) * scale,
+      kind: j.kind || 'fillet'
+    }));
+
+    const jCuts = jList.map((j) => ({
+      from: j.at - j.clearBefore,
+      to: j.at + j.clearAfter,
+      side: 0
+    }));
+    const openSpans = openIntervals(0, len, jCuts, 0, 1);
+
+    // 5-point engineered cross-section across the carriageway:
+    // outer-left edge -> left gutter -> crowned center -> right gutter -> outer-right edge
+    const latOffsets = [-hw, -(hw - gutterW), 0, hw - gutterW, hw];
+
+    for (const [spanA, spanB] of openSpans) {
+      // Find nearest junction before spanA and after spanB.
+      let jPrev = null;
+      let jNext = null;
+      for (const j of jList) {
+        if (j.at <= spanA + 0.25) jPrev = j;
+        if (!jNext && j.at >= spanB - 0.25) jNext = j;
       }
-      roads.strip(rowA, rowB, UP, color, uvA, uvB, exA, exB);
+
+      // Split span at its midpoint so each half carries its nearest junction frame.
+      const subSpans = [];
+      if (jPrev && jNext) {
+        const mid = (spanA + spanB) * 0.5;
+        subSpans.push([spanA, mid, jPrev, true], [mid, spanB, jNext, false]);
+      } else if (jPrev) {
+        subSpans.push([spanA, spanB, jPrev, true]);
+      } else if (jNext) {
+        subSpans.push([spanA, spanB, jNext, false]);
+      } else {
+        subSpans.push([spanA, spanB, null, false]);
+      }
+
+      for (const [segA, segB, jn, isAfterPrev] of subSpans) {
+        if (segB - segA < 0.1) continue;
+        const frames = curveFrames(curve, segA, segB, 3);
+        if (frames.length < 2) continue;
+
+        const cols = latOffsets.map(() => ({ row: [], uv: [], ex: { aRoad: [], aRoadB: [] } }));
+        const leftSkirtTop = [];
+        const leftSkirtBot = [];
+        const rightSkirtTop = [];
+        const rightSkirtBot = [];
+
+        const jClear = jn ? (isAfterPrev ? jn.clearAfter : jn.clearBefore) : 0;
+        const isRbt = jn && jn.kind === 'roundabout' ? 1 : 0;
+        const packedMode = line.oneway + isRbt * 4;
+
+        for (const { p, rx, rz, along } of frames) {
+          const dJ = jn ? along - jn.at : 1e4;
+          const distFromSeam = jn ? Math.max(0, Math.abs(dJ) - jClear) : 10;
+          // Smoothly taper road crown to 0 over the last 3 m approaching a junction seam.
+          const uT = Math.min(1, distFromSeam / 3.0);
+          const crownTaper = uT * uT * (3 - 2 * uT);
+          const roadB = [line.lanes, packedMode, dJ, jClear];
+
+          for (let ci = 0; ci < latOffsets.length; ci++) {
+            const lat = latOffsets[ci];
+            const vx = p.x + rx * lat;
+            const vz = p.z + rz * lat;
+            const vy = baseRoadY(vx, vz) + roadCrownOffset(lat, hw, gutterW, crownTaper, camberOn);
+            cols[ci].row.push([vx, vy, vz]);
+            cols[ci].uv.push([vx / tile, vz / tile]);
+            cols[ci].ex.aRoad.push([lat, along, hw, mHw]);
+            cols[ci].ex.aRoadB.push(roadB);
+          }
+
+          // Embankment sub-base skirt beneath outer carriageway edges.
+          const lTop = cols[0].row[cols[0].row.length - 1];
+          const rTop = cols[cols.length - 1].row[cols[cols.length - 1].row.length - 1];
+          const lDem = terrainLocalYAt(lTop[0], lTop[2]);
+          const rDem = terrainLocalYAt(rTop[0], rTop[2]);
+          leftSkirtTop.push([lTop[0], lTop[1] - 0.01, lTop[2]]);
+          leftSkirtBot.push([lTop[0], Math.min(lTop[1] - 0.85, lDem - 0.65), lTop[2]]);
+          rightSkirtTop.push([rTop[0], rTop[1] - 0.01, rTop[2]]);
+          rightSkirtBot.push([rTop[0], Math.min(rTop[1] - 0.85, rDem - 0.65), rTop[2]]);
+        }
+
+        for (let ci = 0; ci < latOffsets.length - 1; ci++) {
+          roads.strip(
+            cols[ci + 1].row,
+            cols[ci].row,
+            UP,
+            color,
+            cols[ci + 1].uv,
+            cols[ci].uv,
+            cols[ci + 1].ex,
+            cols[ci].ex
+          );
+        }
+        const f0 = frames[0];
+        subBase.strip(leftSkirtTop, leftSkirtBot, [-f0.rx, 0, -f0.rz], subBaseColor);
+        subBase.strip(rightSkirtTop, rightSkirtBot, [f0.rx, 0, f0.rz], subBaseColor);
+      }
     }
   }
   if (isSceneBuildStale(buildToken)) return;
+
   const roadGeo = roads.build();
   if (roadGeo) {
     const mat = createRoadMaterial({
@@ -629,6 +691,138 @@ export async function buildRoadsAndTraffic(roadsFc, buildToken = state.sceneBuil
     mesh.receiveShadow = true;
     mesh.renderOrder = 30;
     roadGroup.add(mesh);
+  }
+
+  // Embankment sub-base skirt (keeps sloped mountain/ridge roads grounded cleanly).
+  const subBaseGeo = subBase.build();
+  if (subBaseGeo && settings.showRoads) {
+    const baseMat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.95,
+      metalness: 0.0,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2
+    });
+    const mesh = new THREE.Mesh(subBaseGeo, baseMat);
+    mesh.receiveShadow = true;
+    mesh.renderOrder = 29;
+    roadGroup.add(mesh);
+  }
+
+  // Analytic junction geometries (tangent-arc aprons, roundabouts, raised tables).
+  const jGeos = buildJunctionGeometries(network.junctionNodes, {
+    terrainYFn: terrainLocalYAt,
+    roadLift: LAYER.road,
+    tile,
+    roadColor: sampleRoadColor,
+    showRoads: settings.showRoads
+  });
+  if (jGeos.apronGeo) {
+    const jMat = createJunctionAsphaltMaterial({
+      map: surface?.map || null,
+      normalMap: surface?.normalMap || null,
+      markings: roadStyle !== 'ConcretePaver'
+    });
+    const mesh = new THREE.Mesh(jGeos.apronGeo, jMat);
+    mesh.receiveShadow = true;
+    mesh.renderOrder = 30;
+    roadGroup.add(mesh);
+  }
+  if (jGeos.tableGeo) {
+    const paver = createPaverSurface();
+    const tMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: paver.map,
+      normalMap: paver.normalMap,
+      vertexColors: true,
+      roughness: 0.88,
+      metalness: 0.0,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4
+    });
+    tMat.normalScale.set(0.85, 0.85);
+    const mesh = new THREE.Mesh(jGeos.tableGeo, tMat);
+    mesh.receiveShadow = true;
+    mesh.renderOrder = 31;
+    roadGroup.add(mesh);
+  }
+  if (jGeos.cobbleGeo) {
+    const cobble = createCobbleApronSurface();
+    const cMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: cobble.map,
+      normalMap: cobble.normalMap,
+      vertexColors: true,
+      roughness: 0.9,
+      metalness: 0.0,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4
+    });
+    cMat.normalScale.set(1.1, 1.1);
+    const mesh = new THREE.Mesh(jGeos.cobbleGeo, cMat);
+    mesh.receiveShadow = true;
+    mesh.renderOrder = 31;
+    roadGroup.add(mesh);
+  }
+
+  // Shared granite curb & landscaped turf materials for roundabout islands & central medians.
+  const curbMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.82,
+    metalness: 0.0,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3
+  });
+  const turfMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.96,
+    metalness: 0.0,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3
+  });
+
+  if (jGeos.curbGeo) {
+    const mesh = new THREE.Mesh(jGeos.curbGeo, curbMat);
+    mesh.receiveShadow = true;
+    mesh.castShadow = true;
+    mesh.renderOrder = 32;
+    roadGroup.add(mesh);
+  }
+  if (jGeos.turfGeo) {
+    const mesh = new THREE.Mesh(jGeos.turfGeo, turfMat);
+    mesh.receiveShadow = true;
+    mesh.renderOrder = 32;
+    roadGroup.add(mesh);
+  }
+
+  // 3D raised landscaped central medians (refüj) on divided boulevards.
+  if (settings.showRoads) {
+    const medians = buildCentralMedians(lines, network, {
+      curveFor: roadCurve,
+      framesFor: curveFrames,
+      openIntervalsFor: openIntervals,
+      terrainYFn: terrainLocalYAt,
+      roadLift: LAYER.road,
+      camberEnabled: camberOn
+    });
+    if (medians.curbGeo) {
+      const mesh = new THREE.Mesh(medians.curbGeo, curbMat);
+      mesh.receiveShadow = true;
+      mesh.castShadow = true;
+      mesh.renderOrder = 32;
+      roadGroup.add(mesh);
+    }
+    if (medians.turfGeo) {
+      const mesh = new THREE.Mesh(medians.turfGeo, turfMat);
+      mesh.receiveShadow = true;
+      mesh.renderOrder = 32;
+      roadGroup.add(mesh);
+    }
   }
 
   if (settings.showCars) spawnVehicles(lines);
@@ -710,18 +904,23 @@ function openIntervals(from, to, gaps, side, scale) {
   return parts.filter(([p, q]) => q - p > 0.5);
 }
 
-// Paved sidewalks along both sides of every road, with a raised curb (top
-// stone and face down to the carriageway) and an outer skirt down to the
-// block. They stop at junctions and leave openings where side streets join.
+// Complete Street sidewalks along both sides of every road: granite curb with
+// dropped crosswalk ramps, optional landscaped green planting verge, paved
+// interlocking-paver walkway, embankment skirt, and seamless curved corner
+// returns around every filleted, L-bend, T, and roundabout intersection.
 function buildProceduralSidewalkStrips(roadsFc, buildToken = state.sceneBuildToken) {
   if (!roadsFc?.features?.length) return;
   const { lines, network } = roadNetworkFor(roadsFc);
   const walk = new StripMesh();
   const curb = new StripMesh();
+  const verge = new StripMesh();
   const walkColor = colorObjectFromHex(settings.sidewalkColor, '#c9bfa2');
   const curbColor = new THREE.Color(CURB_COLOR);
-  const skirtColor = new THREE.Color(CURB_COLOR).multiplyScalar(0.8);
+  const rampCurbColor = new THREE.Color(0xcab678);
+  const skirtColor = new THREE.Color(CURB_COLOR).multiplyScalar(0.76);
+  const vergeColor = new THREE.Color(0x5b8c50);
   const lift = LAYER.sidewalk - LAYER.road;
+  const baseRoadY = (x, z) => smoothRoadDemY(x, z, terrainLocalYAt) + LAYER.road;
 
   for (let li = 0; li < lines.length; li++) {
     const line = lines[li];
@@ -730,36 +929,142 @@ function buildProceduralSidewalkStrips(roadsFc, buildToken = state.sceneBuildTok
     const info = network[li];
     const scale = len / Math.max(1e-6, info.length);
     const hw = line.halfWidth;
-    // Sidewalks stop at the kerb line of every crossing road.
-    const cuts = info.gaps.concat(info.junctions.flatMap((j) => {
-      const r = Math.max(0, j.clear - 0.5);
-      return [{ from: j.at - r, to: j.at + r, side: -1 }, { from: j.at - r, to: j.at + r, side: 1 }];
-    }));
+    const cW = line.curbWidth || CURB_WIDTH;
+    const vW = line.vergeWidth || 0;
+    const wW = line.sidewalkWidth || SIDEWALK_WIDTH;
+
+    // Precompute crosswalk drop-curb intervals along this line (behind each junction clearance).
+    const rampZones = [];
+    if (settings.showCrosswalks) {
+      for (const j of info.junctions) {
+        const at = j.at * scale;
+        const cB = (j.clearBefore ?? j.clear) * scale;
+        const cA = (j.clearAfter ?? j.clear) * scale;
+        const offset = j.kind === 'roundabout' ? 3.8 : 2.6;
+        if (cB > 0.1) rampZones.push([at - cB - offset - 1.4, at - cB - offset + 1.4]);
+        if (cA > 0.1) rampZones.push([at + cA + offset - 1.4, at + cA + offset + 1.4]);
+      }
+    }
+
+    const curbDropAt = (along) => {
+      let drop = 0;
+      for (const [rA, rB] of rampZones) {
+        if (along >= rA - 0.6 && along <= rB + 0.6) {
+          const dIn = Math.min(along - (rA - 0.6), (rB + 0.6) - along);
+          drop = Math.max(drop, Math.min(1, dIn / 0.6));
+        }
+      }
+      return drop;
+    };
+
+    // Info.gaps already contains exact per-side junction fillet clearances
+    // (skipping the continuous straight-through back side of T-junctions!).
+    const cuts = info.gaps;
+
     for (const side of [-1, 1]) {
       for (const [a, b] of openIntervals(0, len, cuts, side, scale)) {
-        const frames = curveFrames(curve, a, b, 3);
+        const frames = curveFrames(curve, a, b, 2.5);
         if (frames.length < 2) continue;
-        const at = (f, off, y) => [f.p.x + f.rx * off * side, y, f.p.z + f.rz * off * side];
-        const top = (f) => f.p.y + lift;
-        const inner = frames.map((f) => at(f, hw, f.p.y - 0.02));
-        const curbIn = frames.map((f) => at(f, hw, top(f) + 0.012));
-        const curbOut = frames.map((f) => at(f, hw + CURB_WIDTH, top(f) + 0.012));
-        const walkIn = frames.map((f) => at(f, hw + CURB_WIDTH, top(f)));
-        const walkOut = frames.map((f) => at(f, hw + SIDEWALK_WIDTH, top(f)));
-        const skirt = frames.map((f) => at(f, hw + SIDEWALK_WIDTH, top(f) - 1.1));
+
+        const inner = [];
+        const curbIn = [];
+        const curbOut = [];
+        const vergeIn = [];
+        const vergeOut = [];
+        const walkIn = [];
+        const walkOut = [];
+        const skirt = [];
+        const uvVIn = [];
+        const uvVOut = [];
+        const uvWIn = [];
+        const uvWOut = [];
+
+        const offCurb = hw + cW;
+        const offVerge = offCurb + vW;
+        const offWalk = offVerge + wW;
+
+        for (const f of frames) {
+          const px = (off) => f.p.x + f.rx * off * side;
+          const pz = (off) => f.p.z + f.rz * off * side;
+          const ex = px(hw), ez = pz(hw);
+          const rY = baseRoadY(ex, ez);
+          const drop = curbDropAt(f.along);
+          const curbTopY = rY + lift * (1 - drop * 0.78) + 0.012 * (1 - drop);
+          const walkTopY = rY + lift;
+
+          const ox = px(offWalk), oz = pz(offWalk);
+          const outerDem = terrainLocalYAt(ox, oz);
+          const skirtY = Math.min(walkTopY - 1.0, outerDem - 0.65);
+
+          inner.push([ex, rY - 0.03, ez]);
+          curbIn.push([ex, curbTopY, ez]);
+          curbOut.push([px(offCurb), curbTopY, pz(offCurb)]);
+          if (vW > 0.08) {
+            // Keep verge flush with dropped curb ramp at crosswalks so pedestrians cross cleanly.
+            const vY = drop > 0.25 ? curbTopY : walkTopY - 0.018;
+            vergeIn.push([px(offCurb), vY, pz(offCurb)]);
+            vergeOut.push([px(offVerge), walkTopY - (drop > 0.25 ? 0 : 0.018), pz(offVerge)]);
+            uvVIn.push([f.along * 0.25, 0]);
+            uvVOut.push([f.along * 0.25, vW * 0.25]);
+          }
+          walkIn.push([px(offVerge), walkTopY, pz(offVerge)]);
+          walkOut.push([ox, walkTopY, oz]);
+          skirt.push([ox, skirtY, oz]);
+
+          uvWIn.push([f.along / PAVER_TILE_M, (cW + vW) / PAVER_TILE_M]);
+          uvWOut.push([f.along / PAVER_TILE_M, (cW + vW + wW) / PAVER_TILE_M]);
+        }
+
         const towardRoad = [-frames[0].rx * side, 0, -frames[0].rz * side];
         const awayFromRoad = [frames[0].rx * side, 0, frames[0].rz * side];
         curb.strip(inner, curbIn, towardRoad, curbColor);
         curb.strip(curbIn, curbOut, UP, curbColor);
+        if (vW > 0.08) {
+          verge.strip(vergeIn, vergeOut, UP, vergeColor, uvVIn, uvVOut);
+        }
+        walk.strip(walkIn, walkOut, UP, walkColor, uvWIn, uvWOut);
         curb.strip(walkOut, skirt, awayFromRoad, skirtColor);
-        // Pavers run along the street.
-        const uvIn = frames.map((f) => [f.along / PAVER_TILE_M, CURB_WIDTH / PAVER_TILE_M]);
-        const uvOut = frames.map((f) => [f.along / PAVER_TILE_M, SIDEWALK_WIDTH / PAVER_TILE_M]);
-        walk.strip(walkIn, walkOut, UP, walkColor, uvIn, uvOut);
+
+        // Tactile ochre warning strip along dropped crosswalk ramps.
+        for (const [rA, rB] of rampZones) {
+          const sA = Math.max(a + 0.1, rA);
+          const sB = Math.min(b - 0.1, rB);
+          if (sB - sA < 0.8) continue;
+          const rFrames = curveFrames(curve, sA, sB, 1.5);
+          if (rFrames.length < 2) continue;
+          const tIn = [];
+          const tOut = [];
+          for (const f of rFrames) {
+            const x1 = f.p.x + f.rx * (offCurb + 0.04) * side;
+            const z1 = f.p.z + f.rz * (offCurb + 0.04) * side;
+            const x2 = f.p.x + f.rx * (offCurb + 0.56) * side;
+            const z2 = f.p.z + f.rz * (offCurb + 0.56) * side;
+            const y1 = baseRoadY(x1, z1) + lift * 0.36;
+            const y2 = baseRoadY(x2, z2) + lift * 0.65;
+            tIn.push([x1, y1, z1]);
+            tOut.push([x2, y2, z2]);
+          }
+          curb.strip(tIn, tOut, UP, rampCurbColor);
+        }
       }
     }
     if (isSceneBuildStale(buildToken)) return;
   }
+
+  // Seamless curved corner curbs, planting verges & sidewalk returns around every junction!
+  buildJunctionSidewalkCorners(network.junctionNodes, {
+    terrainYFn: terrainLocalYAt,
+    roadLift: LAYER.road,
+    sidewalkLift: LAYER.sidewalk,
+    walkMesh: walk,
+    curbMesh: curb,
+    vergeMesh: verge,
+    walkColor,
+    curbColor,
+    skirtColor,
+    vergeColor
+  });
+
   const walkGeo = walk.build();
   if (walkGeo) {
     const mesh = new THREE.Mesh(walkGeo, sidewalkMaterial(true));
@@ -774,6 +1079,15 @@ function buildProceduralSidewalkStrips(roadsFc, buildToken = state.sceneBuildTok
     }));
     mesh.receiveShadow = true;
     mesh.castShadow = true;
+    mesh.renderOrder = 32;
+    sidewalkGroup.add(mesh);
+  }
+  const vergeGeo = verge.build();
+  if (vergeGeo) {
+    const mesh = new THREE.Mesh(vergeGeo, new THREE.MeshStandardMaterial({
+      vertexColors: true, roughness: 0.96, metalness: 0.0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3
+    }));
+    mesh.receiveShadow = true;
     mesh.renderOrder = 32;
     sidewalkGroup.add(mesh);
   }
@@ -1057,14 +1371,17 @@ function leaveLane(car) {
   if (i >= 0) list.splice(i, 1);
 }
 
-// Right of the direction of travel: lane 0 is the kerb lane.
+// Right of the direction of travel: lane 0 is the kerb lane, respecting
+// any central raised median on divided arterial boulevards.
 function laneOffset(line, lane) {
   if (line.oneway) {
     const laneW = line.width / line.lanes;
     return line.halfWidth - laneW * (lane + 0.5);
   }
-  const laneW = line.halfWidth / line.lanes;
-  return laneW * (lane + 0.5);
+  const mHw = line.medianHalfWidth || 0;
+  const usable = Math.max(2.0, line.halfWidth - mHw);
+  const laneW = usable / line.lanes;
+  return mHw + laneW * (lane + 0.5);
 }
 
 function carDirectionAllowed(line, dir) {
@@ -1235,7 +1552,10 @@ function updateVehicles(dt, force = false) {
     const h = Math.hypot(tmpT.x, tmpT.z) || 1;
     // Lane changes after a turn glide over.
     car.latR += (laneOffset(line, car.lane) - car.latR) * (force ? 1 : Math.min(1, dt * 1.5));
-    tmpPos.set(tmpP.x - (tmpT.z / h) * car.latR, tmpP.y + 0.02, tmpP.z + (tmpT.x / h) * car.latR);
+    const cx = tmpP.x - (tmpT.z / h) * car.latR;
+    const cz = tmpP.z + (tmpT.x / h) * car.latR;
+    const crownY = roadCrownOffset(car.latR, line.halfWidth, line.gutterWidth || 0.36, 0.85, settings.roadCamber !== false);
+    tmpPos.set(cx, smoothRoadDemY(cx, cz, terrainLocalYAt) + LAYER.road + crownY + 0.02, cz);
     tmpZ.copy(tmpT).normalize();
     tmpX.crossVectors(Y_AXIS, tmpZ).normalize();
     tmpY.crossVectors(tmpZ, tmpX);
@@ -1295,7 +1615,10 @@ const STRIDE = 1.45; // m per walking cycle
 const PERSON_ATTRS = ['iWalk', 'iSkin', 'iShirt', 'iPants', 'iHair'];
 
 function sidewalkCentre(line) {
-  return line.halfWidth + CURB_WIDTH + (SIDEWALK_WIDTH - CURB_WIDTH) / 2;
+  const cW = line.curbWidth || CURB_WIDTH;
+  const vW = line.vergeWidth || 0;
+  const wW = line.sidewalkWidth || SIDEWALK_WIDTH;
+  return line.halfWidth + cW + vW + wW * 0.5;
 }
 
 function personRoutes() {
@@ -1440,7 +1763,12 @@ function updatePeople(dt, now, force = false) {
     curve.getTangentAt(u, tmpT);
     const h = Math.hypot(tmpT.x, tmpT.z) || 1;
     const off = p.kind === 'path' ? p.latAbs : p.latAbs * p.side;
-    tmpPos.set(tmpP.x - (tmpT.z / h) * off, tmpP.y + (p.kind === 'path' ? 0.03 : lift + 0.005), tmpP.z + (tmpT.x / h) * off);
+    const px = tmpP.x - (tmpT.z / h) * off;
+    const pz = tmpP.z + (tmpT.x / h) * off;
+    const py = p.kind === 'path'
+      ? tmpP.y + 0.03
+      : smoothRoadDemY(px, pz, terrainLocalYAt) + LAYER.road + lift + 0.005;
+    tmpPos.set(px, py, pz);
     const yaw = p.v > 0 ? Math.atan2(tmpT.x * p.dir, tmpT.z * p.dir) : p.yaw;
     if (!p.placed || force) {
       p.pos.copy(tmpPos);

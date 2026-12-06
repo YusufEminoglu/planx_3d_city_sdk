@@ -204,7 +204,8 @@ export async function buildBuildingLayer(buildingsFc, buildToken = state.sceneBu
   const records = [];
   state.buildingFootprints = [];
 
-  for (const f of buildingsFc.features) {
+  for (let fi = 0; fi < buildingsFc.features.length; fi++) {
+    const f = buildingsFc.features[fi];
     const props = f.properties || {};
     const fn = String(buildingFunctionValue(props));
     const fnIndex = Math.max(0, functions.indexOf(fn));
@@ -257,7 +258,9 @@ export async function buildBuildingLayer(buildingsFc, buildToken = state.sceneBu
         hasHoles: rings.length > 1,
         seed: rid
       });
-      state.buildingFootprints[rid] = footprintIndexEntry(poly);
+      const fpEntry = footprintIndexEntry(poly);
+      if (fpEntry) fpEntry.featureIndex = fi;
+      state.buildingFootprints[rid] = fpEntry;
       records.push({
         ...(f.properties || {}),
         planx_calc_footprint_area: footprintArea,

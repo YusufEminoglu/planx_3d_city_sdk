@@ -48,6 +48,8 @@ export function populateDockSelects() {
     hardscapeStyle: Object.keys(textureSets.hardscape),
     roadStyle: Object.keys(textureSets.road),
     roadColorMode: ['Default', 'Amenity distance', 'Access / traffic'],
+    roadPlatformProfile: ['Complete Street', 'Boulevard', 'Standard'],
+    junctionStyle: ['Auto', 'Fillet', 'Roundabout', 'Raised Table'],
     assetTheme: Object.keys(assetThemePresets),
     treeRenderMode: ['Stylized', 'Realistic'],
     treeVariantCount: Array.from({ length: TREE_VARIANT_CATALOG.length }, (_item, idx) => String(idx + 1)),

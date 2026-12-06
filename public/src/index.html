@@ -44,6 +44,7 @@
         <button id="model-studio-toggle" class="panel-btn model-studio-btn" data-dock-target="model-studio-dock" title="Model Studio" data-i18n-title="dockTitleModelStudio">✦</button>
 
         <button id="bike-toggle" class="panel-btn bike-btn" data-dock-target="bike-dock" title="Bike lane dock" data-i18n-title="dockTitleBike">B</button>
+        <button id="cad-toggle" class="panel-btn cad-btn" title="3D Urban CAD &amp; Generative City Studio (C)">CAD</button>
 
         <div id="recording-container">
             <button id="btn-toggle-rec" class="panel-btn" style="left:0;position:relative;" title="Camera panel" data-i18n-title="cameraPanel">CAM</button>
@@ -239,8 +240,18 @@
 
     <aside class="dock-panel hidden" id="mobility-dock">
         <div class="dock-head"><span data-i18n="dockMobility">Mobility</span><button class="dock-close" data-close="mobility-dock">x</button></div>
+        <div class="dock-subtitle" data-i18n="lblRoadPlatform">Road platform</div>
+        <label><span data-i18n="lblRoadProfile">Street profile</span> <select data-setting="roadPlatformProfile"></select></label>
         <label><span data-i18n="lblRoadAnalysis">Road analysis</span> <select data-setting="roadColorMode"></select></label>
-        <label><span data-i18n="lblRoadWidth">Road width</span> <input type="range" min="2.8" max="8" step="0.1" data-setting="roadWidth"></label>
+        <label><span data-i18n="lblRoadWidth">Road width</span> <input type="range" min="5" max="16" step="0.5" data-setting="roadWidth"></label>
+        <label><input type="checkbox" data-setting="roadMedians"> <span data-i18n="lblRoadMedians">Central medians</span></label>
+        <label><input type="checkbox" data-setting="roadVerge"> <span data-i18n="lblRoadVerge">Planting verges</span></label>
+        <label><input type="checkbox" data-setting="roadCamber"> <span data-i18n="lblRoadCamber">Road crown &amp; gutters</span></label>
+        <div class="dock-subtitle" data-i18n="lblIntersections">Intersections</div>
+        <label><span data-i18n="lblJunctionStyle">Junction type</span> <select data-setting="junctionStyle"></select></label>
+        <label><span data-i18n="lblFilletRadius">Corner fillet (m)</span> <input type="range" min="2" max="12" step="0.5" data-setting="junctionFilletRadius"></label>
+        <label><span data-i18n="lblRoundaboutRadius">Roundabout radius (m)</span> <input type="range" min="4.5" max="15" step="0.5" data-setting="roundaboutRadius"></label>
+        <div class="dock-subtitle" data-i18n="lblTrafficSection">Traffic</div>
         <label><span data-i18n="lblTrafficSpeed">Traffic speed</span> <input type="range" min="0" max="5" step="0.1" data-setting="trafficSpeed"></label>
         <label><span data-i18n="lblCarDensity">Car density</span> <input type="range" min="0" max="1" step="0.1" data-setting="carDensity"></label>
         <label><span data-i18n="lblPedDensity">Pedestrian density</span> <input type="range" min="0" max="1" step="0.1" data-setting="pedestrianDensity"></label>
@@ -260,6 +271,8 @@
         <div class="dock-head"><span data-i18n="dockFurniture">Street Furniture</span><button class="dock-close" data-close="furniture-dock">x</button></div>
         <label><input type="checkbox" data-setting="showLights"> <span data-i18n="lblLights">Lights</span></label>
         <label><span data-i18n="lblLightStyle">Light style</span> <select data-setting="lightStyle"></select></label>
+        <label><input type="checkbox" data-setting="showTrafficSignals"> <span data-i18n="lblTrafficSignals">Traffic signals</span></label>
+        <label><input type="checkbox" data-setting="showStreetSigns"> <span data-i18n="lblStreetSigns">Signs &amp; bollards</span></label>
         <label><input type="checkbox" data-setting="showBenches"> <span data-i18n="lblBenches">Benches</span></label>
         <label><span data-i18n="lblBenchStyle">Bench style</span> <select data-setting="benchStyle"></select></label>
         <label><input type="checkbox" data-setting="showBins"> <span data-i18n="lblBins">Trash bins</span></label>
@@ -495,6 +508,203 @@
             </div>
         </div>
     </div>
+
+    <!-- 3D Urban CAD & Generative City Studio (Bottom Floating Dock) -->
+    <div id="cad-hud" class="cad-hud hidden" aria-live="polite"></div>
+    <section id="cad-dock" class="cad-dock hidden" aria-label="Urban CAD & Generative City Studio">
+        <div class="cad-kpi-bar">
+            <div id="cad-kpi-strip" class="cad-kpi-strip">Yol <b>0.00 km</b> · Bina <b>0</b></div>
+            <div class="cad-master-actions">
+                <select id="cad-template" class="cad-mini-select" title="Hazır Masterplan Şablonu Üret">
+                    <option value="">Şablon Kent...</option>
+                    <option value="grid">Izgara Bulvar</option>
+                    <option value="radial">Radyal + Ring</option>
+                    <option value="organic">Organik Kavisli</option>
+                </select>
+                <button type="button" id="cad-gen-city" class="cad-btn-primary" title="Boş alanlara çizili yollar boyunca 3B şehir üret">Şehir Üret</button>
+                <button type="button" id="cad-regen-city" title="El çizimi binaları koruyarak otomatik üretilen kenti yeni tipolojiyle yenile">Yenile</button>
+                <button type="button" id="cad-blank-site" title="Tüm yapıları temizle ve boş arsada sıfırdan başla">Boş Arsa</button>
+                <button type="button" id="cad-restore" title="Örnek şehir planına geri dön">Örnek</button>
+                <button type="button" id="cad-undo" title="Geri Al (Ctrl+Z)" disabled>↶</button>
+                <button type="button" id="cad-redo" title="İleri Al (Ctrl+Y)" disabled>↷</button>
+                <button type="button" id="cad-import" title="Kaydedilmiş GeoJSON planını içe aktar">Yükle</button>
+                <input type="file" id="cad-import-file" accept=".geojson,.json" hidden>
+                <button type="button" id="cad-export" title="Çizilen planı GeoJSON olarak indir">İndir</button>
+                <button type="button" id="cad-close" class="cad-btn-close" title="CAD Stüdyoyu Kapat (C)">×</button>
+            </div>
+        </div>
+
+        <div class="cad-row cad-tools-row">
+            <div class="cad-seg" role="group" aria-label="CAD Drawing Tools">
+                <button type="button" data-cad-tool="select" title="Seç &amp; Düzenle / Kamera (1)">Seç</button>
+                <button type="button" data-cad-tool="road" title="Düz / Kırıklı Yol Çiz (2)">Yol</button>
+                <button type="button" data-cad-tool="arcroad" title="Kavisli Bulvar / Yay Yol (3)">Kavisli</button>
+                <button type="button" data-cad-tool="rect" title="Dikdörtgen Bina + Push/Pull (4 / R)">Dikdörtgen</button>
+                <button type="button" data-cad-tool="rotrect" title="3 Noktalı Açılı Bina + Push/Pull (5)">Açılı Bina</button>
+                <button type="button" data-cad-tool="polygon" title="Serbest Çokgen Bina + Push/Pull (6)">Çokgen</button>
+                <button type="button" data-cad-tool="pushpull" title="Mevcut Binayı Yükselt/Alçalt (7 / P)">Push/Pull</button>
+                <button type="button" data-cad-tool="move" title="Binayı Taşı veya Kopyala (8 / M)">Taşı</button>
+                <button type="button" data-cad-tool="rotate" title="Açıölçer ile Döndür (9 / Q)">Döndür</button>
+                <button type="button" data-cad-tool="block" title="Ada / Park Poligonu Çiz (0)">Ada/Park</button>
+                <button type="button" data-cad-tool="tree" title="Ağaç Fırçası">Ağaç</button>
+                <button type="button" data-cad-tool="erase" title="Silgi (E)">Sil</button>
+            </div>
+        </div>
+
+        <div class="cad-row cad-options-row">
+            <div class="cad-ctx" data-cad-ctx="road,arcroad">
+                <label class="cad-field">
+                    <span>Yol</span>
+                    <select id="cad-road-class">
+                        <option value="arterial">Bulvar (14 m)</option>
+                        <option value="collector">Cadde (9.5 m)</option>
+                        <option value="local">Sokak (7 m)</option>
+                    </select>
+                </label>
+                <label class="cad-field">
+                    <span>Tipoloji</span>
+                    <select id="cad-typology">
+                        <option value="mixed">Karma Kent</option>
+                        <option value="courtyard">Avlu Blok (L/U)</option>
+                        <option value="highrise">Gökdelen &amp; Plaza</option>
+                        <option value="garden">Bahçeli Villa</option>
+                        <option value="historic">Tarihi Doku</option>
+                    </select>
+                </label>
+                <label class="cad-field">
+                    <span>Yoğunluk</span>
+                    <select id="cad-density">
+                        <option value="0.7">Seyrek</option>
+                        <option value="1" selected>Normal</option>
+                        <option value="1.3">Yoğun</option>
+                    </select>
+                </label>
+                <label class="cad-check">
+                    <input type="checkbox" id="cad-auto-gen" checked>
+                    <span>Oto-Kent</span>
+                </label>
+            </div>
+
+            <div class="cad-ctx hidden" data-cad-ctx="rect,rotrect,polygon">
+                <label class="cad-field">
+                    <span>Fonksiyon</span>
+                    <select id="cad-bld-fn">
+                        <option value="Residential">Konut</option>
+                        <option value="Commercial">Ticaret</option>
+                        <option value="Mixed Use">Karma</option>
+                        <option value="Office">Ofis</option>
+                        <option value="Civic">Kamu</option>
+                        <option value="School">Eğitim</option>
+                    </select>
+                </label>
+                <label class="cad-field">
+                    <span>Çatı</span>
+                    <select id="cad-bld-roof">
+                        <option value="Pyramid">Kırma</option>
+                        <option value="Flat">Teras (Düz)</option>
+                        <option value="Gable">Beşik</option>
+                        <option value="Hip">Dört Eğimli</option>
+                    </select>
+                </label>
+                <label class="cad-field">
+                    <span>Başlangıç</span>
+                    <select id="cad-bld-floors">
+                        <option value="2">2 Kat</option>
+                        <option value="3">3 Kat</option>
+                        <option value="4" selected>4 Kat</option>
+                        <option value="6">6 Kat</option>
+                        <option value="8">8 Kat</option>
+                        <option value="12">12 Kat</option>
+                    </select>
+                </label>
+            </div>
+
+            <div class="cad-ctx hidden" data-cad-ctx="block">
+                <label class="cad-field">
+                    <span>Ada Türü</span>
+                    <select id="cad-block-cat">
+                        <option value="Park">Park / Yeşil Alan</option>
+                        <option value="Residential">Konut Adası</option>
+                        <option value="Commercial">Ticaret / Meydan</option>
+                        <option value="Civic">Kamu / Sosyal Alan</option>
+                    </select>
+                </label>
+            </div>
+
+            <div class="cad-ctx hidden" data-cad-ctx="move">
+                <label class="cad-check" title="Açıkken orijinal bina yerinde kalır, yeni kopya yerleştirilir">
+                    <input type="checkbox" id="cad-move-copy">
+                    <span>Kopyala (Çoğalt)</span>
+                </label>
+                <span class="cad-tip">Binaya tıkla → hedefe götür (veya ölçü kutusuna metre yaz)</span>
+            </div>
+
+            <div class="cad-ctx hidden" data-cad-ctx="rotate">
+                <span class="cad-tip">Binaya tıkla → açıölçerle çevir (Shift = 15° kilit · Ölçü kutusu = kesin derece)</span>
+            </div>
+
+            <div class="cad-ctx hidden" data-cad-ctx="pushpull">
+                <span class="cad-tip">Binaya tıkla → yukarı/aşağı çek (veya ölçü kutusuna kat / "25m" yaz)</span>
+            </div>
+
+            <div class="cad-ctx hidden" data-cad-ctx="tree">
+                <span class="cad-tip">Tıkla veya basılı tutup sürükleyerek alana ağaç dik</span>
+            </div>
+
+            <div class="cad-ctx hidden" data-cad-ctx="erase">
+                <span class="cad-tip">Silmek istediğin bina, yol, ada veya ağaca tıkla (Ctrl+Z ile geri alınır)</span>
+            </div>
+
+            <div class="cad-ctx hidden" data-cad-ctx="select">
+                <span id="cad-select-tip" class="cad-tip">Düzenlemek için bir binaya tıklayın veya üstten çizim aracı seçin</span>
+                <div id="cad-inspector" class="cad-inspector hidden">
+                    <div class="cad-stepper">
+                        <button type="button" id="cad-sel-minus" title="1 kat azalt">−</button>
+                        <span id="cad-sel-floors">4 Kat</span>
+                        <button type="button" id="cad-sel-plus" title="1 kat artır">+</button>
+                    </div>
+                    <select id="cad-sel-fn" title="Bina fonksiyonu">
+                        <option value="Residential">Konut</option>
+                        <option value="Commercial">Ticaret</option>
+                        <option value="Mixed Use">Karma</option>
+                        <option value="Office">Ofis</option>
+                        <option value="Civic">Kamu</option>
+                        <option value="School">Eğitim</option>
+                    </select>
+                    <select id="cad-sel-roof" title="Çatı tipi">
+                        <option value="Pyramid">Kırma</option>
+                        <option value="Flat">Teras</option>
+                        <option value="Gable">Beşik</option>
+                        <option value="Hip">Dört Eğimli</option>
+                    </select>
+                    <input type="color" id="cad-sel-color" class="cad-color-pick" title="Cephe rengi">
+                    <button type="button" id="cad-sel-rot15" class="cad-insp-btn" title="15° döndür">+15°</button>
+                    <button type="button" id="cad-sel-dup" class="cad-insp-btn" title="Binayı kopyala">Kopyala</button>
+                    <button type="button" id="cad-sel-del" class="cad-insp-btn cad-insp-del" title="Seçili binayı sil (Del)">Sil</button>
+                </div>
+            </div>
+
+            <div class="cad-snap-controls">
+                <label class="cad-field" title="SketchUp Ölçü Kutusu: Yol uzunluğu (120), dikdörtgen (24,16), kat (8 veya 25m), açı (45) + Enter">
+                    <span>Ölçü</span>
+                    <input type="text" id="cad-vcb" class="cad-vcb" placeholder="24,16 / 8 / 45°">
+                </label>
+                <label class="cad-field">
+                    <span>Grid</span>
+                    <select id="cad-grid-step">
+                        <option value="5" selected>5 m</option>
+                        <option value="2">2 m</option>
+                        <option value="1">1 m</option>
+                        <option value="0">Serbest</option>
+                    </select>
+                </label>
+                <label class="cad-check" title="0° / 45° / 90° dik açı kilidi (Shift ile geçici açılır)">
+                    <input type="checkbox" id="cad-ortho">
+                    <span>Ortho</span>
+                </label>
+            </div>
+        </div>
+    </section>
 
     <script type="module" src="app.js?v=0.8.69"></script>
 </body>

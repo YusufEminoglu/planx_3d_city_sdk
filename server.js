@@ -1,0 +1,188 @@
+import express from 'express';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ensureSampleData } from './sample-generator.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const DATA_DIR = path.join(PUBLIC_DIR, 'data');
+const SCENE_STATE_FILE = 'planx_scene_state.json';
+const MODELS_SUBDIR = 'models';
+const SAFE_ID_RE = /[^A-Za-z0-9_\-]/g;
+const MAX_SELECTION_POINTS = 500;
+
+const PORT = Number(process.env.PORT) || 3000;
+const HOST = process.env.HOST || '0.0.0.0';
+const READ_ONLY = String(process.env.READ_ONLY || '').toLowerCase() === 'true';
+
+// Ensure sample city scene data is generated before serving
+ensureSampleData(DATA_DIR);
+
+// In-memory selection bridge (mirrors server.py SelectionBridge)
+const selectionBridge = {
+  seq: 0,
+  points: [],
+  picks: [],
+  getSelection() {
+    return { seq: this.seq, points: this.points.map((p) => [...p]) };
+  },
+  setSelection(points) {
+    const clean = [];
+    for (const p of (Array.isArray(points) ? points : []).slice(0, MAX_SELECTION_POINTS)) {
+      if (!Array.isArray(p) || p.length < 2) continue;
+      const x = Number(p[0]);
+      const y = Number(p[1]);
+      if (Number.isFinite(x) && Number.isFinite(y)) clean.push([x, y]);
+    }
+    this.seq += 1;
+    this.points = clean;
+    return this.seq;
+  },
+  addViewerPick(x, y) {
+    this.picks.push([Number(x), Number(y)]);
+    if (this.picks.length > 20) this.picks.splice(0, this.picks.length - 20);
+  },
+};
+
+function writeModelFiles(dataDir, modelsIn) {
+  const modelsDir = path.join(dataDir, MODELS_SUBDIR);
+  fs.mkdirSync(modelsDir, { recursive: true });
+  const refs = [];
+  const keep = new Set();
+
+  if (Array.isArray(modelsIn)) {
+    for (const model of modelsIn) {
+      if (!model || typeof model !== 'object') continue;
+      const rawId = String(model.id || '').trim();
+      const b64 = model.dataBase64;
+      if (!rawId || typeof b64 !== 'string' || !b64) continue;
+      const safeId = rawId.replace(SAFE_ID_RE, '') || 'model';
+      let blob;
+      try {
+        blob = Buffer.from(b64, 'base64');
+      } catch {
+        continue;
+      }
+      const filename = `${safeId}.glb`;
+      fs.writeFileSync(path.join(modelsDir, filename), blob);
+      keep.add(filename);
+      refs.push({
+        id: rawId,
+        name: model.name || filename,
+        category: model.category || '',
+        target: `${MODELS_SUBDIR}/${filename}`,
+      });
+    }
+  }
+
+  for (const entry of fs.readdirSync(modelsDir)) {
+    if (entry.endsWith('.glb') && !keep.has(entry)) {
+      try {
+        fs.unlinkSync(path.join(modelsDir, entry));
+      } catch {
+        // ignore stale cleanup errors
+      }
+    }
+  }
+  return refs;
+}
+
+function writeSceneState(payload) {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  const statePath = path.join(DATA_DIR, SCENE_STATE_FILE);
+  const copy = { ...payload };
+  const modelsIn = copy.models;
+  delete copy.models;
+
+  if (modelsIn === undefined || modelsIn === null) {
+    try {
+      const prev = JSON.parse(fs.readFileSync(statePath, 'utf-8'));
+      copy.models = prev && typeof prev === 'object' && Array.isArray(prev.models) ? prev.models : [];
+    } catch {
+      copy.models = [];
+    }
+  } else {
+    copy.models = writeModelFiles(DATA_DIR, modelsIn);
+  }
+
+  fs.writeFileSync(statePath, JSON.stringify(copy, null, 2), 'utf-8');
+  return statePath;
+}
+
+const app = express();
+
+// CORS & no-cache headers matching PreviewServer
+app.use((req, res, next) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Cache-Control', 'no-cache');
+  if (req.method === 'OPTIONS') {
+    return res.sendStatus(204);
+  }
+  next();
+});
+
+app.get('/api/selection', (_req, res) => {
+  res.json(selectionBridge.getSelection());
+});
+
+app.post('/api/viewer-pick', express.json({ limit: '64kb' }), (req, res) => {
+  const body = req.body;
+  if (!body || typeof body !== 'object') {
+    return res.status(400).json({ ok: false, error: 'bad request' });
+  }
+  const x = Number(body.x);
+  const y = Number(body.y);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    return res.status(400).json({ ok: false, error: 'coordinates must be finite' });
+  }
+  selectionBridge.addViewerPick(x, y);
+  return res.json({ ok: true });
+});
+
+app.post('/api/scene-state', express.json({ limit: '256mb' }), (req, res) => {
+  if (READ_ONLY) {
+    return res.status(403).json({ ok: false, error: 'server is read-only' });
+  }
+  const payload = req.body;
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return res.status(400).json({ ok: false, error: 'payload must be a JSON object' });
+  }
+  try {
+    const written = writeSceneState(payload);
+    return res.json({ ok: true, written });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: String(err?.message || err) });
+  }
+});
+
+// JSON body parse error handler
+app.use((err, _req, res, next) => {
+  if (err && err.type === 'entity.parse.failed') {
+    return res.status(400).json({ ok: false, error: 'bad request: invalid JSON' });
+  }
+  if (err && err.type === 'entity.too.large') {
+    return res.status(400).json({ ok: false, error: 'oversized body' });
+  }
+  next(err);
+});
+
+// Static viewer files with explicit geospatial/module MIME types
+app.use(
+  express.static(PUBLIC_DIR, {
+    setHeaders(res, filePath) {
+      if (filePath.endsWith('.geojson')) res.type('application/json');
+      else if (filePath.endsWith('.tif') || filePath.endsWith('.tiff')) res.type('image/tiff');
+      else if (filePath.endsWith('.mjs') || filePath.endsWith('.js')) res.type('text/javascript');
+      else if (filePath.endsWith('.webp')) res.type('image/webp');
+    },
+  })
+);
+
+app.listen(PORT, HOST, () => {
+  console.log(`PlanX 3D City viewer running at http://${HOST}:${PORT}/src/`);
+});

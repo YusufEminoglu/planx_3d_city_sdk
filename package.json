@@ -1,0 +1,16 @@
+{
+  "name": "planx-3d-city",
+  "version": "0.1.2",
+  "private": true,
+  "type": "module",
+  "description": "PlanX 3D City: interactive Three.js 3D urban cockpit for DEM, plan texture, road, block, parcel, building and street-life data.",
+  "scripts": {
+    "dev": "node server.js",
+    "build": "node sample-generator.js",
+    "start": "node server.js",
+    "lint": "node --check server.js && node --check sample-generator.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

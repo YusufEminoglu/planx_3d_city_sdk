@@ -41,6 +41,7 @@ import { updateTraffic, hitPedestrian } from './layers/mobility.js';
 import { updateStreetscape } from './streetscape.js';
 import { initCadStudio } from './cad/cad_studio.js';
 import { initUrbanPlanner } from './cad/urban_planner_ui.js';
+import { initUrbanToolkit } from './cad/urban_toolkit_ui.js';
 
 let _pendingPixelRatio = null;
 
@@ -827,3 +828,4 @@ initDockUi();
 initTourUi();
 initCadStudio();
 initUrbanPlanner();
+initUrbanToolkit();

@@ -1850,13 +1850,17 @@ body.presentation-mode .lil-gui {
     transition: opacity 0.22s, transform 0.22s;
     box-shadow: 0 10px 26px rgba(2, 6, 23, 0.45);
 }
-body.cad-open #dem-status {
+body.cad-open #dem-status,
+body.planner-open #dem-status,
+body.toolkit-open #dem-status {
     top: 66px;
     bottom: auto;
     left: 50%;
     transform: translate(-50%, -6px);
 }
-body.cad-open #dem-status.is-visible {
+body.cad-open #dem-status.is-visible,
+body.planner-open #dem-status.is-visible,
+body.toolkit-open #dem-status.is-visible {
     opacity: 1;
     transform: translate(-50%, 0);
 }
@@ -2618,6 +2622,125 @@ body.cad-drawing canvas { cursor: crosshair; }
         overflow-y: auto;
     }
 }
+
+/* 8-Tool Urban Planning & Analytics Toolkit Studio */
+.toolkit-btn {
+    left: 838px;
+    width: auto;
+    padding: 0 13px;
+    border-radius: 6px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    background: #4f46e5;
+}
+.toolkit-btn.active {
+    background: #6366f1;
+    box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.55), 0 6px 16px rgba(79, 70, 229, 0.35);
+}
+
+.toolkit-hud {
+    bottom: 244px;
+    border-color: rgba(129, 140, 248, 0.62);
+}
+
+.toolkit-dock {
+    width: min(1200px, calc(100vw - 24px));
+    z-index: 92;
+}
+.toolkit-dock .planner-brand {
+    color: #818cf8;
+}
+.toolkit-dock .planner-tabs {
+    flex-wrap: wrap;
+}
+.toolkit-dock .planner-tabs button.active {
+    background: #4f46e5;
+    color: #ffffff;
+}
+
+.tk-stats-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding: 5px 8px;
+    border-radius: 6px;
+    background: #0b1220;
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    font-size: 11.5px;
+    color: #94a3b8;
+    font-variant-numeric: tabular-nums;
+    margin-bottom: 6px;
+}
+.tk-stats-bar b {
+    color: #f8fafc;
+    font-weight: 700;
+}
+.tk-stats-bar .pl-sep {
+    color: #475569;
+}
+
+.tk-grid-2 {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 8px;
+}
+.tk-sliders-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px 10px;
+}
+.tk-checks-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.tk-streetmix-svg {
+    width: 100%;
+    padding: 6px 8px 2px;
+    border-radius: 6px;
+    background: #0b1220;
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    overflow-x: auto;
+}
+.tk-streetmix-svg svg {
+    display: block;
+    min-width: 520px;
+}
+
+.tk-civic-table-wrap {
+    max-height: 158px;
+    overflow: auto;
+}
+.tk-status {
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+.tk-status.is-ok {
+    background: rgba(16, 185, 129, 0.16);
+    color: #34d399;
+    border: 1px solid rgba(16, 185, 129, 0.4);
+}
+.tk-status.is-deficit {
+    background: rgba(239, 68, 68, 0.16);
+    color: #f87171;
+    border: 1px solid rgba(239, 68, 68, 0.4);
+}
+
+@media (max-width: 980px) {
+    .tk-grid-2,
+    .tk-sliders-3 {
+        grid-template-columns: 1fr;
+    }
+}
+
 
 
 

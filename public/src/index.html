@@ -6,7 +6,7 @@
     <title>PlanX 3D City - 3D Urban Cockpit</title>
     <meta name="description" content="PlanX 3D City: a 3D urban cockpit for DEM, plan, road, parcel, building and street-life data.">
 
-    <link rel="stylesheet" href="style.css?v=0.8.80">
+    <link rel="stylesheet" href="style.css?v=0.8.85">
 
     <script type="importmap">
         {
@@ -46,6 +46,7 @@
         <button id="bike-toggle" class="panel-btn bike-btn" data-dock-target="bike-dock" title="Bike lane dock" data-i18n-title="dockTitleBike">B</button>
         <button id="cad-toggle" class="panel-btn cad-btn" title="3D Urban CAD &amp; Generative City Studio (C)">CAD</button>
         <button id="planner-toggle" class="panel-btn planner-btn" title="Urban Planner &amp; Feasibility Studio (U)">PLAN</button>
+        <button id="toolkit-toggle" class="panel-btn toolkit-btn" title="Urban Planning &amp; Analytics Toolkit (T)">TOOLS</button>
 
         <div id="recording-container">
             <button id="btn-toggle-rec" class="panel-btn" style="left:0;position:relative;" title="Camera panel" data-i18n-title="cameraPanel">CAM</button>
@@ -992,6 +993,360 @@
         </div>
     </section>
 
-    <script type="module" src="app.js?v=0.8.80"></script>
+    <!-- 8-Tool Urban Planning & Analytics Toolkit Studio -->
+    <div id="toolkit-hud" class="cad-hud toolkit-hud hidden" aria-live="polite"></div>
+    <section id="toolkit-dock" class="planner-dock toolkit-dock hidden" aria-label="Urban Planning and Analytics Toolkit">
+        <div class="planner-header">
+            <div class="planner-title-row">
+                <span class="planner-brand">URBAN TOOLKIT</span>
+                <div class="planner-tabs" role="tablist">
+                    <button type="button" data-tk-tab="parking" class="active">Parking</button>
+                    <button type="button" data-tk-tab="parcels">Parcels</button>
+                    <button type="button" data-tk-tab="isochrone">15-Min City</button>
+                    <button type="button" data-tk-tab="microclimate">Solar &amp; Wind</button>
+                    <button type="button" data-tk-tab="stormwater">Blue-Green</button>
+                    <button type="button" data-tk-tab="park">Public Realm</button>
+                    <button type="button" data-tk-tab="streetmix">Streetmix</button>
+                    <button type="button" data-tk-tab="civic">Civic Audit</button>
+                </div>
+            </div>
+            <div class="planner-actions">
+                <button type="button" data-tk-mode="pick_block" title="Click any existing urban block in the 3D scene to target it">Pick Block</button>
+                <button type="button" data-tk-mode="draw_poly" title="Draw a custom polygon lot directly on the 3D ground">Draw Custom Lot</button>
+                <button type="button" id="tk-collapse" title="Collapse studio to inspect 3D scene">Hide</button>
+                <button type="button" id="tk-close" class="cad-btn-close" title="Close Urban Toolkit (T)">×</button>
+            </div>
+        </div>
+
+        <div class="planner-body">
+            <!-- TOOL 1: PARAMETRIC PARKING CONFIGURATOR -->
+            <div class="planner-pane" data-tk-pane="parking">
+                <div id="tk-parking-stats" class="tk-stats-bar">
+                    <span>Total Stalls <b>--</b></span>
+                </div>
+                <div class="tk-grid-2">
+                    <div class="pl-card">
+                        <div class="pl-card-head">Layout &amp; Garage Structure</div>
+                        <div class="pl-fields-2">
+                            <label class="pl-field">
+                                <span>Stall Angle</span>
+                                <select data-tk-park="stallAngleDeg" data-tk-type="num">
+                                    <option value="90" selected>90° Perpendicular (2-Way)</option>
+                                    <option value="60">60° Angled (1-Way)</option>
+                                    <option value="45">45° Angled (1-Way)</option>
+                                </select>
+                            </label>
+                            <label class="pl-field">
+                                <span>Parking Structure</span>
+                                <select data-tk-park="levels" data-tk-type="num">
+                                    <option value="1" selected>Surface Lot (1 Level)</option>
+                                    <option value="2">2-Level Deck + Ramps</option>
+                                    <option value="3">3-Level Garage + Ramps</option>
+                                    <option value="4">4-Level Garage + Ramps</option>
+                                    <option value="6">6-Level Garage + Ramps</option>
+                                    <option value="8">8-Level Tower Deck</option>
+                                </select>
+                            </label>
+                        </div>
+                        <div class="pl-export-row">
+                            <button type="button" id="tk-commit-parking" class="cad-btn-primary">Commit Parking to City</button>
+                        </div>
+                    </div>
+                    <div class="pl-card">
+                        <div class="pl-card-head">ADA, EV Charging &amp; Landscape Islands</div>
+                        <div class="pl-sliders-2">
+                            <label class="pl-slider">
+                                <span>EV Charging Bays <b data-tk-val="data-tk-park:evPct">12%</b></span>
+                                <input type="range" min="0" max="40" step="2" value="12" data-tk-park="evPct" data-tk-suffix="%">
+                            </label>
+                            <label class="pl-slider">
+                                <span>ADA Accessible <b data-tk-val="data-tk-park:adaPct">4%</b></span>
+                                <input type="range" min="2" max="12" step="1" value="4" data-tk-park="adaPct" data-tk-suffix="%">
+                            </label>
+                            <label class="pl-slider">
+                                <span>Tree Island Every <b data-tk-val="data-tk-park:islandEvery">8</b></span>
+                                <input type="range" min="0" max="16" step="2" value="8" data-tk-park="islandEvery">
+                            </label>
+                            <label class="pl-slider">
+                                <span>3D Parked Cars <b data-tk-val="data-tk-park:occupancyPct">58%</b></span>
+                                <input type="range" min="0" max="100" step="5" value="58" data-tk-park="occupancyPct" data-tk-suffix="%">
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TOOL 2: AUTOMATIC PARCEL SUBDIVISION / PLATTING -->
+            <div class="planner-pane hidden" data-tk-pane="parcels">
+                <div id="tk-parcel-stats" class="tk-stats-bar">
+                    <span>Parcels <b>--</b></span>
+                </div>
+                <div class="tk-grid-2">
+                    <div class="pl-card">
+                        <div class="pl-card-head">Lot Geometry &amp; Setback Envelopes</div>
+                        <div class="tk-sliders-3">
+                            <label class="pl-slider">
+                                <span>Min Frontage <b data-tk-val="data-tk-parcel:minFrontage">16 m</b></span>
+                                <input type="range" min="10" max="40" step="1" value="16" data-tk-parcel="minFrontage" data-tk-suffix=" m">
+                            </label>
+                            <label class="pl-slider">
+                                <span>Min Lot Depth <b data-tk-val="data-tk-parcel:minDepth">26 m</b></span>
+                                <input type="range" min="16" max="54" step="2" value="26" data-tk-parcel="minDepth" data-tk-suffix=" m">
+                            </label>
+                            <label class="pl-slider">
+                                <span>Front Setback <b data-tk-val="data-tk-parcel:frontSetback">4.5 m</b></span>
+                                <input type="range" min="1" max="10" step="0.5" value="4.5" data-tk-parcel="frontSetback" data-tk-suffix=" m">
+                            </label>
+                            <label class="pl-slider">
+                                <span>Side Setback <b data-tk-val="data-tk-parcel:sideSetback">3 m</b></span>
+                                <input type="range" min="0.5" max="8" step="0.5" value="3" data-tk-parcel="sideSetback" data-tk-suffix=" m">
+                            </label>
+                            <label class="pl-slider">
+                                <span>Max Coverage (TAKS) <b data-tk-val="data-tk-parcel:maxTaks">0.4</b></span>
+                                <input type="range" min="0.2" max="0.75" step="0.05" value="0.4" data-tk-parcel="maxTaks">
+                            </label>
+                            <label class="pl-slider">
+                                <span>Max FAR (KAKS) <b data-tk-val="data-tk-parcel:maxKaks">1.6</b></span>
+                                <input type="range" min="0.5" max="4.5" step="0.1" value="1.6" data-tk-parcel="maxKaks">
+                            </label>
+                        </div>
+                    </div>
+                    <div class="pl-card">
+                        <div class="pl-card-head">Platting Options &amp; 3D Massing</div>
+                        <div class="pl-sliders-2">
+                            <label class="pl-slider">
+                                <span>Target Floors <b data-tk-val="data-tk-parcel:defaultFloors">4 fl</b></span>
+                                <input type="range" min="1" max="12" step="1" value="4" data-tk-parcel="defaultFloors" data-tk-suffix=" fl">
+                            </label>
+                            <label class="cad-check" style="align-self:end;padding-bottom:2px;">
+                                <input type="checkbox" data-tk-parcel="includeAlley">
+                                <span>Include Rear Service Alley (5 m)</span>
+                            </label>
+                        </div>
+                        <div class="pl-export-row">
+                            <button type="button" id="tk-commit-parcels">Apply Parcels</button>
+                            <button type="button" id="tk-mass-parcels" class="cad-btn-primary">Mass Buildings on Parcels</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TOOL 3: 15-MINUTE CITY & ACCESSIBILITY ISOCHRONE -->
+            <div class="planner-pane hidden" data-tk-pane="isochrone">
+                <div id="tk-iso-stats" class="tk-stats-bar">
+                    <span>Click any location in the 3D scene to compute real street-network walk/bike reach</span>
+                </div>
+                <div class="pl-card">
+                    <div class="pl-card-head">Real Road-Network Dijkstra Isochrone (5 / 10 / 15-Min Catchments)</div>
+                    <div class="tk-sliders-3">
+                        <label class="pl-field">
+                            <span>Travel Mode</span>
+                            <select id="tk-iso-mode">
+                                <option value="walk" selected>Walking (80 m/min · 4.8 km/h)</option>
+                                <option value="bike">Cycling (240 m/min · 14.4 km/h)</option>
+                            </select>
+                        </label>
+                        <label class="pl-field">
+                            <span>Anchor Facility Label</span>
+                            <select id="tk-iso-facility">
+                                <option value="Transit Hub" selected>Transit Hub / Metro</option>
+                                <option value="Primary School">Primary School</option>
+                                <option value="Neighborhood Park">Neighborhood Park</option>
+                                <option value="Health Clinic">Health Clinic</option>
+                                <option value="Custom Point">Custom Origin Point</option>
+                            </select>
+                        </label>
+                        <div class="pl-export-row" style="align-self:end;">
+                            <button type="button" data-tk-mode="pick_origin" class="cad-btn-primary">Place Origin in 3D</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TOOL 4: MICROCLIMATE — 3D SOLAR ENVELOPE & WIND CORRIDOR -->
+            <div class="planner-pane hidden" data-tk-pane="microclimate">
+                <div id="tk-micro-stats" class="tk-stats-bar">
+                    <span>Solar Envelope <b>--</b></span>
+                </div>
+                <div class="pl-card">
+                    <div class="pl-card-head">Knowles 3D Zero-Shadow Solar Envelope &amp; Venturi Wind Corridor Screening</div>
+                    <div class="tk-sliders-3">
+                        <label class="pl-slider">
+                            <span>Site Latitude <b data-tk-val="data-tk-micro:latitudeDeg">41°</b></span>
+                            <input type="range" min="15" max="60" step="1" value="41" data-tk-micro="latitudeDeg" data-tk-suffix="°">
+                        </label>
+                        <label class="pl-slider">
+                            <span>Prevailing Wind Dir <b data-tk-val="data-tk-micro:windDirDeg">315°</b></span>
+                            <input type="range" min="0" max="355" step="5" value="315" data-tk-micro="windDirDeg" data-tk-suffix="°">
+                        </label>
+                        <label class="pl-slider">
+                            <span>Envelope Height Cap <b data-tk-val="data-tk-micro:maxHeightCapM">48 m</b></span>
+                            <input type="range" min="12" max="96" step="3" value="48" data-tk-micro="maxHeightCapM" data-tk-suffix=" m">
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TOOL 5: BLUE-GREEN INFRASTRUCTURE & DEM STORMWATER -->
+            <div class="planner-pane hidden" data-tk-pane="stormwater">
+                <div id="tk-storm-stats" class="tk-stats-bar">
+                    <span>DEM Steepest-Descent Runoff &amp; Sponge City Mitigation</span>
+                </div>
+                <div class="pl-card">
+                    <div class="pl-card-head">Design Storm &amp; Sponge City Intervention Controls</div>
+                    <div class="pl-sliders-2">
+                        <label class="pl-slider">
+                            <span>Design Storm Rainfall <b data-tk-val="data-tk-storm:rainfallMmHr">45 mm/hr</b></span>
+                            <input type="range" min="15" max="120" step="5" value="45" data-tk-storm="rainfallMmHr" data-tk-suffix=" mm/hr">
+                        </label>
+                        <label class="pl-slider">
+                            <span>Bioswale &amp; Rain Garden Adoption <b data-tk-val="data-tk-storm:bioswaleAdoptionPct">65%</b></span>
+                            <input type="range" min="0" max="100" step="5" value="65" data-tk-storm="bioswaleAdoptionPct" data-tk-suffix="%">
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TOOL 6: PUBLIC REALM, PARK & PLAZA GENERATOR -->
+            <div class="planner-pane hidden" data-tk-pane="park">
+                <div id="tk-park-stats" class="tk-stats-bar">
+                    <span>Park Area <b>--</b></span>
+                </div>
+                <div class="tk-grid-2">
+                    <div class="pl-card">
+                        <div class="pl-card-head">Park Character &amp; Tree Canopy</div>
+                        <div class="pl-fields-2">
+                            <label class="pl-field">
+                                <span>Public Realm Style</span>
+                                <select data-tk-realm="style">
+                                    <option value="civic_park" selected>Civic Neighborhood Park</option>
+                                    <option value="active_sport">Active Recreation Park</option>
+                                    <option value="urban_plaza">Urban Civic Plaza</option>
+                                    <option value="botanical">Botanical Arboretum</option>
+                                </select>
+                            </label>
+                            <label class="pl-slider">
+                                <span>Tree Canopy Density <b data-tk-val="data-tk-realm:treeDensity">1x</b></span>
+                                <input type="range" min="0.4" max="2.0" step="0.1" value="1.0" data-tk-realm="treeDensity" data-tk-suffix="x">
+                            </label>
+                        </div>
+                        <div class="pl-export-row">
+                            <button type="button" id="tk-park-reseed">Shuffle Groves</button>
+                            <button type="button" id="tk-commit-park" class="cad-btn-primary">Commit Park to City</button>
+                        </div>
+                    </div>
+                    <div class="pl-card">
+                        <div class="pl-card-head">Procedural Park Programs</div>
+                        <div class="tk-checks-row">
+                            <label class="cad-check"><input type="checkbox" data-tk-realm="includeLoopPath" checked><span>Jogging Loop &amp; Benches</span></label>
+                            <label class="cad-check"><input type="checkbox" data-tk-realm="includeAmphitheater" checked><span>Stepped Amphitheater</span></label>
+                            <label class="cad-check"><input type="checkbox" data-tk-realm="includeSportsCourt" checked><span>Basketball Court</span></label>
+                            <label class="cad-check"><input type="checkbox" data-tk-realm="includePlayground" checked><span>Playground</span></label>
+                            <label class="cad-check"><input type="checkbox" data-tk-realm="includeWaterFeature" checked><span>Reflecting Pond</span></label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TOOL 7: STREETMIX-STYLE INTERACTIVE CROSS-SECTION DESIGNER -->
+            <div class="planner-pane hidden" data-tk-pane="streetmix">
+                <div id="tk-streetmix-stats" class="tk-stats-bar">
+                    <span>Total ROW <b>-- m</b></span>
+                </div>
+                <div id="tk-streetmix-svg" class="tk-streetmix-svg"></div>
+                <div class="pl-card" style="margin-top:6px;">
+                    <div class="tk-sliders-3">
+                        <label class="pl-field">
+                            <span>Vehicle Lanes</span>
+                            <select data-tk-street="lanes" data-tk-type="num">
+                                <option value="1">1 Lane (Shared)</option>
+                                <option value="2" selected>2 Lanes (1+1)</option>
+                                <option value="4">4 Lanes (2+2)</option>
+                                <option value="6">6 Lanes (3+3)</option>
+                            </select>
+                        </label>
+                        <label class="pl-field">
+                            <span>Bike Infrastructure</span>
+                            <select data-tk-street="bikeLanes">
+                                <option value="none">None</option>
+                                <option value="one_side">One-Side Cycle Track</option>
+                                <option value="protected_both" selected>Protected Both Sides</option>
+                            </select>
+                        </label>
+                        <label class="pl-field">
+                            <span>Transit Corridor</span>
+                            <select data-tk-street="transit">
+                                <option value="none" selected>Mixed Traffic</option>
+                                <option value="bus_lane">Dedicated BRT / Bus Lanes</option>
+                                <option value="center_tram">Center Light Rail / Tramway</option>
+                            </select>
+                        </label>
+                        <label class="pl-field">
+                            <span>On-Street Parking</span>
+                            <select data-tk-street="parkingBays">
+                                <option value="none">No Street Parking</option>
+                                <option value="one_side">One Side Parking Bay</option>
+                                <option value="both_sides" selected>Both Sides Parking Bays</option>
+                            </select>
+                        </label>
+                        <label class="pl-slider">
+                            <span>Sidewalk Width <b data-tk-val="data-tk-street:sidewalkWidth">2.8 m</b></span>
+                            <input type="range" min="1.5" max="6.0" step="0.2" value="2.8" data-tk-street="sidewalkWidth" data-tk-suffix=" m">
+                        </label>
+                        <label class="pl-slider">
+                            <span>Center Median <b data-tk-val="data-tk-street:medianWidth">2.4 m</b></span>
+                            <input type="range" min="0" max="4.5" step="0.3" value="2.4" data-tk-street="medianWidth" data-tk-suffix=" m">
+                        </label>
+                    </div>
+                    <div class="pl-export-row" style="justify-content:space-between;">
+                        <label class="cad-check"><input type="checkbox" data-tk-street="treeVerge" checked><span>Planted Tree Verges</span></label>
+                        <div class="pl-export-row">
+                            <button type="button" data-tk-mode="pick_road">Pick Road in 3D</button>
+                            <button type="button" id="tk-street-apply-sel">Apply to Selected</button>
+                            <button type="button" id="tk-street-apply-art">Apply to Boulevards</button>
+                            <button type="button" id="tk-street-apply-all" class="cad-btn-primary">Apply to All Roads</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TOOL 8: CIVIC AMENITY & POPULATION STANDARDS AUDIT -->
+            <div class="planner-pane hidden" data-tk-pane="civic">
+                <div id="tk-civic-stats" class="tk-stats-bar">
+                    <span>Livability Audit <b>--</b></span>
+                </div>
+                <div class="tk-grid-2">
+                    <div id="tk-civic-table" class="pl-card tk-civic-table-wrap"></div>
+                    <div class="pl-card">
+                        <div class="pl-card-head">Per-Capita Planning Standards</div>
+                        <div class="pl-sliders-2">
+                            <label class="pl-slider">
+                                <span>Parks (m²/person) <b data-tk-val="data-tk-civic:greenM2PerPerson">10</b></span>
+                                <input type="range" min="4" max="20" step="1" value="10" data-tk-civic="greenM2PerPerson">
+                            </label>
+                            <label class="pl-slider">
+                                <span>Schools (m²/person) <b data-tk-val="data-tk-civic:educationM2PerPerson">2.5</b></span>
+                                <input type="range" min="1" max="5" step="0.5" value="2.5" data-tk-civic="educationM2PerPerson">
+                            </label>
+                            <label class="pl-slider">
+                                <span>Healthcare (m²/pp) <b data-tk-val="data-tk-civic:healthM2PerPerson">1.2</b></span>
+                                <input type="range" min="0.4" max="3" step="0.2" value="1.2" data-tk-civic="healthM2PerPerson">
+                            </label>
+                            <label class="pl-slider">
+                                <span>Parking / Dwelling <b data-tk-val="data-tk-civic:parkingStallsPerDwelling">1</b></span>
+                                <input type="range" min="0.4" max="2" step="0.1" value="1.0" data-tk-civic="parkingStallsPerDwelling">
+                            </label>
+                        </div>
+                        <div class="pl-export-row">
+                            <button type="button" id="tk-civic-refresh">Recalculate Audit</button>
+                            <button type="button" id="tk-civic-csv" class="cad-btn-primary">Export Audit CSV</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <script type="module" src="app.js?v=0.8.85"></script>
 </body>
 </html>

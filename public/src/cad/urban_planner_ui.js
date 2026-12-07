@@ -34,6 +34,7 @@ import {
   PLANNER_ZONES,
   solveUrbanMasterplan
 } from './urban_planner_engine.js';
+import { registerToolkitOpenListener, setToolkitOpen } from './urban_toolkit_ui.js';
 
 const _raycaster = new THREE.Raycaster();
 const _mouse = new THREE.Vector2();
@@ -727,6 +728,7 @@ export function setPlannerOpen(open) {
   document.body.classList.toggle('planner-open', plannerState.open);
   if (plannerState.open) {
     setCadOpen(false);
+    setToolkitOpen(false);
     document.querySelectorAll('.dock-panel').forEach((d) => d.classList.add('hidden'));
     const tip = document.getElementById('bldg-detail-tip');
     if (tip) tip.style.display = 'none';
@@ -983,9 +985,12 @@ export function initUrbanPlanner() {
   hudEl = document.getElementById('planner-hud');
   const toggleBtn = document.getElementById('planner-toggle');
 
-  // Mutual exclusivity with CAD Studio
+  // Mutual exclusivity with CAD Studio and Urban Toolkit
   registerCadOpenListener((isCadOpening) => {
     if (isCadOpening && plannerState.open) setPlannerOpen(false);
+  });
+  registerToolkitOpenListener((isToolkitOpening) => {
+    if (isToolkitOpening && plannerState.open) setPlannerOpen(false);
   });
 
   if (toggleBtn) {

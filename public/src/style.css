@@ -2741,6 +2741,896 @@ body.cad-drawing canvas { cursor: crosshair; }
     }
 }
 
+/* ============================================================================
+   DAYLIGHT TECHNICAL CAD STUDIO (SKETCHUP / AUTODESK FORMA DESIGN SYSTEM)
+   60% Daylight White · 30% Cool Technical Slate · 10% Blueprint Teal / Blue
+   Typography: Plus Jakarta Sans (Display) · Public Sans (UI) · IBM Plex Mono (Data)
+   Zero backdrop-filter over WebGL · Zero pulsing dots · Zero static pills
+   ============================================================================ */
+
+:root,
+:root[data-theme="light"] {
+    --cad-surface: #ffffff;
+    --cad-surface-alt: #f8fafc;
+    --cad-surface-subtle: #f1f5f9;
+    --cad-border: #e2e8f0;
+    --cad-border-strong: #cbd5e1;
+    --cad-ink: #0f172a;
+    --cad-ink-sec: #475569;
+    --cad-ink-muted: #64748b;
+    --cad-accent: #0f766e;
+    --cad-accent-hover: #115e59;
+    --cad-accent-soft: #f0fdfa;
+    --cad-select: #2563eb;
+    --cad-ok: #047857;
+    --cad-ok-bg: #ecfdf5;
+    --cad-warn: #b45309;
+    --cad-warn-bg: #fffbeb;
+    --cad-err: #b91c1c;
+    --cad-err-bg: #fef2f2;
+    --cad-shadow: 0 4px 18px rgba(15, 23, 42, 0.08);
+    --cad-font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --cad-font-body: 'Public Sans', system-ui, sans-serif;
+    --cad-font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+:root[data-theme="dark"] {
+    --cad-surface: #111827;
+    --cad-surface-alt: #0f172a;
+    --cad-surface-subtle: #1e293b;
+    --cad-border: #334155;
+    --cad-border-strong: #475569;
+    --cad-ink: #f1f5f9;
+    --cad-ink-sec: #cbd5e1;
+    --cad-ink-muted: #94a3b8;
+    --cad-accent: #14b8a6;
+    --cad-accent-hover: #0d9488;
+    --cad-accent-soft: #134e4a;
+    --cad-select: #3b82f6;
+    --cad-ok: #34d399;
+    --cad-ok-bg: #064e3b;
+    --cad-warn: #fbbf24;
+    --cad-warn-bg: #451a03;
+    --cad-err: #f87171;
+    --cad-err-bg: #450a0a;
+    --cad-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+}
+
+body {
+    font-family: var(--cad-font-body);
+    color: var(--cad-ink);
+    background-color: #dcebf5;
+}
+
+h1, h2, h3, h4, .drawer-title, .brand-title, .cad-title {
+    font-family: var(--cad-font-display);
+    letter-spacing: -0.015em;
+}
+
+.metric-grid span, .pl-kpi-val, .tk-stats-bar b, .stat-val, #fps-chip, #scale-label, .cam-val, code, kbd {
+    font-family: var(--cad-font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Remove costly backdrop-filter over WebGL canvas everywhere */
+.glass-panel, .dock-panel, .cad-dock, .planner-dock, .toolkit-dock, .recording-panel, .glass-modal, #minimap-wrap {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+/* --- Strict 3-Zone Top Bar --- */
+.studio-topbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 48px;
+    z-index: 95;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    background: var(--cad-surface);
+    border-bottom: 1px solid var(--cad-border);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+
+.topbar-brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    white-space: nowrap;
+}
+
+.brand-mark {
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    background: var(--cad-accent);
+    display: inline-block;
+}
+
+.brand-title {
+    font-size: 0.94rem;
+    font-weight: 700;
+    color: var(--cad-ink);
+    letter-spacing: -0.02em;
+}
+
+.topbar-nav {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 100%;
+}
+
+.topbar-tab {
+    position: relative;
+    height: 100%;
+    padding: 0 14px;
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: var(--cad-ink-sec);
+    font-family: var(--cad-font-body);
+    font-size: 0.82rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 150ms ease, border-color 150ms ease, background 150ms ease;
+}
+
+.topbar-tab:hover {
+    color: var(--cad-ink);
+    background: var(--cad-surface-alt);
+}
+
+.topbar-tab.active {
+    color: var(--cad-accent);
+    border-bottom-color: var(--cad-accent);
+}
+
+.topbar-cta {
+    padding: 7px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--cad-accent);
+    background: var(--cad-accent);
+    color: #ffffff;
+    font-family: var(--cad-font-body);
+    font-size: 0.78rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 150ms ease;
+}
+
+.topbar-cta:hover {
+    background: var(--cad-accent-hover);
+}
+
+/* Design Sub-Bar */
+.design-subbar {
+    position: fixed;
+    top: 56px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 90;
+    display: flex;
+    gap: 6px;
+    padding: 4px;
+    background: var(--cad-surface);
+    border: 1px solid var(--cad-border);
+    border-radius: 8px;
+    box-shadow: var(--cad-shadow);
+}
+.design-subbar.hidden { display: none; }
+.subbar-btn {
+    padding: 5px 12px;
+    border-radius: 5px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--cad-ink-sec);
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.subbar-btn:hover {
+    background: var(--cad-surface-subtle);
+    color: var(--cad-ink);
+}
+
+/* --- Slim Left Technical Tool Rail --- */
+#ui-container {
+    position: fixed;
+    top: 58px;
+    left: 12px;
+    z-index: 88;
+    pointer-events: none;
+}
+
+.studio-rail {
+    width: 54px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    padding: 6px 4px;
+    background: var(--cad-surface);
+    border: 1px solid var(--cad-border);
+    border-radius: 8px;
+    box-shadow: var(--cad-shadow);
+    pointer-events: auto;
+}
+
+.rail-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 6px 2px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--cad-ink-sec);
+    cursor: pointer;
+    transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.rail-btn:hover {
+    background: var(--cad-surface-subtle);
+    color: var(--cad-ink);
+}
+
+.rail-btn.active {
+    background: var(--cad-accent-soft);
+    color: var(--cad-accent);
+    border-color: var(--cad-border-strong);
+}
+
+.rail-ico {
+    font-size: 1rem;
+    line-height: 1;
+}
+
+.rail-lbl {
+    font-size: 0.62rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+}
+
+.rail-sep {
+    height: 1px;
+    background: var(--cad-border);
+    margin: 4px 6px;
+}
+
+.rail-cam-wrap {
+    position: relative;
+}
+
+#recording-container {
+    position: relative;
+    top: auto;
+    left: auto;
+}
+
+#recording-panel {
+    position: absolute;
+    left: 58px;
+    top: 0;
+    background: var(--cad-surface);
+    border: 1px solid var(--cad-border);
+    color: var(--cad-ink);
+    box-shadow: var(--cad-shadow);
+}
+
+.rail-more-menu {
+    position: fixed;
+    top: 290px;
+    left: 74px;
+    width: 210px;
+    padding: 6px;
+    background: var(--cad-surface);
+    border: 1px solid var(--cad-border);
+    border-radius: 8px;
+    box-shadow: var(--cad-shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    pointer-events: auto;
+    z-index: 94;
+}
+.rail-more-menu.hidden { display: none; }
+
+.more-item {
+    text-align: left;
+    padding: 7px 10px;
+    border-radius: 5px;
+    border: none;
+    background: transparent;
+    color: var(--cad-ink);
+    font-family: var(--cad-font-body);
+    font-size: 0.78rem;
+    font-weight: 500;
+    cursor: pointer;
+}
+.more-item:hover {
+    background: var(--cad-surface-subtle);
+    color: var(--cad-accent);
+}
+.more-divider {
+    height: 1px;
+    background: var(--cad-border);
+    margin: 4px 2px;
+}
+
+/* --- Overview Panel & Standard Side Docks (Daylight CAD Style) --- */
+#main-panel {
+    position: fixed;
+    top: 58px;
+    left: 76px;
+    margin-top: 0;
+    width: 340px;
+    background: var(--cad-surface);
+    border: 1px solid var(--cad-border);
+    border-radius: 8px;
+    color: var(--cad-ink);
+    box-shadow: var(--cad-shadow);
+}
+
+.scene-status-label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--cad-accent);
+    background: transparent;
+    padding: 2px 0;
+    white-space: nowrap;
+}
+
+.metric-grid div {
+    background: var(--cad-surface-alt);
+    border: 1px solid var(--cad-border);
+    border-radius: 6px;
+}
+.metric-grid span { color: var(--cad-ink); }
+.metric-grid small { color: var(--cad-ink-muted); }
+
+.dock-panel {
+    top: 58px;
+    left: 76px;
+    right: auto;
+    max-height: calc(100vh - 76px);
+    background: var(--cad-surface);
+    border: 1px solid var(--cad-border);
+    border-radius: 8px;
+    color: var(--cad-ink);
+    box-shadow: var(--cad-shadow);
+}
+
+.dock-panel .dock-head {
+    color: var(--cad-ink);
+    border-bottom: 1px solid var(--cad-border);
+}
+
+.dock-panel label,
+.dock-panel .dock-note {
+    color: var(--cad-ink-sec);
+}
+
+.dock-panel .dock-subtitle,
+.dock-panel .dock-section-title {
+    color: var(--cad-ink);
+    border-bottom: 1px solid var(--cad-border);
+    padding-bottom: 4px;
+}
+
+.dock-panel select,
+.dock-panel input[type="text"],
+.dock-panel input[type="number"] {
+    background: var(--cad-surface-alt);
+    color: var(--cad-ink);
+    border: 1px solid var(--cad-border-strong);
+    border-radius: 5px;
+}
+
+.dock-panel button:not(.dock-close) {
+    background: var(--cad-surface-subtle);
+    color: var(--cad-ink);
+    border: 1px solid var(--cad-border-strong);
+    border-radius: 5px;
+    font-weight: 600;
+}
+.dock-panel button:not(.dock-close):hover {
+    background: var(--cad-accent-soft);
+    border-color: var(--cad-accent);
+    color: var(--cad-accent);
+}
+
+/* --- Right-Side Studio Drawers (AI Studio, GIS Import, Projects) --- */
+.studio-drawer {
+    position: fixed;
+    top: 58px;
+    right: 12px;
+    bottom: 12px;
+    width: 392px;
+    max-width: calc(100vw - 24px);
+    z-index: 92;
+    display: flex;
+    flex-direction: column;
+    background: var(--cad-surface);
+    border: 1px solid var(--cad-border);
+    border-radius: 8px;
+    box-shadow: var(--cad-shadow);
+    color: var(--cad-ink);
+    overflow: hidden;
+}
+.studio-drawer.hidden { display: none; }
+
+.drawer-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px 10px;
+    border-bottom: 1px solid var(--cad-border);
+    background: var(--cad-surface-alt);
+}
+
+.drawer-title {
+    margin: 0;
+    font-size: 0.94rem;
+    font-weight: 700;
+    color: var(--cad-ink);
+}
+
+.drawer-sub {
+    font-size: 0.72rem;
+    color: var(--cad-ink-muted);
+    margin-top: 2px;
+}
+
+.drawer-close {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    color: var(--cad-ink-sec);
+    font-size: 1.2rem;
+    line-height: 1;
+    padding: 2px 7px;
+    cursor: pointer;
+}
+.drawer-close:hover {
+    background: var(--cad-surface-subtle);
+    color: var(--cad-ink);
+}
+
+.drawer-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.drawer-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--cad-border);
+}
+.drawer-section:last-child { border-bottom: none; padding-bottom: 0; }
+
+.drawer-sec-title {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--cad-ink-muted);
+}
+
+/* Shared Studio Buttons & Inputs */
+.studio-btn-primary {
+    padding: 7px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--cad-accent);
+    background: var(--cad-accent);
+    color: #ffffff;
+    font-family: var(--cad-font-body);
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.studio-btn-primary:hover:not(:disabled) { background: var(--cad-accent-hover); }
+.studio-btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.studio-btn-secondary {
+    padding: 7px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--cad-border-strong);
+    background: var(--cad-surface-subtle);
+    color: var(--cad-ink);
+    font-family: var(--cad-font-body);
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.studio-btn-secondary:hover:not(:disabled) {
+    border-color: var(--cad-accent);
+    color: var(--cad-accent);
+}
+
+.studio-btn-ghost {
+    padding: 5px 10px;
+    border-radius: 5px;
+    border: 1px solid var(--cad-border);
+    background: transparent;
+    color: var(--cad-ink-sec);
+    font-size: 0.74rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.studio-btn-ghost:hover { color: var(--cad-ink); background: var(--cad-surface-subtle); }
+.studio-btn-full { width: 100%; }
+
+.studio-input,
+.gis-search-row input,
+.gis-coords-grid input,
+.gis-upload-grid select,
+.ai-composer textarea {
+    width: 100%;
+    padding: 7px 9px;
+    border-radius: 6px;
+    border: 1px solid var(--cad-border-strong);
+    background: var(--cad-surface);
+    color: var(--cad-ink);
+    font-family: var(--cad-font-body);
+    font-size: 0.78rem;
+}
+
+/* --- 4-Agent AI Studio Styles --- */
+.ai-agent-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-bottom: 1px solid var(--cad-border);
+    background: var(--cad-surface);
+}
+.ai-tab {
+    padding: 8px 4px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--cad-ink-sec);
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.ai-tab:hover { color: var(--cad-ink); background: var(--cad-surface-alt); }
+.ai-tab.active { color: var(--cad-accent); border-bottom-color: var(--cad-accent); }
+
+.ai-quick-prompts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--cad-border);
+    background: var(--cad-surface-alt);
+}
+.ai-quick-btn {
+    padding: 4px 8px;
+    border-radius: 5px;
+    border: 1px solid var(--cad-border-strong);
+    background: var(--cad-surface);
+    color: var(--cad-ink-sec);
+    font-size: 0.7rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.ai-quick-btn:hover {
+    border-color: var(--cad-accent);
+    color: var(--cad-accent);
+}
+
+.ai-message-feed {
+    flex: 1;
+    min-height: 130px;
+    overflow-y: auto;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: var(--cad-surface);
+}
+
+.ai-empty-state {
+    padding: 12px;
+    border: 1px solid var(--cad-border);
+    border-radius: 6px;
+    background: var(--cad-surface-alt);
+}
+.ai-empty-title { font-weight: 700; font-size: 0.82rem; color: var(--cad-ink); margin-bottom: 4px; }
+.ai-empty-sub { font-size: 0.74rem; color: var(--cad-ink-sec); line-height: 1.4; margin-top: 3px; }
+
+.ai-msg {
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--cad-border);
+    font-size: 0.76rem;
+    line-height: 1.45;
+}
+.ai-msg-user { background: var(--cad-surface-subtle); }
+.ai-msg-agent { background: var(--cad-surface-alt); }
+.ai-msg-error { background: var(--cad-err-bg); border-color: var(--cad-err); color: var(--cad-err); }
+.ai-msg-head { font-size: 0.7rem; font-weight: 700; color: var(--cad-accent); margin-bottom: 3px; }
+.ai-msg-error .ai-msg-head { color: var(--cad-err); }
+
+.ai-queue-section {
+    border-top: 1px solid var(--cad-border);
+    background: var(--cad-surface-alt);
+    max-height: 210px;
+    display: flex;
+    flex-direction: column;
+}
+.ai-queue-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 12px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--cad-ink);
+    border-bottom: 1px solid var(--cad-border);
+}
+.ai-queue-btns { display: flex; gap: 6px; }
+.ai-action-queue {
+    overflow-y: auto;
+    padding: 8px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.ai-queue-empty { font-size: 0.72rem; color: var(--cad-ink-muted); }
+
+.ai-action-item {
+    padding: 7px 9px;
+    border-radius: 6px;
+    border: 1px solid var(--cad-border);
+    background: var(--cad-surface);
+}
+.ai-action-item.status-applied { background: var(--cad-ok-bg); border-color: var(--cad-ok); }
+.ai-action-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ai-action-title { font-size: 0.76rem; font-weight: 700; color: var(--cad-ink); }
+.ai-action-meta { font-size: 0.68rem; color: var(--cad-ink-muted); }
+.ai-action-rationale { font-size: 0.72rem; color: var(--cad-ink-sec); margin-top: 3px; }
+.ai-apply-btn {
+    padding: 4px 9px;
+    border-radius: 5px;
+    border: 1px solid var(--cad-accent);
+    background: var(--cad-accent);
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.ai-apply-btn:disabled { background: var(--cad-ok); border-color: var(--cad-ok); cursor: default; }
+
+.ai-composer {
+    padding: 10px 12px;
+    border-top: 1px solid var(--cad-border);
+    background: var(--cad-surface);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+.ai-composer textarea { resize: none; }
+.ai-composer-actions { display: flex; justify-content: space-between; gap: 8px; }
+.ai-composer-actions button { flex: 1; }
+
+/* --- GIS Import & Projects Panel Styles --- */
+.gis-search-row { display: flex; gap: 6px; }
+.gis-search-results { display: flex; flex-direction: column; gap: 4px; max-height: 140px; overflow-y: auto; }
+.gis-result-row {
+    text-align: left;
+    padding: 6px 8px;
+    border-radius: 5px;
+    border: 1px solid var(--cad-border);
+    background: var(--cad-surface-alt);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.gis-result-row:hover { border-color: var(--cad-accent); }
+.gis-result-row strong { font-size: 0.76rem; color: var(--cad-ink); }
+.gis-result-row span { font-size: 0.68rem; color: var(--cad-ink-muted); font-family: var(--cad-font-mono); }
+.gis-hint, .gis-status, .proj-empty { font-size: 0.74rem; color: var(--cad-ink-sec); line-height: 1.4; }
+.gis-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.gis-preset-btn {
+    padding: 6px 8px;
+    border-radius: 5px;
+    border: 1px solid var(--cad-border-strong);
+    background: var(--cad-surface-alt);
+    color: var(--cad-ink);
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.gis-preset-btn:hover { border-color: var(--cad-accent); color: var(--cad-accent); }
+.gis-coords-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gis-coords-grid label, .gis-range-row { display: flex; flex-direction: column; gap: 4px; font-size: 0.72rem; color: var(--cad-ink-sec); }
+.gis-range-row b { color: var(--cad-ink); font-family: var(--cad-font-mono); }
+.gis-upload-grid { display: flex; flex-direction: column; gap: 6px; }
+
+.export-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.proj-saved-list { display: flex; flex-direction: column; gap: 8px; }
+.proj-card {
+    padding: 9px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--cad-border);
+    background: var(--cad-surface-alt);
+}
+.proj-card.active { border-color: var(--cad-accent); background: var(--cad-accent-soft); }
+.proj-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.proj-card-head strong { font-size: 0.8rem; color: var(--cad-ink); }
+.proj-card-head span { font-size: 0.68rem; color: var(--cad-ink-muted); font-family: var(--cad-font-mono); }
+.proj-card-meta { font-size: 0.72rem; color: var(--cad-ink-sec); margin: 3px 0 7px; }
+.proj-card-actions { display: flex; gap: 6px; }
+.proj-btn-load, .proj-btn-del {
+    padding: 4px 10px;
+    border-radius: 5px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.proj-btn-load { background: var(--cad-accent); color: #fff; border: 1px solid var(--cad-accent); }
+.proj-btn-del { background: transparent; color: var(--cad-err); border: 1px solid var(--cad-border-strong); }
+
+/* --- Daylight Technical CAD Styling for Bottom Studio Docks (CAD / Planner / Toolkit) --- */
+.cad-dock,
+.planner-dock,
+.toolkit-dock {
+    background: var(--cad-surface);
+    border: 1px solid var(--cad-border-strong);
+    color: var(--cad-ink);
+    box-shadow: var(--cad-shadow);
+    border-radius: 8px;
+}
+
+.cad-dock-head,
+.planner-dock-head,
+.toolkit-dock-head {
+    background: var(--cad-surface-alt);
+    border-bottom: 1px solid var(--cad-border);
+    color: var(--cad-ink);
+}
+
+.cad-dock button,
+.planner-dock button,
+.toolkit-dock button {
+    background: var(--cad-surface-subtle);
+    border: 1px solid var(--cad-border-strong);
+    color: var(--cad-ink);
+}
+
+.cad-dock button:hover,
+.planner-dock button:hover,
+.toolkit-dock button:hover {
+    border-color: var(--cad-accent);
+    color: var(--cad-accent);
+}
+
+.cad-dock button.active,
+.planner-dock button.active,
+.toolkit-dock button.active,
+.cad-dock .cad-btn-primary,
+.planner-dock .cad-btn-primary,
+.toolkit-dock .cad-btn-primary {
+    background: var(--cad-accent);
+    border-color: var(--cad-accent);
+    color: #ffffff;
+}
+
+.pl-card,
+.pl-kpi-strip,
+.tk-stats-bar,
+.cad-group {
+    background: var(--cad-surface-alt);
+    border: 1px solid var(--cad-border);
+    color: var(--cad-ink);
+}
+
+.pl-card-head,
+.pl-field span,
+.pl-slider span,
+.tk-stats-bar span {
+    color: var(--cad-ink-sec);
+}
+
+.pl-kpi-val,
+.tk-stats-bar b {
+    color: var(--cad-accent);
+}
+
+.pl-field select,
+.pl-field input,
+.cad-dock select,
+.cad-dock input[type="number"],
+.toolkit-dock select {
+    background: var(--cad-surface);
+    color: var(--cad-ink);
+    border: 1px solid var(--cad-border-strong);
+}
+
+.tk-streetmix-svg {
+    background: var(--cad-surface-subtle);
+    border: 1px solid var(--cad-border);
+}
+
+.tk-status.is-ok {
+    background: var(--cad-ok-bg);
+    color: var(--cad-ok);
+    border-color: var(--cad-ok);
+}
+
+.tk-status.is-deficit {
+    background: var(--cad-err-bg);
+    color: var(--cad-err);
+    border-color: var(--cad-err);
+}
+
+/* Keep HUD overlays cleanly below top bar */
+#fps-chip {
+    top: 58px;
+    right: 14px;
+    background: var(--cad-surface);
+    color: var(--cad-ink-sec);
+    border: 1px solid var(--cad-border);
+}
+
+#minimap-wrap {
+    background: var(--cad-surface);
+    border: 1px solid var(--cad-border);
+    color: var(--cad-ink);
+}
+
+body.presentation-mode .studio-topbar,
+body.presentation-mode .studio-rail,
+body.presentation-mode .studio-drawer,
+body.presentation-mode .design-subbar {
+    display: none;
+}
+
+.studio-rail.is-compact {
+    width: 38px;
+    padding: 5px 3px;
+}
+.studio-rail.is-compact .rail-lbl {
+    display: none;
+}
+
+#recording-panel .cam-label,
+#recording-panel .cam-val {
+    color: var(--cad-ink-sec);
+}
+#recording-panel .cam-action-btn,
+#recording-panel .cam-select,
+#recording-panel .rec-select {
+    background: var(--cad-surface-subtle);
+    color: var(--cad-ink);
+    border: 1px solid var(--cad-border-strong);
+    border-radius: 5px;
+}
+#recording-panel .cam-action-btn:hover {
+    border-color: var(--cad-accent);
+    color: var(--cad-accent);
+}
+#recording-panel .cam-divider {
+    background: var(--cad-border);
+}
+
+
 
 
 

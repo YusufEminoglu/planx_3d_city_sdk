@@ -7,6 +7,7 @@ import { scene, buildingGroup, camera } from '../core/scene.js';
 import { settings } from '../core/settings.js';
 import { updateTimeOfDay } from '../core/daylight.js';
 import { buildFurnitureLayer } from './furniture.js';
+import { updateArchitecturalNightGlow } from './architecture_detail.js';
 
 let lastNight = null;
 
@@ -29,11 +30,13 @@ function rebuildLightingOnly() {
 
 export function checkTimeChange() {
   updateTimeOfDay();
-  const isNight = (state.solar.elevationDeg ?? 30) < -3;
+  const elev = state.solar.elevationDeg ?? 30;
+  const isNight = elev < -3;
   // Lit windows follow the sun on every call (one uniform per material):
   // a time set after the scene was built (view links, tours) used to leave
   // them dark. Lamps are rebuilt only when day turns to night or back.
   setBatchedBuildingNight(buildingGroup, isNight);
+  updateArchitecturalNightGlow(elev);
   if (lastNight !== null && isNight !== lastNight) rebuildLightingOnly();
   lastNight = isNight;
 }

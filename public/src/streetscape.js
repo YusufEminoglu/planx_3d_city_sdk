@@ -897,6 +897,16 @@ export function streetscapeHasSignals() {
   return hasActiveSignals;
 }
 
+/** Returns current orthogonal signal states ('GREEN' | 'AMBER' | 'RED') for mobility sync. */
+export function getSignalPhaseState() {
+  const key = lastSignalPhaseKey || 'A_GREEN';
+  if (key === 'A_GREEN') return { active: hasActiveSignals, key, phaseA: 'GREEN', phaseB: 'RED' };
+  if (key === 'A_AMBER') return { active: hasActiveSignals, key, phaseA: 'AMBER', phaseB: 'RED' };
+  if (key === 'B_GREEN') return { active: hasActiveSignals, key, phaseA: 'RED', phaseB: 'GREEN' };
+  if (key === 'B_AMBER') return { active: hasActiveSignals, key, phaseA: 'RED', phaseB: 'AMBER' };
+  return { active: hasActiveSignals, key, phaseA: 'RED', phaseB: 'RED' };
+}
+
 /**
  * Update animated traffic signal phases (18s 2-phase urban cycle) and smooth
  * dusk/night streetlamp illumination without allocating any objects.

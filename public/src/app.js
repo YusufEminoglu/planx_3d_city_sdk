@@ -37,11 +37,15 @@ import { renderBlockCategoryStyleDock, renderFunctionStyleDock, initDockUi } fro
 import { stopRecording } from './ui/recording.js';
 import { applyView } from './ui/views.js';
 import { takeScreenshot } from './ui/exports.js';
-import { updateTraffic, hitPedestrian } from './layers/mobility.js';
+import { updateTraffic, hitPedestrian, hasActiveTransit } from './layers/mobility.js';
 import { updateStreetscape } from './streetscape.js';
 import { initCadStudio } from './cad/cad_studio.js';
 import { initUrbanPlanner } from './cad/urban_planner_ui.js';
 import { initUrbanToolkit } from './cad/urban_toolkit_ui.js';
+import { initAiAgentsStudio } from './cad/ai_agents_ui.js';
+import { initGisImporter } from './cad/gis_import_ui.js';
+import { initProjectsAndExports } from './cad/projects_export_ui.js';
+import { initCockpit } from './ui/cockpit.js';
 
 let _pendingPixelRatio = null;
 
@@ -380,7 +384,7 @@ function animate() {
   const _camMoving = (_now - state.lastCameraMove) < 300;
   const _windOn = windActive() && treeGroup.visible && treeGroup.children.length > 0;
   const _hasAnim = state.isWalkMode || state.cars.length > 0 || state.bikes.length > 0 || state.pedestrians.length > 0
-    || settings.weather !== 'Clear' || stoneProjectiles.length > 0 || state.flyT < 1.0
+    || hasActiveTransit() || settings.weather !== 'Clear' || stoneProjectiles.length > 0 || state.flyT < 1.0
     || settings.autoOrbit || settings.autoTime || tourState.playing || _windOn;
   if (_windOn) updateWind(_now / 1000);
   if (updateStreetscape(_now / 1000)) requestRender();
@@ -829,3 +833,7 @@ initTourUi();
 initCadStudio();
 initUrbanPlanner();
 initUrbanToolkit();
+initAiAgentsStudio();
+initGisImporter();
+initProjectsAndExports();
+initCockpit();

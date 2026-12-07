@@ -892,7 +892,7 @@ function renderStreetmixSvg(spec) {
       </g>
     `;
   }).join('');
-  wrap.innerHTML = `<svg viewBox="0 0 ${svgW} ${svgH}" width="100%" height="${svgH}" role="img" aria-label="Street Cross-Section Diagram">${rects}<text x="${svgW / 2}" y="68" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-family="Montserrat,sans-serif">Total Right-of-Way: ${spec.totalRowM} m  |  Car ${fmtInt(spec.capacity.carPeopleHr)} · Bike ${fmtInt(spec.capacity.bikePeopleHr)} · Transit ${fmtInt(spec.capacity.transitPeopleHr)} · Walk ${fmtInt(spec.capacity.pedPeopleHr)} ppl/hr</text></svg>`;
+  wrap.innerHTML = `<svg viewBox="0 0 ${svgW} ${svgH}" width="100%" height="${svgH}" role="img" aria-label="Street Cross-Section Diagram">${rects}<text x="${svgW / 2}" y="68" text-anchor="middle" fill="#475569" font-size="10.5" font-family="Public Sans,sans-serif">Total Right-of-Way: ${spec.totalRowM} m  |  Car ${fmtInt(spec.capacity.carPeopleHr)} · Bike ${fmtInt(spec.capacity.bikePeopleHr)} · Transit ${fmtInt(spec.capacity.transitPeopleHr)} · Walk ${fmtInt(spec.capacity.pedPeopleHr)} ppl/hr</text></svg>`;
 }
 
 function renderCivicAuditTable(audit) {
@@ -931,7 +931,7 @@ function renderCivicAuditTable(audit) {
             <td class="${r.adequate ? 'is-pos' : 'is-neg'}">${r.deltaM2 >= 0 ? '+' : ''}${fmtInt(r.deltaM2)} m²</td>
             <td>${r.perCapita} / ${r.standardPerCapita} m²</td>
             <td><span class="tk-status ${r.adequate ? 'is-ok' : 'is-deficit'}">${r.adequate ? 'Adequate' : 'Deficit'}</span></td>
-            <td style="text-align:left;color:#cbd5e1;">${r.recommendation}</td>
+            <td style="text-align:left;color:var(--cad-ink-sec);">${r.recommendation}</td>
           </tr>
         `).join('')}
       </tbody>
@@ -1287,6 +1287,77 @@ function handleKeyDown(e) {
     e.stopImmediatePropagation();
     setInteractionMode('orbit');
   }
+}
+
+export async function runToolkitActionFromAgent(tool, params = {}) {
+  if (tool === 'apply_streetmix_corridor') {
+    if (params.lanes !== undefined) tkState.streetCfg.lanes = Number(params.lanes);
+    if (params.bikeLanes) tkState.streetCfg.bikeLanes = params.bikeLanes;
+    if (params.transit) tkState.streetCfg.transit = params.transit;
+    if (params.parkingBays) tkState.streetCfg.parkingBays = params.parkingBays;
+    if (params.sidewalkWidth !== undefined) tkState.streetCfg.sidewalkWidth = Number(params.sidewalkWidth);
+    if (params.medianWidth !== undefined) tkState.streetCfg.medianWidth = Number(params.medianWidth);
+    if (params.treeVerge !== undefined) tkState.streetCfg.treeVerge = Boolean(params.treeVerge);
+    tkState.streetSpec = buildStreetCrossSectionSpec(tkState.streetCfg);
+    await applyStreetmixToScene(params.scope === 'all' ? 'all' : 'arterial');
+    return { ok: true, detail: `Applied ${tkState.streetSpec.totalRowM.toFixed(1)}m Streetmix cross-section (${params.scope || 'arterial'}).` };
+  }
+
+  if (tool === 'generate_parking_deck') {
+    if (params.structureType) tkState.parkingCfg.structureType = params.structureType;
+    if (params.levels !== undefined) tkState.parkingCfg.levels = Number(params.levels);
+    if (params.stallAngleDeg !== undefined) tkState.parkingCfg.stallAngleDeg = Number(params.stallAngleDeg);
+    if (params.evPct !== undefined) tkState.parkingCfg.evPct = Number(params.evPct);
+    const poly = ensureTargetPoly();
+    tkState.parkingResult = generateParametricParking(poly, tkState.parkingCfg);
+    if (params.commitToCity !== false) {
+      await commitParkingToCity();
+    } else {
+      setToolkitOpen(true);
+      setActiveTab('parking');
+    }
+    return { ok: true, detail: `Generated ${tkState.parkingResult.totalStalls}-stall ${tkState.parkingCfg.structureType} parking facility.` };
+  }
+
+  if (tool === 'subdivide_block_parcels') {
+    if (params.minFrontage !== undefined) tkState.parcelCfg.minFrontage = Number(params.minFrontage);
+    if (params.targetDepth !== undefined) tkState.parcelCfg.targetDepth = Number(params.targetDepth);
+    if (params.maxFar !== undefined) tkState.parcelCfg.maxFar = Number(params.maxFar);
+    if (params.maxTaks !== undefined) tkState.parcelCfg.maxTaks = Number(params.maxTaks);
+    const poly = ensureTargetPoly();
+    tkState.parcelResult = subdivideBlockToParcels(poly, tkState.parcelCfg);
+    await commitParcelsToCity(params.generateMassing !== false);
+    return { ok: true, detail: `Subdivided block into ${tkState.parcelResult.parcels.length} compliant parcels.` };
+  }
+
+  if (tool === 'generate_public_park') {
+    if (params.treeDensity !== undefined) tkState.parkCfg.treeDensity = Number(params.treeDensity);
+    if (params.includeAmphitheater !== undefined) tkState.parkCfg.includeAmphitheater = Boolean(params.includeAmphitheater);
+    if (params.includeSportsCourt !== undefined) tkState.parkCfg.includeSportsCourt = Boolean(params.includeSportsCourt);
+    if (params.includeWaterFeature !== undefined) tkState.parkCfg.includeWaterFeature = Boolean(params.includeWaterFeature);
+    const poly = ensureTargetPoly();
+    tkState.parkResult = generatePublicRealmPark(poly, tkState.parkCfg);
+    if (params.commitToCity !== false) {
+      await commitParkToCity();
+    } else {
+      setToolkitOpen(true);
+      setActiveTab('park');
+    }
+    return { ok: true, detail: `Created landscaped public park with ${tkState.parkResult.trees.length} trees.` };
+  }
+
+  if (tool === 'run_climate_overlay') {
+    const tab = ['isochrone', 'microclimate', 'stormwater', 'civic'].includes(params.analysisType)
+      ? params.analysisType
+      : 'stormwater';
+    if (params.bioswaleAdoptionPct !== undefined) tkState.stormCfg.bioswaleAdoptionPct = Number(params.bioswaleAdoptionPct);
+    if (params.windDirDeg !== undefined) tkState.microCfg.windDirDeg = Number(params.windDirDeg);
+    setToolkitOpen(true);
+    setActiveTab(tab);
+    return { ok: true, detail: `Activated ${tab} 3D analytics overlay.` };
+  }
+
+  return { ok: false, detail: `Unsupported toolkit tool: ${tool}` };
 }
 
 export function initUrbanToolkit() {

@@ -21,6 +21,7 @@ import { clearGroup } from '../core/scene_util.js';
 import { buildZoningEnvelopesLayer, buildScenario } from '../layers/zoning.js';
 import { computeExposure, removeShadowHeatmap } from '../analysis/exposure.js';
 import { checkTimeChange, updateWeather } from '../layers/environment.js';
+import { updateArchitecturalNightGlow } from '../layers/architecture_detail.js';
 import { cameraBookmarks, loadCameraBookmarks, addCameraBookmark, renderCameraBookmarks } from './bookmarks.js';
 import {
   updateBlockStyleModeUi, populateDockSelects, updateDockControls, reflectDockSettings
@@ -316,8 +317,12 @@ function applyDockSetting(key, value, inputType) {
   if (key === 'timeOfDay' || key === 'weather' || key === 'fogDensity' || key === 'enableBloom' || key === 'enableSSAO') {
     if (key === 'weather') updateWeather();
     checkTimeChange();
-  } else if (key === 'autoTime' || key === 'autoTimeSpeed' || key === 'trafficSpeed' || key === 'bikeSpeed') {
+  } else if (key === 'nightWindowGlow') {
+    updateArchitecturalNightGlow(state.solar?.elevationDeg ?? 30);
+    requestRender();
+  } else if (key === 'autoTime' || key === 'autoTimeSpeed' || key === 'trafficSpeed' || key === 'bikeSpeed' || key === 'enableSignalSync') {
     updateDockControls();
+    requestRender();
   } else if (key === 'viewshedRadius') {
     // Used by the next viewshed run.
   } else if (['zoningCoverage', 'zoningFar', 'zoningMaxHeight', 'zoningSetback', 'highlightViolations', 'zoningBCoverage', 'zoningBFar', 'zoningBMaxHeight', 'zoningBSetback'].includes(key)) {
@@ -346,6 +351,10 @@ export function initDockUi() {
     document.querySelectorAll('.dock-panel').forEach((dock) => {
       if (dock !== target) dock.classList.add('hidden');
     });
+    const opening = target.classList.contains('hidden');
+    if (opening) {
+      document.getElementById('main-panel')?.classList.add('collapsed');
+    }
     target.classList.toggle('hidden');
     
     // Refresh Model Studio lists if opened
@@ -430,20 +439,24 @@ export function initDockUi() {
     });
   });
 
-  // Theme override (auto/light/dark) — stored in localStorage
+  // Theme override (light default / dark / auto) — stored in localStorage
   const themeSelect = document.getElementById('theme-mode-select');
   if (themeSelect) {
     const applyTheme = (value) => {
       const root = document.documentElement;
-      root.removeAttribute('data-theme');
-      if (value === 'light' || value === 'dark') {
-        root.setAttribute('data-theme', value);
+      if (value === 'dark') {
+        root.setAttribute('data-theme', 'dark');
+      } else if (value === 'auto') {
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        root.setAttribute('data-theme', prefersDark ? 'dark' : 'light');
+      } else {
+        root.setAttribute('data-theme', 'light');
       }
       try { if (!isPortableMode) localStorage.setItem('planx_3d_city_theme', value); } catch (_) {}
     };
-    let saved = 'auto';
-    try { saved = (isPortableMode ? 'auto' : localStorage.getItem('planx_3d_city_theme')) || 'auto'; } catch (_) {}
-    themeSelect.value = ['auto', 'light', 'dark'].includes(saved) ? saved : 'auto';
+    let saved = 'light';
+    try { saved = (isPortableMode ? 'light' : localStorage.getItem('planx_3d_city_theme')) || 'light'; } catch (_) {}
+    themeSelect.value = ['light', 'dark', 'auto'].includes(saved) ? saved : 'light';
     applyTheme(themeSelect.value);
     themeSelect.addEventListener('change', () => applyTheme(themeSelect.value));
   }

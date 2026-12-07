@@ -980,6 +980,42 @@ function handleKeyDown(e) {
   }
 }
 
+export async function runMasterplanFromAgent(params = {}) {
+  if (!plannerState.existingRoadsLocal.length) captureExistingRoadsSnapshot();
+  if (params.layoutMode) plannerState.config.layoutMode = params.layoutMode;
+  if (params.primaryZone && PLANNER_ZONES[params.primaryZone]) {
+    plannerState.config.primaryZone = params.primaryZone;
+    plannerState.config.hardCostPerM2 = PLANNER_ZONES[params.primaryZone].hardCostPerM2;
+    plannerState.config.rentPerM2Mo = PLANNER_ZONES[params.primaryZone].rentPerM2Mo;
+  }
+  if (Number.isFinite(Number(params.targetFloors))) plannerState.config.targetFloors = Number(params.targetFloors);
+  if (Number.isFinite(Number(params.parkPct))) plannerState.config.parkPct = Number(params.parkPct);
+  if (Number.isFinite(Number(params.lotCoveragePct))) plannerState.config.lotCoveragePct = Number(params.lotCoveragePct);
+  if (params.junctionStyle) settings.junctionStyle = params.junctionStyle;
+  plannerState.blockOverrides = {};
+  if (dockEl) syncControlsFromState();
+  await solveAndApply(true);
+  return plannerState.lastResult;
+}
+
+export function getPlannerStateSnapshot() {
+  return {
+    config: { ...plannerState.config },
+    sitePreset: plannerState.sitePreset,
+    sitePoly: plannerState.sitePoly.map((p) => [...p]),
+    schemes: plannerState.schemes.map((s) => ({ ...s }))
+  };
+}
+
+export function restorePlannerStateSnapshot(snap) {
+  if (!snap || typeof snap !== 'object') return;
+  if (snap.config) Object.assign(plannerState.config, snap.config);
+  if (snap.sitePreset) plannerState.sitePreset = snap.sitePreset;
+  if (Array.isArray(snap.sitePoly) && snap.sitePoly.length >= 3) plannerState.sitePoly = snap.sitePoly;
+  if (Array.isArray(snap.schemes)) plannerState.schemes = snap.schemes;
+  if (dockEl) syncControlsFromState();
+}
+
 export function initUrbanPlanner() {
   dockEl = document.getElementById('planner-dock');
   hudEl = document.getElementById('planner-hud');

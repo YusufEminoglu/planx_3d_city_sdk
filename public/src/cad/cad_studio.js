@@ -1361,7 +1361,7 @@ async function restoreOriginalCity() {
   await rebuildAndRefresh();
 }
 
-async function undoCad() {
+export async function undoCad() {
   if (!cadState.undoStack.length) {
     setStatus('Nothing to undo.');
     return;

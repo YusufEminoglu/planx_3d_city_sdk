@@ -1,5 +1,8 @@
 {
   "name": "PlanX 3D City",
   "description": "An interactive Three.js 3D urban cockpit for DEM, plan texture, road, block, parcel, building and street-life data.",
-  "requestFramePermissions": []
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

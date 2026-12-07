@@ -1,12 +1,17 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PlanX 3D City - 3D Urban Cockpit</title>
-    <meta name="description" content="PlanX 3D City: a 3D urban cockpit for DEM, plan, road, parcel, building and street-life data.">
+    <title>PlanX 3D City — 3D Urban Planning &amp; AI CAD Studio</title>
+    <meta name="description" content="PlanX 3D City: an interactive daylight 3D urban CAD studio with 4 specialized AI planning agents, real-world GIS site import, procedural architecture, and multimodal transit simulation.">
+    <meta property="og:title" content="PlanX 3D City">
+    <meta property="og:description" content="An interactive Three.js 3D urban cockpit for DEM, plan texture, road, block, parcel, building and street-life data.">
 
-    <link rel="stylesheet" href="style.css?v=0.8.85">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css?v=0.9.0">
 
     <script type="importmap">
         {
@@ -28,78 +33,131 @@
 
     <div id="map"></div>
 
+    <!-- Strict 3-Zone Daylight Technical CAD Top Bar -->
+    <header id="studio-topbar" class="studio-topbar">
+        <div class="topbar-brand">
+            <span class="brand-mark" aria-hidden="true"></span>
+            <span class="brand-title">PlanX 3D City</span>
+        </div>
+        <nav class="topbar-nav" aria-label="Workspaces">
+            <button type="button" class="topbar-tab" data-workspace="design">Design</button>
+            <button type="button" class="topbar-tab" data-workspace="ai">AI Studio</button>
+            <button type="button" class="topbar-tab" data-workspace="analytics">Analytics</button>
+            <button type="button" class="topbar-tab" data-workspace="gis">GIS Import</button>
+            <button type="button" class="topbar-tab" data-workspace="projects">Projects</button>
+        </nav>
+        <div class="topbar-actions">
+            <button type="button" id="top-export-report" class="topbar-cta">Export Report</button>
+        </div>
+    </header>
+
+    <!-- Design Sub-Bar (switches smoothly between Urban Planner & 3D CAD Studio) -->
+    <div id="design-subbar" class="design-subbar hidden">
+        <button type="button" id="design-open-planner" class="subbar-btn">Urban Planner (U)</button>
+        <button type="button" id="design-open-cad" class="subbar-btn">3D CAD Studio (C)</button>
+    </div>
+
+    <!-- Slim Collapsible Left Studio Tool Rail (consolidates all legacy top buttons) -->
     <div id="ui-container">
-        <button id="panel-toggle" class="panel-btn" title="Toggle dashboard" data-i18n-title="togglePanel">☰</button>
-        <button id="scene-toggle" class="panel-btn scene-btn" data-dock-target="scene-dock" title="Scene dock" data-i18n-title="dockTitleScene">●</button>
-        <button id="layers-toggle" class="panel-btn layers-btn" data-dock-target="layer-dock" title="Layer dock" data-i18n-title="dockTitleLayers">☷</button>
-        <button id="style-toggle" class="panel-btn style-btn" data-dock-target="style-dock" title="Style dock" data-i18n-title="dockTitleStyle">◩</button>
-        <button id="mobility-toggle" class="panel-btn mobility-btn" data-dock-target="mobility-dock" title="Mobility dock" data-i18n-title="dockTitleMobility">⇄</button>
-        <button id="furniture-toggle" class="panel-btn furniture-btn" data-dock-target="furniture-dock" title="Street furniture dock" data-i18n-title="dockTitleFurniture">⌂</button>
-        <button id="fences-toggle" class="panel-btn fences-btn" data-dock-target="fences-dock" title="Fences dock" data-i18n-title="dockTitleFences">⌗</button>
-        <button id="analysis-toggle" class="panel-btn analysis-btn" data-dock-target="analysis-dock" title="Analysis dock" data-i18n-title="dockTitleAnalysis">⌁</button>
-        <button id="narrative-toggle" class="panel-btn narrative-btn" data-dock-target="narrative-dock" title="Narrative Studio" data-i18n-title="dockTitleNarrative">▶</button>
-        <button id="advanced-toggle" class="panel-btn advanced-btn" title="Advanced controls" data-i18n-title="dockTitleAdvanced">⚙</button>
-        <button id="walk-toggle" class="panel-btn walk-btn" title="Walk mode" data-i18n-title="dockTitleWalk">W</button>
-        <button id="game-toggle" class="panel-btn game-btn advanced-game" title="Slingshot mode" data-i18n-title="dockTitleGame">◎</button>
-        <button id="model-studio-toggle" class="panel-btn model-studio-btn" data-dock-target="model-studio-dock" title="Model Studio" data-i18n-title="dockTitleModelStudio">✦</button>
-
-        <button id="bike-toggle" class="panel-btn bike-btn" data-dock-target="bike-dock" title="Bike lane dock" data-i18n-title="dockTitleBike">B</button>
-        <button id="cad-toggle" class="panel-btn cad-btn" title="3D Urban CAD &amp; Generative City Studio (C)">CAD</button>
-        <button id="planner-toggle" class="panel-btn planner-btn" title="Urban Planner &amp; Feasibility Studio (U)">PLAN</button>
-        <button id="toolkit-toggle" class="panel-btn toolkit-btn" title="Urban Planning &amp; Analytics Toolkit (T)">TOOLS</button>
-
-        <div id="recording-container">
-            <button id="btn-toggle-rec" class="panel-btn" style="left:0;position:relative;" title="Camera panel" data-i18n-title="cameraPanel">CAM</button>
-            <div id="recording-panel" class="recording-panel hidden">
-                <div class="cam-row">
-                    <button id="btn-screenshot" class="cam-action-btn" title="Screenshot" data-i18n-title="screenshot"><span data-i18n="screenshot">Screenshot</span></button>
-                    <button id="btn-auto-orbit" class="cam-action-btn orbit-btn" title="Orbit" data-i18n-title="orbit"><span data-i18n="orbit">Orbit</span></button>
-                </div>
-
-                <div class="cam-row">
-                    <select id="screenshot-size" class="cam-select" title="Screenshot size">
-                        <option value="screen">Screen</option>
-                        <option value="2x">2x</option>
-                        <option value="4k">4K</option>
-                        <option value="8k">8K</option>
-                    </select>
-                    <button id="btn-copy-view" class="cam-action-btn" title="Copy a link that opens this view"><span>Copy view link</span></button>
-                </div>
-
-                <div class="cam-row cam-slider-row">
-                    <span class="cam-label">FOV</span>
-                    <input type="range" id="fov-slider" min="30" max="100" value="58" class="cam-range">
-                    <span id="fov-val" class="cam-val">58°</span>
-                </div>
-
-                <div class="cam-row cam-slider-row">
-                    <span class="cam-label" data-i18n="walkSpeedShort">Walk speed</span>
-                    <input type="range" id="walk-speed-slider" min="0.2" max="5" step="0.1" value="1.0" class="cam-range">
-                    <span id="walk-speed-val" class="cam-val">1.0x</span>
-                </div>
-
-                <div class="cam-divider"></div>
-
-                <div class="cam-row">
-                    <select id="rec-quality" class="rec-select">
-                        <option value="2500000">SD 2.5M</option>
-                        <option value="5000000" selected>HD 5M</option>
-                        <option value="10000000">4K 10M</option>
-                    </select>
-                    <button id="btn-record" class="record-btn" data-i18n="record">Record</button>
-                    <button id="btn-stop" class="stop-btn" style="display:none;" data-i18n="stop">Stop</button>
-                    <span id="recording-time" style="display:none;">00:00</span>
+        <nav id="studio-rail" class="studio-rail" aria-label="Viewport Tools">
+            <button id="panel-toggle" class="rail-btn" title="Project Overview" data-i18n-title="togglePanel">
+                <span class="rail-ico">▤</span><span class="rail-lbl">Info</span>
+            </button>
+            <button id="layers-toggle" class="rail-btn" data-dock-target="layer-dock" title="Layers (L)" data-i18n-title="dockTitleLayers">
+                <span class="rail-ico">☷</span><span class="rail-lbl">Layers</span>
+            </button>
+            <button id="scene-toggle" class="rail-btn" data-dock-target="scene-dock" title="Scene &amp; Sun (S)" data-i18n-title="dockTitleScene">
+                <span class="rail-ico">☀</span><span class="rail-lbl">Scene</span>
+            </button>
+            <button id="style-toggle" class="rail-btn" data-dock-target="style-dock" title="Architecture &amp; Style" data-i18n-title="dockTitleStyle">
+                <span class="rail-ico">◩</span><span class="rail-lbl">Arch</span>
+            </button>
+            <button id="mobility-toggle" class="rail-btn" data-dock-target="mobility-dock" title="Mobility &amp; Transit" data-i18n-title="dockTitleMobility">
+                <span class="rail-ico">⇄</span><span class="rail-lbl">Transit</span>
+            </button>
+            <div class="rail-sep"></div>
+            <button id="cad-toggle" class="rail-btn" title="3D Urban CAD Studio (C)">
+                <span class="rail-ico">✎</span><span class="rail-lbl">CAD</span>
+            </button>
+            <button id="planner-toggle" class="rail-btn" title="Urban Planner &amp; Feasibility (U)">
+                <span class="rail-ico">⊞</span><span class="rail-lbl">Plan</span>
+            </button>
+            <button id="toolkit-toggle" class="rail-btn" title="8-Tool Urban Analytics (T)">
+                <span class="rail-ico">⌖</span><span class="rail-lbl">Tools</span>
+            </button>
+            <div class="rail-sep"></div>
+            <div id="recording-container" class="rail-cam-wrap">
+                <button id="btn-toggle-rec" class="rail-btn" title="Camera &amp; Capture" data-i18n-title="cameraPanel">
+                    <span class="rail-ico">◎</span><span class="rail-lbl">Cam</span>
+                </button>
+                <div id="recording-panel" class="recording-panel hidden">
+                    <div class="cam-row">
+                        <button id="btn-screenshot" class="cam-action-btn" title="Screenshot" data-i18n-title="screenshot"><span data-i18n="screenshot">Screenshot</span></button>
+                        <button id="btn-auto-orbit" class="cam-action-btn orbit-btn" title="Orbit" data-i18n-title="orbit"><span data-i18n="orbit">Orbit</span></button>
+                    </div>
+                    <div class="cam-row">
+                        <select id="screenshot-size" class="cam-select" title="Screenshot size">
+                            <option value="screen">Screen</option>
+                            <option value="2x">2x</option>
+                            <option value="4k">4K</option>
+                            <option value="8k">8K</option>
+                        </select>
+                        <button id="btn-copy-view" class="cam-action-btn" title="Copy a link that opens this view"><span>Copy view link</span></button>
+                    </div>
+                    <div class="cam-row cam-slider-row">
+                        <span class="cam-label">FOV</span>
+                        <input type="range" id="fov-slider" min="30" max="100" value="58" class="cam-range">
+                        <span id="fov-val" class="cam-val">58°</span>
+                    </div>
+                    <div class="cam-row cam-slider-row">
+                        <span class="cam-label" data-i18n="walkSpeedShort">Walk speed</span>
+                        <input type="range" id="walk-speed-slider" min="0.2" max="5" step="0.1" value="1.0" class="cam-range">
+                        <span id="walk-speed-val" class="cam-val">1.0x</span>
+                    </div>
+                    <div class="cam-divider"></div>
+                    <div class="cam-row">
+                        <select id="rec-quality" class="rec-select">
+                            <option value="2500000">SD 2.5M</option>
+                            <option value="5000000" selected>HD 5M</option>
+                            <option value="10000000">4K 10M</option>
+                        </select>
+                        <button id="btn-record" class="record-btn" data-i18n="record">Record</button>
+                        <button id="btn-stop" class="stop-btn" style="display:none;" data-i18n="stop">Stop</button>
+                        <span id="recording-time" style="display:none;">00:00</span>
+                    </div>
                 </div>
             </div>
+            <button type="button" id="rail-more-toggle" class="rail-btn" title="More Studio Tools">
+                <span class="rail-ico">⋯</span><span class="rail-lbl">More</span>
+            </button>
+            <div class="rail-sep"></div>
+            <button type="button" id="rail-collapse-btn" class="rail-btn" title="Toggle Compact Tool Rail">
+                <span class="rail-ico">⇄</span><span class="rail-lbl">Slim</span>
+            </button>
+        </nav>
+
+        <!-- Clean Flyout Menu for Secondary Docks (no top-bar clutter) -->
+        <div id="rail-more-menu" class="rail-more-menu hidden">
+            <button id="analysis-toggle" class="more-item" data-dock-target="analysis-dock">Solar, Wind &amp; Zoning</button>
+            <button id="bike-toggle" class="more-item" data-dock-target="bike-dock">Bike Lanes &amp; Cyclists</button>
+            <button id="furniture-toggle" class="more-item" data-dock-target="furniture-dock">Street Furniture &amp; Lights</button>
+            <button id="fences-toggle" class="more-item" data-dock-target="fences-dock">Fences &amp; Borders</button>
+            <button id="narrative-toggle" class="more-item" data-dock-target="narrative-dock">Narrative &amp; 3D Tiles</button>
+            <button id="model-studio-toggle" class="more-item" data-dock-target="model-studio-dock">Custom 3D Models (.glb)</button>
+            <div class="more-divider"></div>
+            <button id="walk-toggle" class="more-item">First-Person Walk (W)</button>
+            <button id="game-toggle" class="more-item">Interactive Target Mode</button>
+            <button id="advanced-toggle" class="more-item">Advanced Parameters</button>
+            <button type="button" id="rail-shortcuts-btn" class="more-item">Keyboard Shortcuts (?)</button>
         </div>
 
-        <div class="glass-panel" id="main-panel">
+        <div class="glass-panel collapsed" id="main-panel">
             <div class="dashboard-head">
                 <div>
                     <h1 data-i18n="title">PlanX 3D City</h1>
-                    <p class="dashboard-sub" data-i18n="desc">A production-ready 3D urban cockpit for DEM, plan, road, block, parcel, building and street-life data.</p>
+                    <p class="dashboard-sub" data-i18n="desc">Daylight 3D urban CAD workstation for masterplanning, zoning, transit, and climate analysis.</p>
                 </div>
-                <span id="scene-state" class="scene-pill" data-i18n="scenePreparing">Preparing</span>
+                <span id="scene-state" class="scene-status-label" data-i18n="scenePreparing">Preparing</span>
             </div>
             <div class="metric-grid" id="scene-metrics">
                 <div><span id="metric-buildings">-</span><small data-i18n="metricBuildings">Buildings</small></div>
@@ -227,10 +285,13 @@
         <label><span data-i18n="lblMosqueScaleY">Scale Y</span> <input type="range" min="0.1" max="10" step="0.1" data-setting="mosqueScaleY" value="1.0"></label>
         <label><span data-i18n="lblMosqueScaleZ">Scale Z</span> <input type="range" min="0.1" max="10" step="0.1" data-setting="mosqueScaleZ" value="1.0"></label>
         <label><span data-i18n="lblMosqueRotation">Rotation Angle</span> <input type="range" min="0" max="360" step="1" data-setting="mosqueRotation" value="0"></label>
-        <div class="dock-subtitle">Procedural Rules</div>
+        <div class="dock-subtitle">Procedural Architecture &amp; Night Lighting</div>
         <label><input type="checkbox" data-setting="showRoadMarkings"> <span>Show Road Markings</span></label>
         <label><input type="checkbox" data-setting="showLedges"> <span>Facade Ledges / Slabs</span></label>
-        <label><input type="checkbox" data-setting="showStorefronts"> <span>Ground Storefronts</span></label>
+        <label><input type="checkbox" data-setting="showBalconies"> <span>Projecting Slab Balconies</span></label>
+        <label><input type="checkbox" data-setting="showStorefronts"> <span>Ground Retail Storefronts</span></label>
+        <label><input type="checkbox" data-setting="showRooftopSolar"> <span>Rooftop Green Roofs &amp; Solar PV</span></label>
+        <label><input type="checkbox" data-setting="nightWindowGlow"> <span>Warm Dusk/Night Window Glow</span></label>
         <label><input type="checkbox" data-setting="showRoofDetails"> <span>Parapets, Plinths &amp; Rooftop Plant</span></label>
         <label><span>Building Setback (m)</span> <input type="range" min="0" max="5.0" step="0.1" data-setting="buildingSetback"></label>
         <label><span>Ledge Projection (m)</span> <input type="range" min="0.05" max="0.6" step="0.05" data-setting="ledgeProjection"></label>
@@ -241,7 +302,17 @@
     </aside>
 
     <aside class="dock-panel hidden" id="mobility-dock">
-        <div class="dock-head"><span data-i18n="dockMobility">Mobility</span><button class="dock-close" data-close="mobility-dock">x</button></div>
+        <div class="dock-head"><span data-i18n="dockMobility">Mobility &amp; Transit</span><button class="dock-close" data-close="mobility-dock">x</button></div>
+        <div class="dock-subtitle">Public Transit &amp; Signal Sync</div>
+        <label><input type="checkbox" data-setting="enableSignalSync"> <span>Synchronized 3D Traffic Signals</span></label>
+        <label><input type="checkbox" data-setting="showTransitLine"> <span>Active Public Transit Corridor</span></label>
+        <label><span>Transit Mode</span>
+            <select data-setting="transitMode">
+                <option value="tram">Articulated Light Rail (Tram)</option>
+                <option value="brt">Dedicated Electric BRT Bus</option>
+            </select>
+        </label>
+        <label><span>Transit Fleet Size</span> <input type="range" min="1" max="8" step="1" data-setting="transitFleetCount"></label>
         <div class="dock-subtitle" data-i18n="lblRoadPlatform">Road platform</div>
         <label><span data-i18n="lblRoadProfile">Street profile</span> <select data-setting="roadPlatformProfile"></select></label>
         <label><span data-i18n="lblRoadAnalysis">Road analysis</span> <select data-setting="roadColorMode"></select></label>
@@ -1347,6 +1418,135 @@
         </div>
     </section>
 
-    <script type="module" src="app.js?v=0.8.85"></script>
+    <!-- 4-AGENT URBAN PLANNING AI STUDIO DRAWER -->
+    <aside id="ai-studio-panel" class="studio-drawer hidden" aria-label="4-Agent AI Urban Studio">
+        <div class="drawer-head">
+            <div>
+                <h2 class="drawer-title">4-Agent Urban AI Studio</h2>
+                <div id="ai-agent-role" class="drawer-sub">Masterplan Design Agent · Urban Form, Grid &amp; Architecture</div>
+            </div>
+            <button type="button" id="ai-close" class="drawer-close" title="Close AI Studio">×</button>
+        </div>
+
+        <div class="ai-agent-tabs">
+            <button type="button" class="ai-tab active" data-ai-agent="design">Design</button>
+            <button type="button" class="ai-tab" data-ai-agent="zoning">Zoning</button>
+            <button type="button" class="ai-tab" data-ai-agent="mobility">Mobility</button>
+            <button type="button" class="ai-tab" data-ai-agent="climate">Climate</button>
+        </div>
+
+        <div id="ai-quick-prompts" class="ai-quick-prompts"></div>
+
+        <div id="ai-message-feed" class="ai-message-feed"></div>
+
+        <div class="ai-queue-section">
+            <div class="ai-queue-head">
+                <span>Executable 3D Action Plan</span>
+                <div class="ai-queue-btns">
+                    <button type="button" id="ai-undo-btn" class="studio-btn-ghost">Undo</button>
+                    <button type="button" id="ai-apply-all" class="studio-btn-primary">Apply All</button>
+                </div>
+            </div>
+            <div id="ai-action-queue" class="ai-action-queue"></div>
+        </div>
+
+        <div class="ai-composer">
+            <textarea id="ai-prompt-input" rows="2" placeholder="Describe a planning goal (e.g. 'Add tram boulevard, raise mixed-use to 7 floors, add cooling park')..."></textarea>
+            <div class="ai-composer-actions">
+                <button type="button" id="ai-orchestrate-btn" class="studio-btn-secondary">Run All 4 Agents</button>
+                <button type="button" id="ai-send-btn" class="studio-btn-primary">Ask Design</button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- REAL-WORLD GIS IMPORTER DRAWER (OSM OVERPASS + LOCAL GEOJSON) -->
+    <aside id="gis-import-panel" class="studio-drawer hidden" aria-label="Real-World GIS Site Import">
+        <div class="drawer-head">
+            <div>
+                <h2 class="drawer-title">Real-World GIS Site Import</h2>
+                <div class="drawer-sub">OpenStreetMap Vectors (Nominatim &amp; Overpass) + Local GeoJSON</div>
+            </div>
+            <button type="button" id="gis-close" class="drawer-close" title="Close GIS Import">×</button>
+        </div>
+
+        <div class="drawer-body">
+            <div class="drawer-section">
+                <div class="drawer-sec-title">Search Real-World Location</div>
+                <div class="gis-search-row">
+                    <input type="text" id="gis-search-input" placeholder="e.g. Kadikoy Istanbul, Eixample Barcelona...">
+                    <button type="button" id="gis-search-btn" class="studio-btn-secondary">Search</button>
+                </div>
+                <div id="gis-search-results" class="gis-search-results"></div>
+                <div class="drawer-sec-title" style="margin-top:10px;">Iconic Urban Presets</div>
+                <div id="gis-preset-cities" class="gis-presets"></div>
+            </div>
+
+            <div class="drawer-section">
+                <div class="drawer-sec-title">Extraction Parameters</div>
+                <div class="gis-coords-grid">
+                    <label><span>Latitude</span><input type="number" id="gis-lat-input" step="0.0001" value="41.3917"></label>
+                    <label><span>Longitude</span><input type="number" id="gis-lon-input" step="0.0001" value="2.1649"></label>
+                </div>
+                <label class="gis-range-row">
+                    <span>Site Radius <b id="gis-radius-val">320 m</b></span>
+                    <input type="range" id="gis-radius-slider" min="180" max="650" step="20" value="320">
+                </label>
+                <button type="button" id="gis-import-osm-btn" class="studio-btn-primary studio-btn-full">Load into 3D Scene</button>
+                <div id="gis-import-status" class="gis-status"></div>
+            </div>
+
+            <div class="drawer-section">
+                <div class="drawer-sec-title">Upload Local GeoJSON Layer</div>
+                <div class="gis-upload-grid">
+                    <select id="gis-geojson-layer">
+                        <option value="buildingsFc">Buildings Layer</option>
+                        <option value="roadsFc">Roads Layer</option>
+                        <option value="blocksFc">Blocks / Parks Layer</option>
+                        <option value="parcelsFc">Parcels Layer</option>
+                        <option value="treesFc">Trees Layer</option>
+                        <option value="waterlines">Waterlines Layer</option>
+                    </select>
+                    <input type="file" id="gis-geojson-file" accept=".geojson,.json">
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- SERVER PROJECT LIBRARY & EXECUTIVE EXPORT DRAWER -->
+    <aside id="projects-panel" class="studio-drawer hidden" aria-label="Projects &amp; Export Hub">
+        <div class="drawer-head">
+            <div>
+                <h2 class="drawer-title">Projects &amp; Deliverables</h2>
+                <div class="drawer-sub">Server-Backed Masterplan Library · PDF, CAD DXF, GeoJSON &amp; CityJSON</div>
+            </div>
+            <button type="button" id="proj-close" class="drawer-close" title="Close Projects">×</button>
+        </div>
+
+        <div class="drawer-body">
+            <div class="drawer-section">
+                <div class="drawer-sec-title">Save Active Masterplan to Server</div>
+                <input type="text" id="proj-name-input" class="studio-input" placeholder="Project name (e.g. Harbor TOD Phase 1)">
+                <input type="text" id="proj-desc-input" class="studio-input" placeholder="Short design notes (optional)">
+                <button type="button" id="proj-save-btn" class="studio-btn-primary studio-btn-full">Save Project</button>
+            </div>
+
+            <div class="drawer-section">
+                <div class="drawer-sec-title">Executive &amp; CAD Exports</div>
+                <div class="export-grid">
+                    <button type="button" id="proj-export-pdf" class="studio-btn-primary">Executive PDF Report</button>
+                    <button type="button" id="proj-export-dxf" class="studio-btn-secondary">CAD Drawing (.dxf)</button>
+                    <button type="button" id="proj-export-geojson" class="studio-btn-secondary">Masterplan (.geojson)</button>
+                    <button type="button" id="proj-export-cityjson" class="studio-btn-secondary">CityJSON 2.0 (.json)</button>
+                </div>
+            </div>
+
+            <div class="drawer-section">
+                <div class="drawer-sec-title">Saved Server Projects</div>
+                <div id="proj-saved-list" class="proj-saved-list"></div>
+            </div>
+        </div>
+    </aside>
+
+    <script type="module" src="app.js?v=0.9.0"></script>
 </body>
 </html>

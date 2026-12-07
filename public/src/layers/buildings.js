@@ -19,6 +19,7 @@ import {
 import { textureFromSet, metersToLocal, buildingLevels, isRasterTextureMode } from '../core/data.js';
 import { clearGroup, isSceneBuildStale, layerBuildTimings } from '../core/scene_util.js';
 import { terrainLocalYAt } from '../terrain/terrain.js';
+import { buildArchitecturalDetails } from './architecture_detail.js';
 
 export function estimateBuildingFeatureMetrics(feature) {
   const props = feature?.properties || {};
@@ -338,6 +339,7 @@ export async function buildBuildingLayer(buildingsFc, buildToken = state.sceneBu
     state.hoveredBuilding = null;
     setHoveredBuildingId(-1);
     addBuildingBuckets(buildingGroup, buckets, looks, records, { isNight: (state.solar.elevationDeg ?? 30) < -3 });
+    buildArchitecturalDetails(buildingsFc, buildingGroup);
   }
   // Templates were cloned into the shared materials; their textures stay.
   for (const look of looks) look.material.dispose();

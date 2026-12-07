@@ -29,6 +29,7 @@ import { assetPoolVariants, mappedField, buildingFunctionValue, settings } from 
 import { textureFromSet, metersToLocal, EMPTY_GEOJSON } from '../core/data.js';
 import { clearGroup, shapeFromLocalPolygon, isSceneBuildStale } from '../core/scene_util.js';
 import { terrainLocalYAt } from '../terrain/terrain.js';
+import { getSignalPhaseState } from '../streetscape.js';
 
 function roadAllowsCars(feature) {
   const access = state.projectManifest?.roadAccess;
@@ -532,6 +533,9 @@ export async function buildRoadsAndTraffic(roadsFc, buildToken = state.sceneBuil
   traffic.carShadows = null;
   traffic.headlightPools = null;
   traffic.roadNetwork = null;
+  transitState.vehicles = [];
+  transitState.corridorLines = [];
+  transitState.stops = [];
   if (!roadsFc?.features?.length) {
     roadNetworkCache = { fc: null, key: '', lines: [], network: [] };
     return;
@@ -873,6 +877,7 @@ export async function buildRoadsAndTraffic(roadsFc, buildToken = state.sceneBuil
   }
 
   if (settings.showCars) spawnVehicles(lines);
+  buildTransitCorridor(lines);
   buildBicycleTraffic();
 }
 
@@ -1555,26 +1560,302 @@ function spawnVehicles(lines) {
   updateVehicles(0, true);
 }
 
+const transitState = {
+  vehicles: [],
+  corridorLines: [],
+  stops: []
+};
+
+function createTransitVehicleMesh(mode = 'tram', idx = 0) {
+  const root = new THREE.Group();
+  const isTram = mode === 'tram';
+  const bodyColor = isTram ? 0xf8fafc : 0x0284c7;
+  const stripeColor = isTram ? 0x0f766e : 0xfacc15;
+  const bodyMat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.32, metalness: 0.2 });
+  const stripeMat = new THREE.MeshStandardMaterial({ color: stripeColor, roughness: 0.35, metalness: 0.15 });
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: 0x1e293b,
+    emissive: 0xffd78c,
+    emissiveIntensity: 0.28,
+    roughness: 0.15,
+    metalness: 0.4
+  });
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, metalness: 0.35 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.7 });
+
+  const buildCarriage = (zOff, len) => {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(2.45, 2.55, len), bodyMat);
+    body.position.set(0, 1.55, zOff);
+    body.castShadow = true;
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.36, len + 0.04), stripeMat);
+    stripe.position.set(0, 0.72, zOff);
+    const windows = new THREE.Mesh(new THREE.BoxGeometry(2.49, 1.05, len - 0.5), glassMat);
+    windows.position.set(0, 1.85, zOff);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.22, len - 0.6), roofMat);
+    roof.position.set(0, 2.9, zOff);
+    g.add(body, stripe, windows, roof);
+    return g;
+  };
+
+  if (isTram) {
+    // 2-car articulated modern light rail tram + pantograph
+    root.add(buildCarriage(4.2, 7.6));
+    root.add(buildCarriage(-4.2, 7.6));
+    const bellow = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.3, 1.0), darkMat);
+    bellow.position.set(0, 1.55, 0);
+    const pantoBase = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.5, 0.9), roofMat);
+    pantoBase.position.set(0, 3.25, 2.5);
+    const pantoArm = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, 0.12), roofMat);
+    pantoArm.position.set(0, 3.9, 2.5);
+    root.add(bellow, pantoBase, pantoArm);
+  } else {
+    // Articulated Electric BRT Bus
+    root.add(buildCarriage(2.8, 6.2));
+    root.add(buildCarriage(-3.6, 5.4));
+    const bellow = new THREE.Mesh(new THREE.BoxGeometry(2.25, 2.35, 1.05), darkMat);
+    bellow.position.set(0, 1.52, -0.55);
+    root.add(bellow);
+  }
+
+  root.name = `transit:${mode}:${idx}`;
+  return { mesh: root, glassMat };
+}
+
+function buildTransitShelter(x, y, z, yaw, isTram) {
+  const g = new THREE.Group();
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.65, roughness: 0.35 });
+  const accentMat = new THREE.MeshStandardMaterial({ color: isTram ? 0x0f766e : 0x0284c7, roughness: 0.4 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.45, roughness: 0.12 });
+  const deckMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.88 });
+
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.24, 9.0), deckMat);
+  deck.position.set(0, 0.12, 0);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.14, 7.6), accentMat);
+  roof.position.set(0, 2.85, 0);
+  const backGlass = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.3, 7.0), glassMat);
+  backGlass.position.set(-0.92, 1.5, 0);
+  for (const pz of [-3.2, 0, 3.2]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.7, 0.12), frameMat);
+    post.position.set(-0.9, 1.45, pz);
+    g.add(post);
+  }
+  const totem = new THREE.Mesh(new THREE.BoxGeometry(0.35, 3.2, 0.55), accentMat);
+  totem.position.set(0.65, 1.65, 4.1);
+  g.add(deck, roof, backGlass, totem);
+  g.position.set(x, y, z);
+  g.rotation.y = yaw;
+  return g;
+}
+
+function buildTransitCorridor(lines) {
+  transitState.vehicles = [];
+  transitState.corridorLines = [];
+  transitState.stops = [];
+  if (!settings.showTransitLine || !lines?.length) return;
+
+  // Select top arterial / widest continuous road segments for the public transit corridor
+  const candidates = lines
+    .map((line, idx) => ({ line, idx, len: line.curve ? line.curve.getLength() : 0 }))
+    .filter((item) => item.line.allowsCars && item.len >= 45)
+    .sort((a, b) => (b.line.width * 6 + b.len) - (a.line.width * 6 + a.len))
+    .slice(0, Math.min(3, Math.max(1, Math.ceil(lines.length / 8))));
+
+  if (!candidates.length) return;
+
+  const isTram = settings.transitMode !== 'brt';
+  const trackMat = new THREE.MeshStandardMaterial({
+    color: isTram ? 0x64748b : 0x0284c7,
+    roughness: isTram ? 0.35 : 0.72,
+    metalness: isTram ? 0.75 : 0.05,
+    polygonOffset: true,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4
+  });
+
+  const transitGroup = new THREE.Group();
+  transitGroup.name = 'PlanX_Transit_Corridor';
+  roadGroup.add(transitGroup);
+
+  for (const cand of candidates) {
+    const { line } = cand;
+    const curve = line.curve;
+    const len = cand.len;
+    transitState.corridorLines.push(cand);
+
+    // Render steel dual tram rails or dedicated painted BRT transit lane
+    const samples = Math.max(18, Math.ceil(len / 3.5));
+    const railOffsets = isTram ? [-0.72, 0.72] : [0];
+    const stripW = isTram ? 0.14 : 2.6;
+    for (const rOff of railOffsets) {
+      const strip = new StripMesh();
+      const leftPts = [];
+      const rightPts = [];
+      const col = new THREE.Color(isTram ? 0x94a3b8 : 0x0284c7);
+      for (let i = 0; i <= samples; i++) {
+        const u = i / samples;
+        const p = curve.getPointAt(u);
+        const t = curve.getTangentAt(u);
+        const h = Math.hypot(t.x, t.z) || 1;
+        const rx = -t.z / h;
+        const rz = t.x / h;
+        const cx = p.x + rx * rOff;
+        const cz = p.z + rz * rOff;
+        const cy = smoothRoadDemY(cx, cz, terrainLocalYAt) + LAYER.road + 0.055;
+        leftPts.push([cx - rx * stripW * 0.5, cy, cz - rz * stripW * 0.5]);
+        rightPts.push([cx + rx * stripW * 0.5, cy, cz + rz * stripW * 0.5]);
+      }
+      strip.strip(rightPts, leftPts, UP, col);
+      const geo = strip.build();
+      if (geo) {
+        const m = new THREE.Mesh(geo, trackMat);
+        m.renderOrder = 33;
+        transitGroup.add(m);
+      }
+    }
+
+    // Place 2 architectural transit stops along the corridor
+    const stopFractions = len > 140 ? [0.28, 0.72] : [0.5];
+    for (const frac of stopFractions) {
+      const p = curve.getPointAt(frac);
+      const t = curve.getTangentAt(frac);
+      const h = Math.hypot(t.x, t.z) || 1;
+      const rx = -t.z / h;
+      const rz = t.x / h;
+      const lat = line.halfWidth + 1.5;
+      const sx = p.x + rx * lat;
+      const sz = p.z + rz * lat;
+      const sy = smoothRoadDemY(sx, sz, terrainLocalYAt) + LAYER.sidewalk;
+      const yaw = Math.atan2(t.x, t.z);
+      transitGroup.add(buildTransitShelter(sx, sy, sz, yaw, isTram));
+      transitState.stops.push({ lineIdx: cand.idx, s: frac * len });
+    }
+  }
+
+  const fleet = Math.max(1, Math.min(8, Math.round(Number(settings.transitFleetCount) || 4)));
+  for (let i = 0; i < fleet; i++) {
+    const cand = candidates[i % candidates.length];
+    const dir = i % 2 === 0 ? 1 : -1;
+    const { mesh, glassMat } = createTransitVehicleMesh(isTram ? 'tram' : 'brt', i);
+    transitGroup.add(mesh);
+    transitState.vehicles.push({
+      mesh,
+      glassMat,
+      line: cand.line,
+      lineIdx: cand.idx,
+      len: cand.len,
+      dir,
+      s: ((i + 0.35) / fleet) * cand.len,
+      speed: isTram ? 10.5 : 11.5,
+      dwellTimer: 0,
+      lastStopKey: ''
+    });
+  }
+  updateTransit(0, true);
+}
+
+function updateTransit(dt, force = false) {
+  if (!transitState.vehicles.length) return;
+  const night = (state.solar.elevationDeg ?? 30) < 0;
+  const speedScale = Math.max(0, Number(settings.trafficSpeed) || 0);
+  const effDt = dt * speedScale;
+
+  for (const tv of transitState.vehicles) {
+    tv.glassMat.emissiveIntensity = night ? 1.55 : 0.2;
+    if (effDt > 0 && !force) {
+      if (tv.dwellTimer > 0) {
+        tv.dwellTimer = Math.max(0, tv.dwellTimer - effDt);
+      } else {
+        tv.s += tv.speed * effDt;
+        if (tv.s >= tv.len - 8) {
+          tv.dir = -tv.dir;
+          tv.s = 8;
+          tv.lastStopKey = '';
+        }
+        // Check station dwell stop
+        const actualS = tv.dir > 0 ? tv.s : tv.len - tv.s;
+        for (const st of transitState.stops) {
+          if (st.lineIdx !== tv.lineIdx) continue;
+          const key = `${st.lineIdx}:${Math.round(st.s)}:${tv.dir}`;
+          if (tv.lastStopKey !== key && Math.abs(actualS - st.s) < 2.4) {
+            tv.dwellTimer = 2.8;
+            tv.lastStopKey = key;
+            break;
+          }
+        }
+      }
+    }
+    const u = Math.min(0.99, Math.max(0.01, (tv.dir > 0 ? tv.s : tv.len - tv.s) / Math.max(1, tv.len)));
+    tv.line.curve.getPointAt(u, tmpP);
+    tv.line.curve.getTangentAt(u, tmpT).multiplyScalar(tv.dir);
+    const h = Math.hypot(tmpT.x, tmpT.z) || 1;
+    const isTram = settings.transitMode !== 'brt';
+    const latOffset = isTram ? 0 : Math.max(1.6, tv.line.halfWidth - 1.8) * tv.dir;
+    const px = tmpP.x - (tmpT.z / h) * latOffset;
+    const pz = tmpP.z + (tmpT.x / h) * latOffset;
+    const py = smoothRoadDemY(px, pz, terrainLocalYAt) + LAYER.road + 0.06;
+    tv.mesh.position.set(px, py, pz);
+    tv.mesh.rotation.y = Math.atan2(tmpT.x, tmpT.z);
+  }
+}
+
+function isApproachingRedSignal(car, line, netInfo, len, sigState) {
+  if (!settings.enableSignalSync || !sigState?.active) return false;
+  if (!netInfo?.junctions?.length) return false;
+  const scale = len / Math.max(1e-6, netInfo.length);
+  const actualS = car.dir > 0 ? car.s : len - car.s;
+  for (const j of netInfo.junctions) {
+    if ((j.degree ?? 0) < 3 || j.kind === 'roundabout') continue;
+    const jAt = j.at * scale;
+    const distAhead = car.dir > 0 ? (jAt - actualS) : (actualS - jAt);
+    const stopDist = (car.dir > 0 ? (j.clearBefore ?? j.clear) : (j.clearAfter ?? j.clear)) * scale + 3.2;
+    const gapToStop = distAhead - stopDist;
+    if (gapToStop > 0.2 && gapToStop < 16.5) {
+      const u = Math.min(1, Math.max(0, actualS / Math.max(1, len)));
+      line.curve.getTangentAt(u, tmpT);
+      const axisState = Math.abs(tmpT.x) >= Math.abs(tmpT.z) ? sigState.phaseA : sigState.phaseB;
+      if (axisState === 'RED' || (axisState === 'AMBER' && gapToStop > 4.5)) {
+        return gapToStop;
+      }
+    }
+  }
+  return false;
+}
+
 function updateVehicles(dt, force = false) {
   const net = traffic.roadNetwork;
   if (!net || !state.cars.length) return;
   const { lines, network } = net;
+  const sigState = getSignalPhaseState();
   if (dt > 0) {
     // Leaders: sort every lane by distance travelled.
     for (const list of traffic.lanes.values()) list.sort((a, b) => a.s - b.s);
     for (const list of traffic.lanes.values()) {
       for (let i = 0; i < list.length; i++) {
         const car = list[i];
-        const len = lines[car.line].curve.getLength();
+        const line = lines[car.line];
+        const len = line.curve.getLength();
         // Slow down towards a junction (or a turn-around at a dead end).
         const toEnd = len - car.s;
-        const vMax = Math.min(car.v0, TURN_SPEED + Math.sqrt(2 * CAR_BRAKE * Math.max(0, toEnd - 4)));
+        let vMax = Math.min(car.v0, TURN_SPEED + Math.sqrt(2 * CAR_BRAKE * Math.max(0, toEnd - 4)));
         let interaction = 0;
+
+        // Synchronized 3D Traffic Signal Stop-Line Braking
+        const redGap = isApproachingRedSignal(car, line, network[car.line], len, sigState);
+        if (redGap !== false) {
+          if (redGap < 2.2) {
+            vMax = 0;
+            interaction = 8;
+          } else {
+            vMax = Math.min(vMax, Math.sqrt(2 * CAR_BRAKE * Math.max(0, redGap - 1.6)));
+          }
+        }
+
         const leader = list[i + 1];
         if (leader) {
           const gap = Math.max(0.1, leader.s - car.s - (leader.spec.L + car.spec.L) / 2);
           const sStar = CAR_LENGTH_GAP + car.v * CAR_HEADWAY + (car.v * (car.v - leader.v)) / (2 * Math.sqrt(CAR_ACCEL * CAR_BRAKE));
-          interaction = (Math.max(0, sStar) / gap) ** 2;
+          interaction = Math.max(interaction, (Math.max(0, sStar) / gap) ** 2);
         }
         const a = CAR_ACCEL * (1 - (car.v / Math.max(0.1, vMax)) ** 4 - interaction);
         car.v = Math.max(0, Math.min(car.v0 * 1.05, car.v + Math.max(-9, a) * dt));
@@ -1892,12 +2173,17 @@ export function hitPedestrian(raycaster, maxDistance = 40) {
   return true;
 }
 
+export function hasActiveTransit() {
+  return transitState.vehicles.length > 0;
+}
+
 // Moves the traffic every frame: cars, bicycles (wheels spinning) and
 // walking people (limbs swing in the shader).
 export function updateTraffic(time, delta) {
   const dt = Math.min(0.1, Math.max(0, delta || 0));
   if (state.cars.length || state.pedestrians.length) updateViewFrustum();
   updateVehicles(dt * Math.max(0, Number(settings.trafficSpeed) || 0));
+  updateTransit(dt);
   setPeopleTime(time / 1000);
   updatePeople(dt, time / 1000);
   for (const b of state.bikes) {

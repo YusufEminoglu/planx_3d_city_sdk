@@ -391,6 +391,8 @@ export function buildArchitecturalDetails(buildingsFc, targetGroup, roofMetaByFe
   activeDetailGroup = null;
   warmWindowMesh = null;
 
+  if (settings.zoningPlanView) return;
+
   const wantBalconies = settings.showBalconies !== false;
   const wantStorefronts = settings.showStorefronts !== false;
   const wantSolar = settings.showRooftopSolar !== false;

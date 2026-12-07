@@ -783,7 +783,8 @@ export async function buildRoadsAndTraffic(roadsFc, buildToken = state.sceneBuil
             // station sits on ONE single centerline elevation p.y (+ symmetric crown),
             // while rising/falling smoothly along the longitudinal road grade!
             const refY = levelPlatform ? p.y : baseRoadY(vx, vz);
-            const vy = refY + roadCrownOffset(lat, hw, gutterW, crownTaper, camberOn);
+            const minRoadY = terrainLocalYAt(vx, vz) + Math.max(0.48, LAYER.road * 0.52);
+            const vy = Math.max(minRoadY, refY + roadCrownOffset(lat, hw, gutterW, crownTaper, camberOn));
             cols[ci].row.push([vx, vy, vz]);
             cols[ci].uv.push([vx / tile, vz / tile]);
             cols[ci].ex.aRoad.push([lat, along, hw, mHw]);
@@ -2027,7 +2028,8 @@ function updateTransit(dt, force = false) {
     const px = tmpP.x - (tmpT.z / h) * latOffset;
     const pz = tmpP.z + (tmpT.x / h) * latOffset;
     const levelPlatform = settings.levelRoadPlatform !== false;
-    const py = (levelPlatform ? tmpP.y : smoothRoadDemY(px, pz, terrainLocalYAt) + LAYER.road) + 0.06;
+    const minTransitY = terrainLocalYAt(px, pz) + Math.max(0.48, LAYER.road * 0.52) + 0.06;
+    const py = Math.max(minTransitY, (levelPlatform ? tmpP.y : smoothRoadDemY(px, pz, terrainLocalYAt) + LAYER.road) + 0.06);
     tv.mesh.position.set(px, py, pz);
     tv.mesh.rotation.y = Math.atan2(tmpT.x, tmpT.z);
   }
@@ -2108,8 +2110,9 @@ function updateVehicles(dt, force = false) {
         const tLen = target.curve.getLength();
         const at = next.at * (tLen / Math.max(1e-6, network[next.line].length));
         if (next.line === car.line && !carDirectionAllowed(target, next.dir)) {
-          // Dead end of a one-way street: re-enter at its start.
+          // Dead end of a one-way street: snap cleanly back to its start without lerping through terrain.
           car.s = 0;
+          car.placed = false;
         } else {
           car.dir = next.dir;
           car.s = (car.dir > 0 ? at : tLen - at) + over;
@@ -2124,6 +2127,7 @@ function updateVehicles(dt, force = false) {
 
   const k = force ? 1 : 1 - Math.exp(-dt * 12);
   const kr = force ? 1 : 1 - Math.exp(-dt * 9);
+  const minRoadClearance = Math.max(0.48, LAYER.road * 0.52);
   for (const car of state.cars) {
     const line = lines[car.line];
     const curve = line.curve;
@@ -2138,18 +2142,24 @@ function updateVehicles(dt, force = false) {
     const cz = tmpP.z + (tmpT.x / h) * car.latR;
     const crownY = roadCrownOffset(car.latR, line.halfWidth, line.gutterWidth || 0.36, 0.85, settings.roadCamber !== false);
     const refY = settings.levelRoadPlatform !== false ? tmpP.y : smoothRoadDemY(cx, cz, terrainLocalYAt) + LAYER.road;
-    tmpPos.set(cx, refY + crownY + 0.02, cz);
+    const surfaceY = Math.max(terrainLocalYAt(cx, cz) + minRoadClearance, refY + crownY) + 0.04;
+    tmpPos.set(cx, surfaceY, cz);
     tmpZ.copy(tmpT).normalize();
     tmpX.crossVectors(Y_AXIS, tmpZ).normalize();
     tmpY.crossVectors(tmpZ, tmpX);
     tmpM.makeBasis(tmpX, tmpY, tmpZ);
     tmpQ.setFromRotationMatrix(tmpM);
-    if (!car.placed || force) {
+    const bigJump = car.placed && car.pos.distanceToSquared(tmpPos) > 16 * 16;
+    if (!car.placed || force || bigJump) {
       car.pos.copy(tmpPos);
       car.quat.copy(tmpQ);
       car.placed = true;
     } else {
-      car.pos.lerp(tmpPos, k);
+      car.pos.x += (tmpPos.x - car.pos.x) * k;
+      car.pos.z += (tmpPos.z - car.pos.z) * k;
+      // Keep vehicle wheels locked directly onto the road surface with zero vertical lerp lag on steep hills.
+      const groundAtCar = terrainLocalYAt(car.pos.x, car.pos.z) + minRoadClearance + 0.04;
+      car.pos.y = Math.max(surfaceY, groundAtCar);
       car.quat.slerp(tmpQ, kr);
     }
   }
@@ -2348,17 +2358,21 @@ function updatePeople(dt, now, force = false) {
     const off = p.kind === 'path' ? p.latAbs : p.latAbs * p.side;
     const px = tmpP.x - (tmpT.z / h) * off;
     const pz = tmpP.z + (tmpT.x / h) * off;
-    const py = p.kind === 'path'
+    const basePy = p.kind === 'path'
       ? tmpP.y + 0.03
       : (settings.levelRoadPlatform !== false ? tmpP.y : smoothRoadDemY(px, pz, terrainLocalYAt) + LAYER.road) + lift + 0.005;
+    const py = Math.max(basePy, terrainLocalYAt(px, pz) + Math.max(0.55, LAYER.road * 0.55));
     tmpPos.set(px, py, pz);
     const yaw = p.v > 0 ? Math.atan2(tmpT.x * p.dir, tmpT.z * p.dir) : p.yaw;
-    if (!p.placed || force) {
+    const bigJump = p.placed && p.pos.distanceToSquared(tmpPos) > 14 * 14;
+    if (!p.placed || force || bigJump) {
       p.pos.copy(tmpPos);
       p.yawSmooth = yaw;
       p.placed = true;
     } else {
-      p.pos.lerp(tmpPos, k);
+      p.pos.x += (tmpPos.x - p.pos.x) * k;
+      p.pos.z += (tmpPos.z - p.pos.z) * k;
+      p.pos.y = Math.max(py, terrainLocalYAt(p.pos.x, p.pos.z) + Math.max(0.55, LAYER.road * 0.55));
       let dy = yaw - p.yawSmooth;
       dy = Math.atan2(Math.sin(dy), Math.cos(dy));
       p.yawSmooth += dy * Math.min(1, dt * 6);

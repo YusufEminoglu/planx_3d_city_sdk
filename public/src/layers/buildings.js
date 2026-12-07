@@ -20,6 +20,7 @@ import { textureFromSet, metersToLocal, buildingLevels, isRasterTextureMode } fr
 import { clearGroup, isSceneBuildStale, layerBuildTimings } from '../core/scene_util.js';
 import { terrainLocalYAt } from '../terrain/terrain.js';
 import { buildArchitecturalDetails, isGalataTowerFeature, isMosqueFeature } from './architecture_detail.js';
+import { inferZoningClassFromBuilding } from '../cad/zoning_plan_engine.js';
 
 // Authentic Istanbul / Beyoglu / Galata warm architectural facade palette
 const ISTANBUL_FACADE_PALETTE = [
@@ -247,7 +248,19 @@ export async function buildBuildingLayer(buildingsFc, buildToken = state.sceneBu
     color: linear(color),
     uv: null
   });
+  // Crisp matte schematic CAD looks for 1/1000 Zoning Plan (Imar Plani) color view
+  const zoningWallLook = (color) => ({
+    id: lookFor('zoning_wall', () => new THREE.MeshStandardMaterial({ roughness: 0.78, metalness: 0.02, side: THREE.DoubleSide }), { kind: 'wall', ...solid }),
+    color: linear(color),
+    uv: null
+  });
+  const zoningCapLook = (color) => ({
+    id: lookFor('zoning_cap', () => new THREE.MeshStandardMaterial({ roughness: 0.70, metalness: 0.02, side: THREE.DoubleSide }), { kind: 'other', ...solid }),
+    color: linear(color),
+    uv: null
+  });
 
+  const isZoningPlanView = Boolean(settings.zoningPlanView);
   const globalBuildingMode = settings.buildingMode || 'Auto Smart Massing';
   const specs = [];
   const records = [];
@@ -322,8 +335,8 @@ export async function buildBuildingLayer(buildingsFc, buildToken = state.sceneBu
         planx_calc_massing: mode
       });
 
-      // Galata Tower is rendered by the bespoke 12-part composite 3D landmark builder in architecture_detail.js
-      if (isGalataTowerFeature(props)) {
+      // Galata Tower is rendered by the bespoke 12-part composite 3D landmark builder in realistic mode
+      if (isGalataTowerFeature(props) && !isZoningPlanView) {
         continue;
       }
 
@@ -334,12 +347,37 @@ export async function buildBuildingLayer(buildingsFc, buildToken = state.sceneBu
         rings,
         baseY,
         foundationDepth,
-        showStreetPlinth: settings.showRoofDetails !== false,
-        mode
+        showStreetPlinth: !isZoningPlanView && settings.showRoofDetails !== false,
+        mode: isZoningPlanView ? 'extrude' : mode
       };
 
       if (mode === 'footprint') {
         spec.looks = { footprint: footprintLook(featureColor) };
+        specs.push(spec);
+        continue;
+      }
+
+      // Clean Schematic Zoning Plan Colors (Imar Plani flat-shaded TAKS / KAKS massing)
+      if (isZoningPlanView) {
+        const zCls = inferZoningClassFromBuilding(props, levels);
+        spec.height = height;
+        spec.levels = levels;
+        spec.bay = 3.2;
+        spec.solar = false;
+        spec.floorHeight = featureFloorHeight;
+        spec.podiumHeight = 0;
+        spec.setback = 0;
+        spec.ledges = null;
+        spec.roof = null;
+        spec.looks = {
+          wall: zoningWallLook(zCls.color),
+          cap: zoningCapLook(zCls.roofColor),
+          roof: null,
+          slab: null,
+          trim: null,
+          plinth: null,
+          plant: null
+        };
         specs.push(spec);
         continue;
       }
@@ -464,7 +502,28 @@ export async function buildBuildingLayer(buildingsFc, buildToken = state.sceneBu
     state.hoveredBuilding = null;
     setHoveredBuildingId(-1);
     addBuildingBuckets(buildingGroup, buckets, looks, records, { isNight: (state.solar.elevationDeg ?? 30) < -3 });
-    buildArchitecturalDetails(buildingsFc, buildingGroup, roofMetaByFeature);
+    if (isZoningPlanView) {
+      // Crisp architectural ink outlines on flat-colored schematic zoning blocks
+      // (SketchUp / Rhino drafting clarity without interfering with building picking).
+      const batchMeshes = buildingGroup.children.filter((c) => c.isMesh && c.userData?.planxBatch && c.geometry);
+      for (const mesh of batchMeshes) {
+        const edgeGeo = new THREE.EdgesGeometry(mesh.geometry, 26);
+        const edgeMat = new THREE.LineBasicMaterial({
+          color: 0x1e293b,
+          transparent: true,
+          opacity: 0.42,
+          depthWrite: false
+        });
+        const edgeLines = new THREE.LineSegments(edgeGeo, edgeMat);
+        edgeLines.renderOrder = 40;
+        edgeLines.raycast = () => {};
+        edgeLines.userData = { planxZoningEdge: true };
+        buildingGroup.add(edgeLines);
+      }
+    }
+    if (!isZoningPlanView) {
+      buildArchitecturalDetails(buildingsFc, buildingGroup, roofMetaByFeature);
+    }
   }
   // Templates were cloned into the shared materials; their textures stay.
   for (const look of looks) look.material.dispose();

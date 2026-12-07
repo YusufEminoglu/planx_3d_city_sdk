@@ -8,6 +8,7 @@ import { setAiStudioOpen } from '../cad/ai_agents_ui.js';
 import { setGisImportOpen } from '../cad/gis_import_ui.js';
 import { setProjectsOpen } from '../cad/projects_export_ui.js';
 import { setMeasureOpen } from '../cad/measure_tool.js';
+import { setZoningPlanOpen, onZoningPlanOpen } from '../cad/zoning_plan_ui.js';
 import { state } from '../core/state.js';
 
 let activeWorkspace = 'viewport';
@@ -17,6 +18,7 @@ function closeSidePanels() {
   setGisImportOpen(false);
   setProjectsOpen(false);
   setMeasureOpen(false);
+  setZoningPlanOpen(false);
   document.querySelectorAll('.dock-panel').forEach((d) => d.classList.add('hidden'));
   document.getElementById('rail-more-menu')?.classList.add('hidden');
   document.getElementById('design-subbar')?.classList.add('hidden');
@@ -86,6 +88,7 @@ export function initCockpit() {
   // Design sub-switcher buttons (CAD Studio vs Urban Planner)
   document.getElementById('design-open-cad')?.addEventListener('click', () => {
     setMeasureOpen(false);
+    setZoningPlanOpen(false);
     setPlannerOpen(false);
     setToolkitOpen(false);
     setCadOpen(true);
@@ -93,11 +96,30 @@ export function initCockpit() {
   });
   document.getElementById('design-open-planner')?.addEventListener('click', () => {
     setMeasureOpen(false);
+    setZoningPlanOpen(false);
     setCadOpen(false);
     setToolkitOpen(false);
     setPlannerOpen(true);
     setActiveTabButton('design');
   });
+
+  // Opening Zoning Plan vertical tab closes competing full-height studio docks cleanly
+  onZoningPlanOpen(() => {
+    setCadOpen(false);
+    setPlannerOpen(false);
+    setToolkitOpen(false);
+    setAiStudioOpen(false);
+    setGisImportOpen(false);
+    setProjectsOpen(false);
+    setMeasureOpen(false);
+    document.getElementById('design-subbar')?.classList.add('hidden');
+    setActiveTabButton('viewport');
+  });
+
+  // Opening CAD / Planner / Toolkit from left rail closes Zoning Plan drawer
+  document.getElementById('cad-toggle')?.addEventListener('click', () => setZoningPlanOpen(false));
+  document.getElementById('planner-toggle')?.addEventListener('click', () => setZoningPlanOpen(false));
+  document.getElementById('toolkit-toggle')?.addEventListener('click', () => setZoningPlanOpen(false));
 
   // Rail "More" flyout menu toggle
   const moreBtn = document.getElementById('rail-more-toggle');

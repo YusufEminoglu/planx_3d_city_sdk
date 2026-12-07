@@ -1074,16 +1074,17 @@ ul {
 }
 #minimap-header {
     font-size: 0.68rem;
-    color: rgba(255,255,255,0.45);
-    padding: 4px 8px;
+    color: var(--cad-ink-sec);
+    padding: 5px 8px;
     font-family: 'Montserrat', sans-serif;
-    font-weight: 600;
+    font-weight: 700;
     letter-spacing: 0.3px;
-    border-bottom: 1px solid rgba(255,255,255,0.06);
+    border-bottom: 1px solid var(--cad-border);
+    background: var(--cad-surface-subtle);
     cursor: pointer;
     user-select: none;
 }
-#minimap-header:hover { color: rgba(255,255,255,0.75); }
+#minimap-header:hover { color: var(--cad-ink); }
 #minimap-canvas {
     display: block;
     width: 160px;
@@ -1094,7 +1095,7 @@ ul {
 /* Scale bar */
 #scale-bar {
     position: fixed;
-    bottom: 28px;
+    bottom: 24px;
     left: 50%;
     transform: translateX(-50%);
     display: flex;
@@ -1103,6 +1104,10 @@ ul {
     gap: 3px;
     pointer-events: none;
     z-index: 20;
+    transition: bottom 160ms ease;
+}
+body.zp-legend-active #scale-bar {
+    bottom: 58px;
 }
 #scale-line {
     height: 5px;
@@ -3007,12 +3012,21 @@ h1, h2, h3, h4, .drawer-title, .brand-title, .cad-title {
 
 .rail-cam-wrap {
     position: relative;
+    width: 100%;
+    display: flex;
+    justify-content: center;
 }
 
 #recording-container {
     position: relative;
     top: auto;
     left: auto;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+}
+#recording-container > .rail-btn {
+    width: 100%;
 }
 
 #recording-panel {
@@ -3580,8 +3594,9 @@ h1, h2, h3, h4, .drawer-title, .brand-title, .cad-title {
     border-color: var(--cad-err);
 }
 
-/* Keep HUD overlays cleanly below top bar */
+/* Keep HUD overlays cleanly below top bar; hide telemetry FPS chip by default */
 #fps-chip {
+    display: none;
     top: 58px;
     right: 14px;
     background: var(--cad-surface);
@@ -3897,6 +3912,662 @@ body.presentation-mode .design-subbar {
 body.presentation-mode .measure-hud {
     display: none;
 }
+
+/* --- Zoning Plan (Imar Plani) Vertical Tab Drawer --- */
+.zoning-plan-dock {
+    position: fixed;
+    top: 58px;
+    left: 68px;
+    bottom: 14px;
+    width: 344px;
+    max-width: calc(100vw - 84px);
+    background: var(--cad-surface);
+    color: var(--cad-ink);
+    border: 1px solid var(--cad-border);
+    border-radius: 8px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+    z-index: 460;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    font-family: var(--font-body);
+}
+.zoning-plan-dock.hidden {
+    display: none;
+}
+.zp-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px 10px;
+    border-bottom: 1px solid var(--cad-border);
+    background: var(--cad-surface-subtle);
+}
+.zp-title {
+    font-family: var(--font-display);
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--cad-ink);
+    line-height: 1.2;
+}
+.zp-sub {
+    font-size: 11px;
+    color: var(--cad-ink-muted);
+    margin-top: 2px;
+}
+.zp-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+.zp-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--cad-border);
+}
+.zp-section:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+.zp-sec-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.zp-sec-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--cad-ink-sec);
+    letter-spacing: 0.02em;
+}
+.zp-inline-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: var(--cad-ink-sec);
+    cursor: pointer;
+}
+.zp-seg-bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 3px;
+    background: var(--cad-surface-subtle);
+    border: 1px solid var(--cad-border);
+    border-radius: 6px;
+}
+.zp-seg-btn {
+    border: none;
+    background: transparent;
+    color: var(--cad-ink-sec);
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 6px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.zp-seg-btn.active {
+    background: var(--cad-accent);
+    color: #ffffff;
+}
+.zp-tool-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+}
+.zp-tool-btn,
+.zp-btn,
+.zp-btn-primary,
+.zp-btn-danger {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 6px 8px;
+    border-radius: 5px;
+    border: 1px solid var(--cad-border-strong);
+    background: var(--cad-surface);
+    color: var(--cad-ink);
+    cursor: pointer;
+    white-space: nowrap;
+    text-align: center;
+}
+.zp-tool-btn:hover,
+.zp-btn:hover {
+    border-color: var(--cad-accent);
+    color: var(--cad-accent);
+}
+.zp-tool-btn.active,
+.zp-btn-primary {
+    background: var(--cad-accent);
+    border-color: var(--cad-accent);
+    color: #ffffff;
+}
+.zp-btn-primary:hover {
+    filter: brightness(0.94);
+    color: #ffffff;
+}
+.zp-btn-danger {
+    padding: 3px 8px;
+    font-size: 10.5px;
+    border-color: #fca5a5;
+    color: #b91c1c;
+    background: #fef2f2;
+}
+.zp-action-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 5px;
+}
+.zp-pal-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 5px;
+}
+.zp-pal-btn {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 8px;
+    border-radius: 5px;
+    border: 1px solid var(--cad-border);
+    background: var(--cad-surface-subtle);
+    color: var(--cad-ink);
+    cursor: pointer;
+    text-align: left;
+}
+.zp-pal-btn:hover {
+    border-color: var(--cad-border-strong);
+}
+.zp-pal-btn.active {
+    background: #eff6ff;
+    border-color: var(--cad-accent);
+    box-shadow: inset 0 0 0 1px var(--cad-accent);
+}
+.zp-pal-swatch {
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    border: 1px solid rgba(15, 23, 42, 0.25);
+    flex-shrink: 0;
+}
+.zp-pal-code {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--cad-ink);
+}
+.zp-pal-lbl {
+    font-size: 11px;
+    color: var(--cad-ink-sec);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.zp-inspector {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+.zp-inspector.hidden {
+    display: none;
+}
+.zp-sel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.zp-sel-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--cad-ink);
+}
+.zp-swatch-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 2px;
+    border: 1px solid rgba(15, 23, 42, 0.28);
+    display: inline-block;
+    flex-shrink: 0;
+}
+.zp-field {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 11px;
+    color: var(--cad-ink-sec);
+}
+.zp-field select {
+    padding: 5px 8px;
+    border-radius: 5px;
+    border: 1px solid var(--cad-border-strong);
+    background: var(--cad-surface);
+    color: var(--cad-ink);
+    font-size: 11.5px;
+}
+.zp-plan-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+.zp-plan-row select {
+    width: 100%;
+    padding: 6px 8px;
+    border-radius: 5px;
+    border: 1px solid var(--cad-border-strong);
+    background: var(--cad-surface);
+    color: var(--cad-ink);
+    font-size: 11.5px;
+    font-weight: 600;
+}
+.zp-mini-accent {
+    background: var(--cad-accent) !important;
+    border-color: var(--cad-accent) !important;
+    color: #ffffff !important;
+}
+.zp-mini-danger {
+    border-color: #fca5a5 !important;
+    color: #b91c1c !important;
+    background: #fef2f2 !important;
+}
+.zp-mini-danger.hidden,
+.zp-existing-mode.hidden,
+.zp-parametric-controls.hidden,
+.zp-preserve-note.hidden {
+    display: none;
+}
+.zp-origin-tag {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--cad-ink-sec);
+    background: var(--cad-surface-subtle);
+    border: 1px solid var(--cad-border);
+    border-radius: 4px;
+    padding: 3px 7px;
+}
+.zp-existing-mode {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+.zp-field-label {
+    font-size: 11px;
+    color: var(--cad-ink-sec);
+}
+.zp-preserve-note {
+    font-size: 10.5px;
+    line-height: 1.4;
+    color: var(--cad-ink-muted);
+    background: #f8fafc;
+    border: 1px solid var(--cad-border);
+    border-radius: 5px;
+    padding: 6px 8px;
+}
+.zp-parametric-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.zp-slider-row {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+.zp-slider-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--cad-ink-sec);
+}
+.zp-slider-top strong {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 11.5px;
+    color: var(--cad-ink);
+}
+.zp-slider-row input[type="range"] {
+    width: 100%;
+    accent-color: var(--cad-accent);
+    margin: 0;
+}
+.zp-setback-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+.zp-calc-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+}
+.zp-calc-grid > div {
+    background: var(--cad-surface-subtle);
+    border: 1px solid var(--cad-border);
+    border-radius: 5px;
+    padding: 5px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.zp-calc-grid span {
+    font-size: 10px;
+    color: var(--cad-ink-muted);
+}
+.zp-calc-grid b {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 11.5px;
+    color: var(--cad-ink);
+}
+.zp-compliance-row {
+    grid-column: 1 / -1;
+    flex-direction: row !important;
+    align-items: center;
+    justify-content: space-between;
+}
+.zp-status-ok {
+    background: #ecfdf5 !important;
+    border-color: #a7f3d0 !important;
+}
+.zp-status-ok b {
+    color: #047857 !important;
+}
+.zp-status-warn {
+    background: #fffbeb !important;
+    border-color: #fde68a !important;
+}
+.zp-status-warn b {
+    color: #b45309 !important;
+}
+.zp-summary-grid {
+    margin-top: 6px;
+}
+.zp-summary-wide {
+    grid-column: 1 / -1;
+    flex-direction: row !important;
+    align-items: center;
+    justify-content: space-between;
+}
+.zp-kpi-ok {
+    background: #ecfdf5 !important;
+    border-color: #a7f3d0 !important;
+}
+.zp-kpi-ok b {
+    color: #047857 !important;
+}
+.zp-kpi-warn {
+    background: #fffbeb !important;
+    border-color: #fde68a !important;
+}
+.zp-kpi-warn b {
+    color: #b45309 !important;
+}
+.zp-mix-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-top: 4px;
+}
+.zp-mix-wrap.hidden {
+    display: none;
+}
+.zp-mix-track {
+    display: flex;
+    width: 100%;
+    height: 9px;
+    border-radius: 4px;
+    overflow: hidden;
+    border: 1px solid rgba(15, 23, 42, 0.16);
+    background: var(--cad-surface-subtle);
+}
+.zp-mix-seg {
+    height: 100%;
+    display: block;
+}
+.zp-mix-labels {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--cad-ink-sec);
+}
+.zp-mix-labels span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+.zp-mix-labels i {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    display: inline-block;
+    border: 1px solid rgba(15, 23, 42, 0.2);
+}
+.zp-zone-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 155px;
+    overflow-y: auto;
+}
+.zp-zone-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 8px;
+    border-radius: 5px;
+    border: 1px solid var(--cad-border);
+    background: var(--cad-surface);
+    color: var(--cad-ink);
+    cursor: pointer;
+    font-size: 11px;
+}
+.zp-zone-row.active {
+    background: #eff6ff;
+    border-color: var(--cad-accent);
+}
+.zp-zr-name {
+    font-weight: 700;
+    color: var(--cad-ink);
+}
+.zp-zr-meta {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 10.5px;
+    color: var(--cad-ink-sec);
+}
+.zp-empty-note {
+    font-size: 11px;
+    line-height: 1.45;
+    color: var(--cad-ink-muted);
+    background: var(--cad-surface-subtle);
+    border: 1px solid var(--cad-border);
+    border-radius: 5px;
+    padding: 8px 10px;
+}
+.zp-empty-note.hidden {
+    display: none;
+}
+#zp-close.dock-close {
+    width: 24px;
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 5px;
+    border: 1px solid var(--cad-border-strong);
+    background: var(--cad-surface);
+    color: var(--cad-ink-sec);
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+}
+#zp-close.dock-close:hover {
+    background: #fee2e2;
+    border-color: #fca5a5;
+    color: #b91c1c;
+}
+.zp-link-btn {
+    border: none;
+    background: transparent;
+    color: var(--cad-ink-muted);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 2px 4px;
+}
+.zp-link-btn:hover {
+    color: #b91c1c;
+}
+/* Clean 3D Zoning Plan Stamp Label (CSS2D) */
+.zp-stamp {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: rgba(255, 255, 255, 0.94);
+    border: 1.5px solid #0f172a;
+    border-radius: 4px;
+    padding: 2px 6px 2px 3px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.16);
+    pointer-events: none;
+    white-space: nowrap;
+}
+.zp-stamp.is-selected {
+    box-shadow: 0 0 0 2px #0284c7, 0 4px 12px rgba(2, 132, 199, 0.25);
+}
+.zp-stamp-code {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    color: #0f172a;
+    padding: 1px 4px;
+    border-radius: 2px;
+}
+.zp-stamp-meta {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 10px;
+    font-weight: 600;
+    color: #0f172a;
+}
+.zp-head-actions,
+.zp-sel-btns {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+.zp-mini-btn {
+    padding: 3px 8px;
+    font-size: 10.5px;
+    font-weight: 600;
+    border-radius: 4px;
+    border: 1px solid var(--cad-border-strong);
+    background: var(--cad-surface);
+    color: var(--cad-ink);
+    cursor: pointer;
+    white-space: nowrap;
+}
+.zp-mini-btn:hover:not(:disabled) {
+    border-color: var(--cad-accent);
+    color: var(--cad-accent);
+}
+.zp-mini-btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+.zp-legend-strip {
+    position: fixed;
+    left: 68px;
+    bottom: 14px;
+    z-index: 95;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 8px;
+    background: rgba(255, 255, 255, 0.94);
+    border: 1px solid var(--cad-border-strong);
+    border-radius: 6px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.14);
+    backdrop-filter: blur(8px);
+    transition: left 160ms ease;
+    max-width: calc(100vw - 88px);
+    overflow-x: auto;
+}
+.zp-legend-strip.dock-shifted {
+    left: 424px;
+    max-width: calc(100vw - 442px);
+}
+.zp-legend-strip.hidden {
+    display: none;
+}
+.zp-leg-title {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: var(--cad-ink-muted);
+    padding-right: 6px;
+    border-right: 1px solid var(--cad-border);
+    white-space: nowrap;
+}
+.zp-leg-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 6px;
+    border-radius: 4px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--cad-ink);
+    font-size: 10.5px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.zp-leg-chip:hover {
+    background: var(--cad-surface-subtle);
+    border-color: var(--cad-border);
+}
+.zp-leg-chip.active {
+    background: #eff6ff;
+    border-color: var(--cad-accent);
+}
+.zp-leg-chip b {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+}
+.zp-leg-chip span:last-child {
+    color: var(--cad-ink-sec);
+    font-size: 10px;
+}
+.zp-leg-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    border: 1px solid rgba(15, 23, 42, 0.25);
+    flex-shrink: 0;
+}
+body.presentation-mode .zoning-plan-dock,
+body.presentation-mode .zp-legend-strip {
+    display: none;
+}
+
 
 
 

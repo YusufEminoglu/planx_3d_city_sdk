@@ -5,7 +5,7 @@ import { viewFromHash } from './capture.js';
 import { t } from './ui_text.js';
 import { state } from './core/state.js';
 import {
-  isPortableMode, scene, camera, renderer, MAX_PIXEL_RATIO, labelRenderer, composer, dofPass, controls,
+  isPortableMode, isSoftwareGl, scene, camera, renderer, MAX_PIXEL_RATIO, labelRenderer, composer, dofPass, controls,
   walkControls, sun, fitSunShadow, world, islandGroup, buildingGroup, roadGroup, treeGroup, carGroup,
   pedestrianGroup, sidewalkGroup, rc
 } from './core/scene.js';
@@ -47,6 +47,7 @@ import { initGisImporter } from './cad/gis_import_ui.js';
 import { initProjectsAndExports } from './cad/projects_export_ui.js';
 import { initRoadGradeAnalyzer, renderRoadGradeAnalyzer } from './cad/road_grade_analyzer.js';
 import { initMeasureTool } from './cad/measure_tool.js';
+import { initZoningPlanStudio } from './cad/zoning_plan_ui.js';
 import { initCockpit } from './ui/cockpit.js';
 
 let _pendingPixelRatio = null;
@@ -312,9 +313,19 @@ document.addEventListener('keyup', (e) => {
   }
 });
 
+function scheduleNextFrame() {
+  if (isSoftwareGl) {
+    setTimeout(() => requestAnimationFrame(animate), 120);
+  } else {
+    requestAnimationFrame(animate);
+  }
+}
+
 function animate() {
-  requestAnimationFrame(animate);
-  if (state.videoExporting || state.xrActive) return;
+  if (state.videoExporting || state.xrActive) {
+    scheduleNextFrame();
+    return;
+  }
   const time = performance.now();
   const delta = (time - prevTime) / 1000;
   
@@ -384,7 +395,7 @@ function animate() {
   // → smooth orbit at 60fps, quality rendering when static
   const _now = performance.now();
   const _camMoving = (_now - state.lastCameraMove) < 300;
-  const _windOn = windActive() && treeGroup.visible && treeGroup.children.length > 0;
+  const _windOn = !isSoftwareGl && windActive() && treeGroup.visible && treeGroup.children.length > 0;
   const _hasAnim = state.isWalkMode || state.cars.length > 0 || state.bikes.length > 0 || state.pedestrians.length > 0
     || hasActiveTransit() || settings.weather !== 'Clear' || stoneProjectiles.length > 0 || state.flyT < 1.0
     || settings.autoOrbit || settings.autoTime || tourState.playing || _windOn;
@@ -392,7 +403,10 @@ function animate() {
   if (updateStreetscape(_now / 1000)) requestRender();
   // The opaque loading overlay hides the scene while it is being built:
   // drawing behind it only competes with the build (and its workers).
-  if (_loadingEl && _loadingEl.style.display !== 'none' && _loadingEl.style.opacity !== '0') return;
+  if (_loadingEl && _loadingEl.style.display !== 'none' && _loadingEl.style.opacity !== '0') {
+    scheduleNextFrame();
+    return;
+  }
   const _useComposer = useComposite();
   updateBuildingLod(buildingGroup, camera);
   // Walking moves the camera without orbit-control events; refit the shadow
@@ -401,12 +415,18 @@ function animate() {
     sun.shadow.needsUpdate = true;
   }
   if (sun.shadow.needsUpdate) fitSunShadow();
-  if (state.isRecording || _hasAnim || _camMoving || _now < state.renderKeepAliveUntil) {
-    if (_pendingPixelRatio !== null) setDynamicPixelRatio(_pendingPixelRatio);
+  const _interactiveFrame = state.isRecording || _camMoving || _now < state.renderKeepAliveUntil || state.flyT < 1.0;
+  const _needSoftFrame = isSoftwareGl
+    ? (state.softwareDirty || state.flyT < 1.0 || _camMoving)
+    : (_interactiveFrame || _hasAnim);
+  if (_needSoftFrame) {
+    if (_pendingPixelRatio !== null && !isSoftwareGl) setDynamicPixelRatio(_pendingPixelRatio);
     _pendingPixelRatio = null;
     renderer.info.reset();
     drawScene();
+    labelRenderer.render(scene, camera);
     _lastFrameRender = _now;
+    state.softwareDirty = false;
     state.composerSettled = false;
   } else if (_useComposer && !state.composerSettled) {
     setDynamicPixelRatio(MAX_PIXEL_RATIO);
@@ -416,13 +436,14 @@ function animate() {
     _lastSSAORender = _now;
     _lastFrameRender = _now;
     state.composerSettled = true;
-  } else if (_now - _lastFrameRender > RENDER_HEARTBEAT_MS) {
+  } else if (!isSoftwareGl && _now - _lastFrameRender > RENDER_HEARTBEAT_MS) {
     setDynamicPixelRatio(MAX_PIXEL_RATIO);
     _pendingPixelRatio = null;
     renderer.info.reset();
     if (_useComposer) renderComposite(); else drawScene();
     _lastFrameRender = _now;
     _fpsLastSample = _now;
+    scheduleNextFrame();
     return;
   } else {
     // Idle: nothing to draw, and the compass/minimap only follow the camera.
@@ -436,6 +457,7 @@ function animate() {
       }
     }
     _fpsLastSample = _now;
+    scheduleNextFrame();
     return;
   }
 
@@ -507,6 +529,7 @@ function animate() {
       chip.classList.toggle('bad', _fpsValue < 25);
     }
   }
+  scheduleNextFrame();
 }
 
 // Performance probe for benchmarks and the ?perf=1 overlay. Read-only apart
@@ -835,6 +858,7 @@ initDockUi();
 initTourUi();
 initCadStudio();
 initUrbanPlanner();
+initZoningPlanStudio();
 initUrbanToolkit();
 initAiAgentsStudio();
 initGisImporter();

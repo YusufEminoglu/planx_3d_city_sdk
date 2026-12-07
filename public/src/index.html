@@ -82,6 +82,9 @@
             <button id="planner-toggle" class="rail-btn" title="Urban Planner &amp; Feasibility (U)">
                 <span class="rail-ico">⊞</span><span class="rail-lbl">Plan</span>
             </button>
+            <button id="zoning-plan-toggle" class="rail-btn" title="Zoning Plan — TAKS / KAKS (Z)">
+                <span class="rail-ico">▦</span><span class="rail-lbl">Zoning</span>
+            </button>
             <button id="toolkit-toggle" class="rail-btn" title="8-Tool Urban Analytics (T)">
                 <span class="rail-ico">⌖</span><span class="rail-lbl">Tools</span>
             </button>
@@ -805,10 +808,11 @@
                     <button type="button" id="cad-road-del-vert" class="cad-insp-btn" title="Remove active road vertex (Del)">Del Node</button>
                     <button type="button" id="cad-road-dup" class="cad-insp-btn" title="Duplicate road parallel (+20 m)">Copy</button>
                     <button type="button" id="cad-road-del" class="cad-insp-btn cad-insp-del" title="Delete selected road">Delete</button>
-                    <label class="cad-check" title="Automatically re-mass auto-generated buildings after moving or editing roads">
-                        <input type="checkbox" id="cad-road-remass">
-                        <span>Live Remass</span>
+                    <label class="cad-check" title="Automatically clear conflicting buildings and regenerate along the updated road network">
+                        <input type="checkbox" id="cad-road-remass" checked>
+                        <span>Auto-Sync Buildings</span>
                     </label>
+                    <button type="button" id="cad-sync-roads" class="cad-insp-btn" title="Clear buildings on roads and regenerate road-aligned fabric now">Sync to Roads</button>
                 </div>
             </div>
 
@@ -830,6 +834,175 @@
                     <input type="checkbox" id="cad-ortho">
                     <span>Ortho</span>
                 </label>
+            </div>
+        </div>
+    </section>
+
+    <!-- Zoning Plan (Imar Plani) Vertical Tab Drawer — Parametric TAKS / KAKS Studio -->
+    <div id="zoning-plan-hud" class="cad-hud planner-hud hidden" aria-live="polite"></div>
+    <div id="zp-legend-strip" class="zp-legend-strip hidden" aria-label="1/1000 Zoning Plan Color Legend"></div>
+    <section id="zoning-plan-dock" class="zoning-plan-dock hidden" aria-label="Zoning Plan — TAKS and KAKS Parametric Studio">
+        <div class="zp-head">
+            <div>
+                <div class="zp-title">Zoning Plan</div>
+                <div class="zp-sub">Urban Blocks, Land Use &amp; TAKS / KAKS Plans</div>
+            </div>
+            <div class="zp-head-actions">
+                <button type="button" id="zp-undo" class="zp-mini-btn" title="Undo Zoning Action (Ctrl+Z)" disabled>Undo</button>
+                <button type="button" id="zp-close" class="dock-close" title="Close Zoning Plan (Z)">×</button>
+            </div>
+        </div>
+
+        <div class="zp-body">
+            <!-- Active Zoning Plan Switcher (Base Existing Urban Blocks + Alternative Plans) -->
+            <div class="zp-section">
+                <div class="zp-sec-row">
+                    <span class="zp-sec-label">Active Zoning Plan</span>
+                    <div class="zp-plan-actions">
+                        <button type="button" id="zp-plan-new" class="zp-mini-btn zp-mini-accent" title="Create a new editable Zoning Plan cloned from the current plan">+ New Plan</button>
+                        <button type="button" id="zp-plan-del" class="zp-mini-btn zp-mini-danger hidden" title="Delete current custom plan">Delete</button>
+                    </div>
+                </div>
+                <div class="zp-plan-row">
+                    <select id="zp-plan-select" aria-label="Active Zoning Plan"></select>
+                </div>
+            </div>
+
+            <!-- Display Mode & Camera Switch -->
+            <div class="zp-section">
+                <div class="zp-sec-row">
+                    <span class="zp-sec-label">Viewport Display</span>
+                    <label class="zp-inline-check">
+                        <input type="checkbox" id="zp-show-stamps" checked>
+                        <span>Zone Stamps</span>
+                    </label>
+                </div>
+                <div class="zp-seg-bar">
+                    <button type="button" id="zp-mode-realistic" class="zp-seg-btn active">Realistic 3D</button>
+                    <button type="button" id="zp-mode-schematic" class="zp-seg-btn">Zoning Plan Colors</button>
+                </div>
+                <div class="zp-seg-bar">
+                    <button type="button" id="zp-cam-3d" class="zp-seg-btn active">3D Massing</button>
+                    <button type="button" id="zp-cam-2d" class="zp-seg-btn">2D Plan View</button>
+                </div>
+            </div>
+
+            <!-- Interactive Zoning Tools -->
+            <div class="zp-section">
+                <div class="zp-sec-label">Zoning Tools</div>
+                <div class="zp-tool-grid">
+                    <button type="button" class="zp-tool-btn active" data-zp-tool="select">Select / Edit</button>
+                    <button type="button" class="zp-tool-btn" data-zp-tool="draw">Draw Block</button>
+                    <button type="button" class="zp-tool-btn" data-zp-tool="paint">Paint Block</button>
+                </div>
+                <div class="zp-action-grid">
+                    <button type="button" id="zp-sample-district" class="zp-btn-primary">Sample District</button>
+                    <button type="button" id="zp-auto-roads" class="zp-btn">Auto-Zone Roads</button>
+                    <button type="button" id="zp-draw-road" class="zp-btn">Draw Road</button>
+                    <button type="button" id="zp-edit-roads" class="zp-btn">Edit Roads</button>
+                    <button type="button" id="zp-sync-roads" class="zp-btn">Sync to Roads</button>
+                    <button type="button" id="zp-frame-zones" class="zp-btn">Frame Blocks</button>
+                    <button type="button" id="zp-export-sheet" class="zp-btn">Export Plan PNG</button>
+                    <button type="button" id="zp-export-geojson" class="zp-btn">Export GeoJSON</button>
+                </div>
+            </div>
+
+            <!-- Standard Imar Plan Color Legend & Active Class Picker -->
+            <div class="zp-section">
+                <div class="zp-sec-label">Zoning Plan Functions (Active Brush)</div>
+                <div id="zp-palette" class="zp-pal-grid"></div>
+            </div>
+
+            <!-- Selected Urban Block Inspector -->
+            <div class="zp-section">
+                <div class="zp-sec-label">Urban Block &amp; TAKS / KAKS Inspector</div>
+                <div id="zp-inspector-empty" class="zp-empty-note">
+                    Click any Urban Block or building on the map to change its function, redevelop with TAKS/KAKS, or draw new blocks.
+                </div>
+                <div id="zp-bld-inspector" class="zp-inspector hidden">
+                    <div class="zp-sel-head">
+                        <div id="zp-bld-title" class="zp-sel-title"></div>
+                    </div>
+                    <label class="zp-field">
+                        <span>Assign Zoning Function</span>
+                        <select id="zp-bld-code"></select>
+                    </label>
+                    <div class="zp-slider-row">
+                        <div class="zp-slider-top"><span>Building Floors</span><strong id="zp-bld-floors-val">4F</strong></div>
+                        <input type="range" id="zp-bld-floors" min="1" max="30" step="1" value="4">
+                    </div>
+                    <div id="zp-bld-calc" class="zp-calc-grid"></div>
+                </div>
+                <div id="zp-inspector" class="zp-inspector hidden">
+                    <div class="zp-sel-head">
+                        <div id="zp-sel-title" class="zp-sel-title"></div>
+                        <div class="zp-sel-btns">
+                            <button type="button" id="zp-sel-split" class="zp-mini-btn" title="Subdivide block into two parcels">Split</button>
+                            <button type="button" id="zp-sel-delete" class="zp-btn-danger">Delete</button>
+                        </div>
+                    </div>
+                    <div id="zp-sel-origin" class="zp-origin-tag">Existing Urban Block</div>
+                    <label class="zp-field">
+                        <span>Block Function / Zoning Code</span>
+                        <select id="zp-sel-code"></select>
+                    </label>
+                    <div id="zp-existing-mode-wrap" class="zp-existing-mode hidden">
+                        <span class="zp-field-label">Existing Buildings Behavior</span>
+                        <div class="zp-seg-bar">
+                            <button type="button" id="zp-mode-preserve" class="zp-seg-btn active">Function Only</button>
+                            <button type="button" id="zp-mode-parametric" class="zp-seg-btn">Redevelop TAKS</button>
+                        </div>
+                        <div id="zp-preserve-note" class="zp-preserve-note">
+                            Preserves existing buildings while updating block function &amp; zoning plan color. Switch to <b>Redevelop TAKS</b> to parametrically re-mass this block.
+                        </div>
+                    </div>
+                    <div id="zp-parametric-controls" class="zp-parametric-controls">
+                        <label class="zp-field">
+                            <span>Building Order (Nizam)</span>
+                            <select id="zp-sel-order">
+                                <option value="detached">Detached (Ayrik Nizam)</option>
+                                <option value="twin">Twin / Semi-Detached (Ikiz Nizam)</option>
+                                <option value="attached">Attached Row (Bitisik Nizam)</option>
+                                <option value="courtyard">Courtyard Block (Blok Nizam)</option>
+                                <option value="tower">Point Tower (Nokta Blok)</option>
+                            </select>
+                        </label>
+                        <div class="zp-slider-row">
+                            <div class="zp-slider-top"><span>TAKS (Lot Coverage)</span><strong id="zp-sel-taks-val">0.40 (40%)</strong></div>
+                            <input type="range" id="zp-sel-taks" min="0.05" max="0.80" step="0.05" value="0.40">
+                        </div>
+                        <div class="zp-slider-row">
+                            <div class="zp-slider-top"><span>KAKS / Emsal (FAR)</span><strong id="zp-sel-kaks-val">2.00</strong></div>
+                            <input type="range" id="zp-sel-kaks" min="0.15" max="6.50" step="0.05" value="2.00">
+                        </div>
+                        <div class="zp-slider-row">
+                            <div class="zp-slider-top"><span>Max Floors (Hmax)</span><strong id="zp-sel-maxf-val">6F</strong></div>
+                            <input type="range" id="zp-sel-maxf" min="1" max="30" step="1" value="6">
+                        </div>
+                        <div class="zp-setback-grid">
+                            <div class="zp-slider-row">
+                                <div class="zp-slider-top"><span>Front Setback</span><strong id="zp-sel-front-val">4 m</strong></div>
+                                <input type="range" id="zp-sel-front" min="0" max="15" step="0.5" value="4">
+                            </div>
+                            <div class="zp-slider-row">
+                                <div class="zp-slider-top"><span>Side Setback</span><strong id="zp-sel-side-val">3 m</strong></div>
+                                <input type="range" id="zp-sel-side" min="0" max="12" step="0.5" value="3">
+                            </div>
+                        </div>
+                    </div>
+                    <div id="zp-sel-calc" class="zp-calc-grid"></div>
+                </div>
+            </div>
+
+            <!-- Active Urban Blocks & Masterplan Balance Sheet -->
+            <div class="zp-section">
+                <div class="zp-sec-row">
+                    <span class="zp-sec-label">Urban Blocks (<span id="zp-block-count">0</span>)</span>
+                    <button type="button" id="zp-clear-zones" class="zp-link-btn">Reset Base</button>
+                </div>
+                <div id="zp-zone-list" class="zp-zone-list"></div>
+                <div id="zp-mix-bar" class="zp-mix-wrap hidden"></div>
+                <div id="zp-summary" class="zp-calc-grid zp-summary-grid"></div>
             </div>
         </div>
     </section>

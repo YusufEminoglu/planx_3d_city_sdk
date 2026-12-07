@@ -581,7 +581,9 @@ export const URBAN_TYPOLOGIES = {
 
 function extractLocalRoads(roadsFc, toLocal) {
   const lines = [];
-  for (const f of roadsFc?.features || []) {
+  const feats = roadsFc?.features || [];
+  for (let fi = 0; fi < feats.length; fi++) {
+    const f = feats[fi];
     const geom = f?.geometry;
     if (!geom) continue;
     const rawLines = geom.type === 'LineString'
@@ -595,7 +597,7 @@ function extractLocalRoads(roadsFc, toLocal) {
     for (const coords of rawLines) {
       const pts = (coords || []).filter((c) => c && c.length >= 2).map((c) => toLocal(c[0], c[1]));
       if (pts.length >= 2) {
-        lines.push({ feature: f, points: pts, width, roadClass, corridorHw });
+        lines.push({ feature: f, featureIndex: fi, points: pts, width, roadClass, corridorHw });
       }
     }
   }
@@ -731,6 +733,8 @@ export function generateUrbanFabricFromRoads(params) {
     toLocal,
     toMeters,
     targetRoadIndices = null,
+    targetFeatureIndices = null,
+    onlyCadRoads = false,
     typology = 'mixed',
     density = 1.0,
     seed = 2026
@@ -738,6 +742,21 @@ export function generateUrbanFabricFromRoads(params) {
 
   const { lines, junctions } = extractLocalRoads(roadsFc, toLocal);
   if (!lines.length) {
+    return { newBuildings: [], newBlocks: [], newTrees: [] };
+  }
+
+  let indices;
+  if (Array.isArray(targetFeatureIndices)) {
+    const fSet = new Set(targetFeatureIndices);
+    indices = lines.map((l, i) => (fSet.has(l.featureIndex) ? i : -1)).filter((i) => i >= 0);
+  } else if (Array.isArray(targetRoadIndices)) {
+    indices = targetRoadIndices.filter((i) => i >= 0 && i < lines.length);
+  } else if (onlyCadRoads) {
+    indices = lines.map((l, i) => (l.feature?.properties?.planx_cad ? i : -1)).filter((i) => i >= 0);
+  } else {
+    indices = lines.map((_, i) => i);
+  }
+  if (!indices.length) {
     return { newBuildings: [], newBlocks: [], newTrees: [] };
   }
 
@@ -750,10 +769,6 @@ export function generateUrbanFabricFromRoads(params) {
   const newBlocks = [];
   const newTrees = [];
   const rand = mulberry32(seed + lines.length * 131 + existingRings.length * 17);
-
-  const indices = Array.isArray(targetRoadIndices) && targetRoadIndices.length
-    ? targetRoadIndices.filter((i) => i >= 0 && i < lines.length)
-    : lines.map((_, i) => i);
 
   const existingBldCount = buildingsFc?.features?.length || 0;
   const existingBlkCount = blocksFc?.features?.length || 0;
@@ -954,6 +969,305 @@ export function generateUrbanFabricFromRoads(params) {
   }
 
   return { newBuildings, newBlocks, newTrees };
+}
+
+/** Exact minimum 2D distance between two line segments (a->b) and (c->d). */
+function segmentToSegmentDist2D(ax, az, bx, bz, cx, cz, dx, dz) {
+  const rx = bx - ax, rz = bz - az;
+  const sx = dx - cx, sz = dz - cz;
+  const den = rx * sz - rz * sx;
+  if (Math.abs(den) > 1e-8) {
+    const t = ((cx - ax) * sz - (cz - az) * sx) / den;
+    const u = ((cx - ax) * rz - (cz - az) * rx) / den;
+    if (t >= 0 && t <= 1 && u >= 0 && u <= 1) return 0;
+  }
+  return Math.min(
+    closestPointOnSegment(ax, az, cx, cz, dx, dz).dist,
+    closestPointOnSegment(bx, bz, cx, cz, dx, dz).dist,
+    closestPointOnSegment(cx, cz, ax, az, bx, bz).dist,
+    closestPointOnSegment(dx, dz, ax, az, bx, bz).dist
+  );
+}
+
+/**
+ * Exact 2D polygon-vs-road-corridor intersection check.
+ * Catches vertex overlap, edge-crossing through wide footprints, and road nodes inside polygons.
+ */
+export function ringIntersectsRoadPolylines(ring, roadLines, extraPad = 0.5) {
+  if (!ring || ring.length < 3 || !roadLines?.length) return false;
+  let rMinX = Infinity, rMaxX = -Infinity, rMinZ = Infinity, rMaxZ = -Infinity;
+  for (const [x, z] of ring) {
+    if (x < rMinX) rMinX = x;
+    if (x > rMaxX) rMaxX = x;
+    if (z < rMinZ) rMinZ = z;
+    if (z > rMaxZ) rMaxZ = z;
+  }
+  const [cx, cz] = ringCentroid(ring);
+  for (const line of roadLines) {
+    const pts = line.points;
+    if (!pts || pts.length < 2) continue;
+    const clear = (Number(line.corridorHw) || roadCorridorHalfWidth(line.width, line.roadClass)) + extraPad;
+    // Fast bbox reject per road polyline
+    let lMinX = Infinity, lMaxX = -Infinity, lMinZ = Infinity, lMaxZ = -Infinity;
+    for (const [px, pz] of pts) {
+      if (px < lMinX) lMinX = px;
+      if (px > lMaxX) lMaxX = px;
+      if (pz < lMinZ) lMinZ = pz;
+      if (pz > lMaxZ) lMaxZ = pz;
+    }
+    if (rMaxX + clear < lMinX || lMaxX + clear < rMinX || rMaxZ + clear < lMinZ || lMaxZ + clear < rMinZ) {
+      continue;
+    }
+    for (let s = 1; s < pts.length; s++) {
+      const [ax, az] = pts[s - 1];
+      const [bx, bz] = pts[s];
+      if (closestPointOnSegment(cx, cz, ax, az, bx, bz).dist < clear) return true;
+      if (pointInRing(ax, az, ring) || pointInRing(bx, bz, ring)) return true;
+      for (let e = 0; e < ring.length; e++) {
+        const p0 = ring[e];
+        const p1 = ring[(e + 1) % ring.length];
+        if (segmentToSegmentDist2D(p0[0], p0[1], p1[0], p1[1], ax, az, bx, bz) < clear) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Remove buildings overlapping ONLY the targeted (newly drawn / edited) road carriageway(s),
+ * plus corridor buildings along displaced old road axes when roads are reshaped.
+ * Never bulldozes untouched historic OSM buildings sitting alongside untouched historic streets!
+ */
+export function clearBuildingsConflictingWithRoads(params) {
+  const {
+    buildingsFc,
+    blocksFc = null,
+    treesFc = null,
+    roadsFc,
+    toLocal,
+    extraPad = 0.4,
+    targetRoadIndices = null,
+    targetFeatureIndices = null,
+    onlyCadRoads = false,
+    oldCorridorPolylines = [],
+    corridorPurgeDepth = 24
+  } = params;
+
+  const { lines } = extractLocalRoads(roadsFc, toLocal);
+  let scopedLines;
+  if (Array.isArray(targetFeatureIndices)) {
+    const fSet = new Set(targetFeatureIndices);
+    scopedLines = lines.filter((l) => fSet.has(l.featureIndex));
+  } else if (Array.isArray(targetRoadIndices)) {
+    const iSet = new Set(targetRoadIndices);
+    scopedLines = lines.filter((_, i) => iSet.has(i));
+  } else if (onlyCadRoads) {
+    scopedLines = lines.filter((l) => Boolean(l.feature?.properties?.planx_cad));
+  } else {
+    scopedLines = lines;
+  }
+
+  // Use true carriageway half-width (NOT inflated +3.5m setback buffer) so ONLY buildings
+  // physically encroaching on the new/edited asphalt road surface are removed!
+  const activeClearLines = scopedLines.map((l) => ({
+    ...l,
+    corridorHw: Math.max(2.0, (Number(l.width) || 9.0) * 0.5)
+  }));
+
+  const oldLines = (oldCorridorPolylines || [])
+    .filter((l) => l?.points?.length >= 2)
+    .map((l) => ({
+      points: l.points,
+      width: Number(l.width) || 9.0,
+      roadClass: l.roadClass || 'collector',
+      corridorHw: (Number(l.corridorHw) || roadCorridorHalfWidth(l.width, l.roadClass)) + corridorPurgeDepth
+    }));
+
+  const oldLinesTight = (oldCorridorPolylines || [])
+    .filter((l) => l?.points?.length >= 2)
+    .map((l) => ({
+      points: l.points,
+      width: Number(l.width) || 9.0,
+      roadClass: l.roadClass || 'collector',
+      corridorHw: Math.max(2.0, (Number(l.width) || 9.0) * 0.5) + Math.min(8, corridorPurgeDepth)
+    }));
+
+  let removedBuildings = 0;
+  let removedBlocks = 0;
+  let removedTrees = 0;
+
+  if (!activeClearLines.length && !oldLines.length) {
+    return { removedBuildings: 0, removedBlocks: 0, removedTrees: 0 };
+  }
+
+  if (buildingsFc?.features?.length) {
+    const kept = [];
+    for (const f of buildingsFc.features) {
+      const g = f?.geometry;
+      const raw = g?.type === 'Polygon' ? g.coordinates?.[0] : g?.type === 'MultiPolygon' ? g.coordinates?.[0]?.[0] : null;
+      if (!raw || raw.length < 3) {
+        kept.push(f);
+        continue;
+      }
+      const ring = raw.map((c) => toLocal(c[0], c[1]));
+      const onRoad = activeClearLines.length > 0 && ringIntersectsRoadPolylines(ring, activeClearLines, extraPad);
+      const isGenerated = !!(f.properties?.planx_cad_gen || f.properties?.planx_zoning_gen);
+      const isHandFixed = !!(f.properties?.planx_cad && !isGenerated);
+      const onOldAxis = !isHandFixed && oldLines.length > 0 && (
+        isGenerated
+          ? ringIntersectsRoadPolylines(ring, oldLines, 0)
+          : ringIntersectsRoadPolylines(ring, oldLinesTight, 0)
+      );
+      if (onRoad || onOldAxis) {
+        removedBuildings++;
+      } else {
+        kept.push(f);
+      }
+    }
+    buildingsFc.features = kept;
+  }
+
+  if (blocksFc?.features?.length && (oldLines.length > 0 || activeClearLines.length > 0)) {
+    const keptBlocks = [];
+    for (const f of blocksFc.features) {
+      if (!f?.properties?.planx_cad_gen) {
+        keptBlocks.push(f);
+        continue;
+      }
+      const g = f.geometry;
+      const raw = g?.type === 'Polygon' ? g.coordinates?.[0] : g?.type === 'MultiPolygon' ? g.coordinates?.[0]?.[0] : null;
+      if (!raw || raw.length < 3) {
+        keptBlocks.push(f);
+        continue;
+      }
+      const ring = raw.map((c) => toLocal(c[0], c[1]));
+      const hitOld = oldLines.length > 0 && ringIntersectsRoadPolylines(ring, oldLines, 0);
+      const hitNew = activeClearLines.length > 0 && ringIntersectsRoadPolylines(ring, activeClearLines, 0.2);
+      if (hitOld || hitNew) {
+        removedBlocks++;
+      } else {
+        keptBlocks.push(f);
+      }
+    }
+    blocksFc.features = keptBlocks;
+  }
+
+  if (treesFc?.features?.length && (activeClearLines.length > 0 || oldLines.length > 0)) {
+    const keptTrees = [];
+    for (const f of treesFc.features) {
+      const c = f?.geometry?.coordinates;
+      if (!c || c.length < 2) {
+        keptTrees.push(f);
+        continue;
+      }
+      const [tx, tz] = toLocal(c[0], c[1]);
+      let remove = false;
+      for (const line of activeClearLines) {
+        const clear = Math.max(2.2, (Number(line.width) || 9) * 0.5 + 0.6);
+        for (let s = 1; s < line.points.length; s++) {
+          if (closestPointOnSegment(tx, tz, line.points[s - 1][0], line.points[s - 1][1], line.points[s][0], line.points[s][1]).dist < clear) {
+            remove = true;
+            break;
+          }
+        }
+        if (remove) break;
+      }
+      if (!remove && f.properties?.planx_cad_gen && oldLines.length > 0) {
+        for (const ol of oldLines) {
+          for (let s = 1; s < ol.points.length; s++) {
+            if (closestPointOnSegment(tx, tz, ol.points[s - 1][0], ol.points[s - 1][1], ol.points[s][0], ol.points[s][1]).dist < ol.corridorHw) {
+              remove = true;
+              break;
+            }
+          }
+          if (remove) break;
+        }
+      }
+      if (remove) removedTrees++;
+      else keptTrees.push(f);
+    }
+    treesFc.features = keptTrees;
+  }
+
+  return { removedBuildings, removedBlocks, removedTrees };
+}
+
+/**
+ * Scoped Road-Driven Reconciliation:
+ * 1) Clears ONLY buildings encroaching on edited/added roads AND displaced buildings along edited/deleted road axes.
+ * 2) Regenerates fresh, road-aligned buildings, parcel pads, and street trees ONLY along the updated roads.
+ */
+export function reconcileBuildingsToRoadNetwork(params) {
+  const {
+    roadsFc,
+    buildingsFc,
+    blocksFc,
+    treesFc = null,
+    roiFc = null,
+    toLocal,
+    toMeters,
+    editedOldPolylines = [],
+    targetRoadIndices = null,
+    targetFeatureIndices = null,
+    onlyCadRoads = false,
+    typology = 'mixed',
+    density = 1.0,
+    seed = 5100,
+    regenerate = true
+  } = params;
+
+  const cleared = clearBuildingsConflictingWithRoads({
+    buildingsFc,
+    blocksFc,
+    treesFc,
+    roadsFc,
+    toLocal,
+    extraPad: 0.35,
+    targetRoadIndices,
+    targetFeatureIndices,
+    onlyCadRoads,
+    oldCorridorPolylines: editedOldPolylines,
+    corridorPurgeDepth: 22
+  });
+
+  const hasEmptyExplicitTargets = (Array.isArray(targetRoadIndices) && targetRoadIndices.length === 0)
+    || (Array.isArray(targetFeatureIndices) && targetFeatureIndices.length === 0);
+
+  if (!regenerate || hasEmptyExplicitTargets || !roadsFc?.features?.length) {
+    return {
+      ...cleared,
+      addedBuildings: 0,
+      addedBlocks: 0,
+      addedTrees: 0
+    };
+  }
+
+  const gen = generateUrbanFabricFromRoads({
+    roadsFc,
+    buildingsFc,
+    blocksFc,
+    roiFc,
+    toLocal,
+    toMeters,
+    targetRoadIndices,
+    targetFeatureIndices,
+    onlyCadRoads,
+    typology,
+    density,
+    seed
+  });
+  buildingsFc.features.push(...gen.newBuildings);
+  blocksFc.features.push(...gen.newBlocks);
+  if (treesFc) treesFc.features.push(...gen.newTrees);
+
+  return {
+    ...cleared,
+    addedBuildings: gen.newBuildings.length,
+    addedBlocks: gen.newBlocks.length,
+    addedTrees: gen.newTrees.length
+  };
 }
 
 /**

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { state } from './state.js';
 import {
-  scene, camera, renderer, aoPass, composer, DOF_STRENGTH, dofPass, controls, sun, buildingGroup, zoningGroup,
+  isSoftwareGl, scene, camera, renderer, aoPass, composer, DOF_STRENGTH, dofPass, controls, sun, buildingGroup, zoningGroup,
   scenarioGroup, scenarioGroupB, MAX_PIXEL_RATIO, MIN_PIXEL_RATIO
 } from './scene.js';
 import { settings } from './settings.js';
@@ -55,6 +55,7 @@ export function drawScene() {
 }
 
 export function useComposite() {
+  if (isSoftwareGl) return false;
   return settings.enableSSAO || settings.depthOfField;
 }
 
@@ -96,7 +97,9 @@ export function renderComposite() {
 export const RENDER_HEARTBEAT_MS = 1000;
 
 export function requestRender(ms = 600) {
-  state.renderKeepAliveUntil = Math.max(state.renderKeepAliveUntil, performance.now() + ms);
+  const dur = isSoftwareGl ? Math.min(ms, 80) : ms;
+  state.renderKeepAliveUntil = Math.max(state.renderKeepAliveUntil, performance.now() + dur);
+  state.softwareDirty = true;
   state.composerSettled = false;
 }
 for (const type of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown', 'keyup', 'input', 'change', 'click', 'resize']) {

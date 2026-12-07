@@ -10,10 +10,11 @@ import { state } from '../core/state.js';
 import { sun, zoningGroup, scenarioGroup, scenarioGroupB, LAYER } from '../core/scene.js';
 import { functionColorState, buildingFunctionValue, settings, ensureFunctionBuildingStyle } from '../core/settings.js';
 import { requestRender } from '../core/render.js';
-import { buildingLevels } from '../core/data.js';
+import { buildingLevels, metersToLocal, localToMeters } from '../core/data.js';
 import { clearGroup, toLocalRings, shapeFromLocalPolygon, shapeFromInsetPolygon } from '../core/scene_util.js';
 import { terrainLocalYAt } from '../terrain/terrain.js';
 import { estimateBuildingFeatureMetrics, buildingBaseYForOuterRing, buildingHeightFromProps } from './buildings.js';
+import { extractUrbanBlocksFromScene } from '../cad/zoning_plan_engine.js';
 
 export function buildZoningEnvelopesLayer(buildingsFc) {
   clearGroup(zoningGroup);
@@ -139,7 +140,33 @@ export function buildScenario() {
 function buildScenarioMassing(group, rules) {
   const data = state.layerDataCache;
   const usingParcels = !!data.parcelsFc?.features?.length;
-  const plotsFc = usingParcels ? data.parcelsFc : data.blocksFc;
+  if (!usingParcels && !data.urbanBlocksFc?.features?.length && data.buildingsFc?.features?.length) {
+    const extracted = extractUrbanBlocksFromScene({
+      roadsFc: data.roadsFc,
+      pedestrianPathsFc: data.pedestrianPathsFc,
+      buildingsFc: data.buildingsFc,
+      blocksFc: data.blocksFc,
+      toLocal: metersToLocal,
+      floorHeight: Number(settings.floorHeight) || 3.2
+    });
+    if (extracted.length) {
+      data.urbanBlocksFc = {
+        type: 'FeatureCollection',
+        features: extracted.map((z) => {
+          const ringM = z.ring.map(([x, zc]) => localToMeters(x, zc));
+          if (ringM.length) ringM.push([...ringM[0]]);
+          return {
+            type: 'Feature',
+            geometry: { type: 'Polygon', coordinates: [ringM] },
+            properties: { id: z.id, zoning_code: z.code, origin: z.origin || 'existing' }
+          };
+        })
+      };
+    }
+  }
+  const plotsFc = usingParcels
+    ? data.parcelsFc
+    : (data.urbanBlocksFc?.features?.length ? data.urbanBlocksFc : data.blocksFc);
   // Existing buildings by their footprint centre (projected metres).
   const buildings = [];
   let existingPopulation = 0;

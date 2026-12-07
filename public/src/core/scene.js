@@ -27,9 +27,22 @@ scene.fog = new THREE.FogExp2(0xcee4ef, 0.0003);
 export const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 20000);
 camera.position.set(0, 420, 580);
 
+// Probe WebGL renderer string once before creating the main context so CPU
+// software rasterizers (SwiftShader/llvmpipe) can skip heavy MSAA/GTAO targets
+// without reducing quality on real hardware GPUs.
+const _probeCanvas = document.createElement('canvas');
+const _probeGl = _probeCanvas.getContext('webgl2') || _probeCanvas.getContext('webgl');
+const _probeDbg = _probeGl ? _probeGl.getExtension('WEBGL_debug_renderer_info') : null;
+const _probeName = [
+  _probeGl ? _probeGl.getParameter(_probeGl.RENDERER) : '',
+  _probeDbg ? _probeGl.getParameter(_probeDbg.UNMASKED_RENDERER_WEBGL) : ''
+].join(' ');
+export const isSoftwareGl = /SwiftShader|llvmpipe|Software|Basic Render|Subzero/i.test(_probeName);
+
 // No preserveDrawingBuffer: screenshots render and read back in the same task,
 // and recording uses captureStream, so neither needs the buffer kept.
-export const renderer = new THREE.WebGLRenderer({ antialias: true });
+export const renderer = new THREE.WebGLRenderer({ antialias: !isSoftwareGl });
+
 setMaxAnisotropy(renderer.capabilities.getMaxAnisotropy?.() || 1);
 // Count draw calls per frame across all passes (shadows, AO, bloom);
 // animate() resets the counters before each frame it draws.
@@ -37,13 +50,13 @@ renderer.info.autoReset = false;
 // Adaptive resolution: while the view moves and the frame rate drops, the
 // pixel ratio steps down (to 0.75 at most); full resolution comes back for
 // the settled frame and while the frame rate has headroom.
-export const MAX_PIXEL_RATIO = Math.min(window.devicePixelRatio, 2);
+export const MAX_PIXEL_RATIO = isSoftwareGl ? 0.75 : Math.min(window.devicePixelRatio, 2);
 export const MIN_PIXEL_RATIO = 0.75;
 
 renderer.setPixelRatio(MAX_PIXEL_RATIO);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = isSoftwareGl ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
 document.getElementById('map').appendChild(renderer.domElement);
 
 export const labelRenderer = new CSS2DRenderer();
@@ -57,19 +70,21 @@ document.getElementById('map').appendChild(labelRenderer.domElement);
 // the frame users look at most is antialiased), ground-truth AO blended onto
 // it, night bloom, then OutputPass for colour space conversion. (SSAOPass,
 // used before, re-rendered the scene without MSAA and ignored this pass.)
+const _compW = isSoftwareGl ? 64 : window.innerWidth * renderer.getPixelRatio();
+const _compH = isSoftwareGl ? 64 : window.innerHeight * renderer.getPixelRatio();
 const renderPass = new RenderPass(scene, camera);
 const composerTarget = new THREE.WebGLRenderTarget(
-  window.innerWidth * renderer.getPixelRatio(), window.innerHeight * renderer.getPixelRatio(),
-  { type: THREE.HalfFloatType, samples: 4 }
+  _compW, _compH,
+  isSoftwareGl ? {} : { type: THREE.HalfFloatType, samples: 4 }
 );
-export const aoPass = new GTAOPass(scene, camera, window.innerWidth, window.innerHeight);
+export const aoPass = new GTAOPass(scene, camera, isSoftwareGl ? 64 : window.innerWidth, isSoftwareGl ? 64 : window.innerHeight);
 // Scene units are metres: occlusion reaches a few metres (alleys, eaves,
 // building bases) without darkening whole blocks.
 aoPass.updateGtaoMaterial({ radius: 4, distanceExponent: 1.5, thickness: 3, scale: 1.2, samples: 16 });
 aoPass.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });
 aoPass.blendIntensity = 0.9;
 
-export const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.2, 0.4, 0.85);
+export const bloomPass = new UnrealBloomPass(new THREE.Vector2(isSoftwareGl ? 64 : window.innerWidth, isSoftwareGl ? 64 : window.innerHeight), 1.2, 0.4, 0.85);
 
 export const composer = new EffectComposer(renderer, composerTarget);
 composer.addPass(renderPass);
@@ -95,8 +110,9 @@ scene.add(ambient);
 export const sun = new THREE.DirectionalLight(0xffffff, 1.25);
 sun.castShadow = true;
 sun.shadow.autoUpdate = false;
-sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.normalBias = 0.02;
+sun.shadow.mapSize.set(isSoftwareGl ? 512 : 2048, isSoftwareGl ? 512 : 2048);
+sun.shadow.bias = isSoftwareGl ? -0.0018 : -0.0005;
+sun.shadow.normalBias = isSoftwareGl ? 0.65 : 0.25;
 scene.add(sun);
 scene.add(sun.target);
 
@@ -133,6 +149,7 @@ export function fitSunShadow() {
 const sky = new Sky();
 // Inside the camera's far plane (20 km) so the sky is actually drawn.
 sky.scale.setScalar(15000);
+if (isSoftwareGl) sky.visible = false;
 scene.add(sky);
 export const atmosphere = createAtmosphere({ renderer, scene, sky, ambient });
 

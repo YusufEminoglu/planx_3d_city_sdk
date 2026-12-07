@@ -24,6 +24,7 @@ import { buildingHitKey, buildingPickTargets } from '../building_batch.js';
 import { setStatus } from '../ui/status.js';
 import {
   buildMasterplanRoadTemplate,
+  clearBuildingsConflictingWithRoads,
   closestPointOnSegment,
   closeRing,
   computePlanMetrics,
@@ -32,9 +33,11 @@ import {
   generateUrbanFabricFromRoads,
   pickRoadHandle,
   pointInRing,
+  reconcileBuildingsToRoadNetwork,
   rectFromCorners,
   ringArea,
   ringCentroid,
+  ringIntersectsRoadPolylines,
   rotatedRectFrom3Points,
   rotateRing,
   sampleArcRoadPoints,
@@ -72,6 +75,17 @@ const cadCursorGroup = new THREE.Group();
 cadOverlayGroup.add(cadGridGroup, cadRoadEditGroup, cadHoverGroup, cadSelectGroup, cadPreviewGroup, cadAxisGroup, cadCursorGroup);
 
 const cadOpenListeners = [];
+const roadChangeListeners = [];
+
+export function onRoadNetworkChanged(listener) {
+  if (typeof listener === 'function') roadChangeListeners.push(listener);
+}
+
+function notifyRoadNetworkChanged(info = {}) {
+  for (const fn of roadChangeListeners) {
+    try { fn(info); } catch (err) { console.warn('Road change listener error:', err); }
+  }
+}
 
 const cadState = {
   open: false,
@@ -79,7 +93,7 @@ const cadState = {
   tool: 'select',
   roadClass: 'arterial',
   autoGenerateCity: true,
-  roadEditLiveRemass: false,
+  roadEditLiveRemass: true,
   typology: 'mixed',
   density: 1.0,
   buildingFunction: 'Residential',
@@ -126,7 +140,10 @@ const cursorRingMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE
 const cursorPinMat = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false });
 const previewLineMat = new THREE.LineBasicMaterial({ color: 0x10b981, depthTest: false });
 const previewFloorLineMat = new THREE.LineBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.72, depthTest: false });
-const previewRoadMat = new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.64, side: THREE.DoubleSide, depthWrite: false });
+const previewRoadMat = new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false });
+const previewRoadModMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.66, side: THREE.DoubleSide, depthWrite: false });
+const previewRoadSteepMat = new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.68, side: THREE.DoubleSide, depthWrite: false });
+const conflictOutlineMat = new THREE.LineBasicMaterial({ color: 0xef4444, depthTest: false });
 const previewMassMat = new THREE.MeshStandardMaterial({
   color: 0x10b981,
   emissive: 0x059669,
@@ -771,12 +788,13 @@ function renderRoadPreview(points, cursorPt, curved = false) {
   const preset = ROAD_PRESETS[cadState.roadClass] || ROAD_PRESETS.arterial;
   const hw = preset.width * 0.5;
   let totalLen = 0;
+  let maxGradePct = 0;
 
   const lineVecs = [];
   for (let i = 0; i < pts.length; i++) {
     const [x, z] = pts[i];
     const y = terrainLocalYAt(x, z) + LAYER.road + 0.25;
-    lineVecs.push(new THREE.Vector3(x, y, z));
+    if (i === 0) lineVecs.push(new THREE.Vector3(x, y, z));
     if (i > 0) {
       const [ax, az] = pts[i - 1];
       const segLen = Math.hypot(x - ax, z - az);
@@ -786,27 +804,82 @@ function renderRoadPreview(points, cursorPt, curved = false) {
         const uz = (z - az) / segLen;
         const nx = -uz * hw;
         const nz = ux * hw;
-        const ya = terrainLocalYAt(ax, az) + LAYER.road + 0.18;
-        const yb = terrainLocalYAt(x, z) + LAYER.road + 0.18;
-        const verts = new Float32Array([
-          ax - nx, ya, az - nz,
-          ax + nx, ya, az + nz,
-          x + nx, yb, z + nz,
-          ax - nx, ya, az - nz,
-          x + nx, yb, z + nz,
-          x - nx, yb, z - nz
-        ]);
-        const rGeo = new THREE.BufferGeometry();
-        rGeo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
-        const rMesh = new THREE.Mesh(rGeo, previewRoadMat);
-        rMesh.renderOrder = 210;
-        cadPreviewGroup.add(rMesh);
+        // Subdivide every ~6 m so the draft road ribbon hugs steep 80 m Istanbul slopes smoothly
+        // and evaluates realistic civil longitudinal grade (%) per sub-span.
+        const subs = Math.max(1, Math.min(28, Math.ceil(segLen / 6)));
+        const segSubLen = segLen / subs;
+        for (let s = 0; s < subs; s++) {
+          const t0 = s / subs;
+          const t1 = (s + 1) / subs;
+          const p0x = ax + (x - ax) * t0;
+          const p0z = az + (z - az) * t0;
+          const p1x = ax + (x - ax) * t1;
+          const p1z = az + (z - az) * t1;
+          const g0 = terrainLocalYAt(p0x, p0z);
+          const g1 = terrainLocalYAt(p1x, p1z);
+          const ya = g0 + LAYER.road + 0.20;
+          const yb = g1 + LAYER.road + 0.20;
+          const gradePct = (Math.abs(g1 - g0) / Math.max(0.5, segSubLen)) * 100;
+          if (gradePct > maxGradePct) maxGradePct = gradePct;
+
+          lineVecs.push(new THREE.Vector3(p1x, yb + 0.08, p1z));
+
+          const verts = new Float32Array([
+            p0x - nx, ya, p0z - nz,
+            p0x + nx, ya, p0z + nz,
+            p1x + nx, yb, p1z + nz,
+            p0x - nx, ya, p0z - nz,
+            p1x + nx, yb, p1z + nz,
+            p1x - nx, yb, p1z - nz
+          ]);
+          const rGeo = new THREE.BufferGeometry();
+          rGeo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+          const mat = gradePct > 12 ? previewRoadSteepMat : gradePct > 8 ? previewRoadModMat : previewRoadMat;
+          const rMesh = new THREE.Mesh(rGeo, mat);
+          rMesh.renderOrder = 210;
+          cadPreviewGroup.add(rMesh);
+        }
       }
     }
   }
   const cLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(lineVecs), previewLineMat);
   cLine.renderOrder = 220;
   cadPreviewGroup.add(cLine);
+
+  // Real-time pre-commit conflict detector: highlight ONLY existing buildings physically
+  // overlapping this draft carriageway in warning red BEFORE the user commits the road!
+  let conflictCount = 0;
+  const bldFeats = state.layerDataCache?.buildingsFc?.features;
+  if (bldFeats?.length && totalLen > 1.0) {
+    const draftRoadLine = [{ points: pts, width: preset.width, roadClass: preset.road_type, corridorHw: Math.max(2.0, hw) }];
+    const floorH = Number(settings.floorHeight) || 3.2;
+    for (let i = 0; i < bldFeats.length; i++) {
+      const f = bldFeats[i];
+      const ring = featureOuterRingLocal(f);
+      if (!ring || ring.length < 3) continue;
+      if (ringIntersectsRoadPolylines(ring, draftRoadLine, 0.35)) {
+        conflictCount++;
+        if (conflictCount <= 28) {
+          const levels = buildingLevels(f.properties);
+          const [cx, cz] = ringCentroid(ring);
+          const baseY = terrainLocalYAt(cx, cz) + LAYER.content;
+          const topY = baseY + levels * floorH + 0.35;
+          const closed = [...ring, ring[0]];
+          const topLine = new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints(closed.map(([rx, rz]) => new THREE.Vector3(rx, topY, rz))),
+            conflictOutlineMat
+          );
+          const botLine = new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints(closed.map(([rx, rz]) => new THREE.Vector3(rx, baseY + 0.25, rz))),
+            conflictOutlineMat
+          );
+          topLine.renderOrder = 242;
+          botLine.renderOrder = 242;
+          cadPreviewGroup.add(topLine, botLine);
+        }
+      }
+    }
+  }
 
   // Vertex handle spheres for clicked points (scaled clearly for overview cameras)
   for (const [vx, vz] of points) {
@@ -816,23 +889,25 @@ function renderRoadPreview(points, cursorPt, curved = false) {
     cadPreviewGroup.add(dot);
   }
 
-  const genTag = cadState.autoGenerateCity ? ' · Auto-City On' : '';
+  const gradeTag = ` · Grade ${maxGradePct.toFixed(1)}%${maxGradePct > 12 ? ' STEEP' : maxGradePct > 8 ? ' MOD' : ' OK'}`;
+  const conflictTag = conflictCount > 0 ? ` · ${conflictCount} bldg${conflictCount === 1 ? '' : 's'} on road` : ' · Clear';
+  const genTag = cadState.autoGenerateCity ? ' · Auto-City' : '';
   if (curved && points.length === 2) {
-    setHudText(`Curved ${preset.label} · Arc ${totalLen.toFixed(1)} m${genTag} · Click to confirm`, true, {
+    setHudText(`Curved ${preset.label} · Arc ${totalLen.toFixed(1)} m${gradeTag}${conflictTag}${genTag} · Click to confirm`, true, {
       onCancel: () => cancelDraft()
     });
   } else if (curved) {
-    setHudText(`Curved ${preset.label} · ${totalLen.toFixed(1)} m · Click end point`, true, {
+    setHudText(`Curved ${preset.label} · ${totalLen.toFixed(1)} m${gradeTag}${conflictTag} · Click end point`, true, {
       onCancel: () => cancelDraft()
     });
   } else if (points.length >= 2) {
-    setHudText(`${preset.label} · ${totalLen.toFixed(1)} m${genTag}`, true, {
+    setHudText(`${preset.label} · ${totalLen.toFixed(1)} m${gradeTag}${conflictTag}${genTag}`, true, {
       finishLabel: '✓ Finish Road (Enter)',
       onFinish: () => commitRoad([...cadState.points]),
       onCancel: () => cancelDraft()
     });
   } else {
-    setHudText(`${preset.label} · ${totalLen.toFixed(1)} m${genTag} · Drag and release or click next point`, true, {
+    setHudText(`${preset.label} · ${totalLen.toFixed(1)} m${gradeTag}${conflictTag}${genTag} · Click next point`, true, {
       onCancel: () => cancelDraft()
     });
   }
@@ -923,33 +998,50 @@ async function rebuildAndRefresh() {
   requestRender(1200);
 }
 
-function maybeAutoRemassAfterRoadEdit() {
-  if (!cadState.roadEditLiveRemass || !state.layerDataCache) return;
-  const handDrawnOnly = (state.layerDataCache.buildingsFc?.features || [])
-    .filter((f) => f.properties?.planx_cad && !f.properties?.planx_cad_gen);
-  const nonGenOnly = (state.layerDataCache.buildingsFc?.features || [])
-    .filter((f) => !f.properties?.planx_cad_gen);
-  const hadGen = nonGenOnly.length !== (state.layerDataCache.buildingsFc?.features?.length || 0);
-  state.layerDataCache.buildingsFc.features = hadGen ? nonGenOnly : handDrawnOnly;
-  state.layerDataCache.blocksFc.features = (state.layerDataCache.blocksFc?.features || [])
-    .filter((f) => f.properties?.planx_cad && !f.properties?.planx_cad_gen);
-  state.layerDataCache.treesFc.features = (state.layerDataCache.treesFc?.features || [])
-    .filter((f) => f.properties?.planx_cad && !f.properties?.planx_cad_gen);
-  const gen = generateUrbanFabricFromRoads({
+function maybeAutoRemassAfterRoadEdit(editedOldPolylines = [], targetRoadIndices = null) {
+  if (!state.layerDataCache) return { removedBuildings: 0, addedBuildings: 0 };
+  const result = reconcileBuildingsToRoadNetwork({
     roadsFc: state.layerDataCache.roadsFc,
     buildingsFc: state.layerDataCache.buildingsFc,
     blocksFc: state.layerDataCache.blocksFc,
+    treesFc: state.layerDataCache.treesFc,
     roiFc: state.layerDataCache.roi,
     toLocal: metersToLocal,
     toMeters: localToMeters,
-    targetRoadIndices: null,
+    editedOldPolylines: cadState.roadEditLiveRemass ? editedOldPolylines : [],
+    targetRoadIndices,
     typology: cadState.typology,
     density: cadState.density,
-    seed: 5100
+    seed: 5100 + Math.floor(Math.random() * 400),
+    regenerate: Boolean(cadState.roadEditLiveRemass)
   });
-  state.layerDataCache.buildingsFc.features.push(...gen.newBuildings);
-  state.layerDataCache.blocksFc.features.push(...gen.newBlocks);
-  state.layerDataCache.treesFc.features.push(...gen.newTrees);
+  notifyRoadNetworkChanged({ editedOldPolylines, targetRoadIndices, result });
+  return result;
+}
+
+export async function syncBuildingsToRoadNetwork() {
+  if (!state.layerDataCache) return;
+  pushUndoState();
+  const res = reconcileBuildingsToRoadNetwork({
+    roadsFc: state.layerDataCache.roadsFc,
+    buildingsFc: state.layerDataCache.buildingsFc,
+    blocksFc: state.layerDataCache.blocksFc,
+    treesFc: state.layerDataCache.treesFc,
+    roiFc: state.layerDataCache.roi,
+    toLocal: metersToLocal,
+    toMeters: localToMeters,
+    editedOldPolylines: [],
+    targetRoadIndices: null,
+    onlyCadRoads: true,
+    typology: cadState.typology,
+    density: cadState.density,
+    seed: 5200 + Math.floor(Math.random() * 500),
+    regenerate: true
+  });
+  notifyRoadNetworkChanged({ fullSync: true, result: res });
+  ensureUrbanLayersVisible();
+  setStatus(`Road sync complete: -${res.removedBuildings} conflicting, +${res.addedBuildings} road-aligned buildings.`);
+  await rebuildAndRefresh();
 }
 
 async function commitRoad(points) {
@@ -984,7 +1076,19 @@ async function commitRoad(points) {
   };
   state.layerDataCache.roadsFc = roadsFc;
 
-  let genSummary = '';
+  // Clear ONLY buildings/trees physically encroaching on THIS newly drawn road carriageway
+  // (never touching the rest of the existing historic city!).
+  const cleared = clearBuildingsConflictingWithRoads({
+    buildingsFc: state.layerDataCache.buildingsFc,
+    blocksFc: state.layerDataCache.blocksFc,
+    treesFc: state.layerDataCache.treesFc,
+    roadsFc,
+    toLocal: metersToLocal,
+    targetFeatureIndices: [newRoadIndex],
+    extraPad: 0.35
+  });
+
+  let genSummary = cleared.removedBuildings > 0 ? ` · cleared ${cleared.removedBuildings} on road` : '';
   if (cadState.autoGenerateCity) {
     const gen = generateUrbanFabricFromRoads({
       roadsFc,
@@ -993,7 +1097,7 @@ async function commitRoad(points) {
       roiFc: state.layerDataCache.roi,
       toLocal: metersToLocal,
       toMeters: localToMeters,
-      targetRoadIndices: [newRoadIndex],
+      targetFeatureIndices: [newRoadIndex],
       typology: cadState.typology,
       density: cadState.density,
       seed: 1200 + newRoadIndex * 97
@@ -1002,9 +1106,10 @@ async function commitRoad(points) {
     state.layerDataCache.blocksFc.features.push(...gen.newBlocks);
     state.layerDataCache.treesFc.features.push(...gen.newTrees);
     if (gen.newBuildings.length || gen.newBlocks.length) {
-      genSummary = ` · +${gen.newBuildings.length} buildings, +${gen.newBlocks.length} blocks, +${gen.newTrees.length} trees`;
+      genSummary += ` · +${gen.newBuildings.length} buildings, +${gen.newBlocks.length} blocks`;
     }
   }
+  notifyRoadNetworkChanged({ addedRoadIndex: newRoadIndex, cleared });
 
   ensureUrbanLayersVisible();
   cancelDraft();
@@ -1215,9 +1320,21 @@ async function eraseAt(clientX, clientY) {
   }
   if (bestRoad >= 0) {
     pushUndoState();
+    const removedFeat = roads[bestRoad];
+    const oldPolys = [];
+    const rg = removedFeat?.geometry;
+    const rLines = rg?.type === 'LineString' ? [rg.coordinates] : rg?.type === 'MultiLineString' ? rg.coordinates : [];
+    for (const coords of rLines) {
+      oldPolys.push({
+        points: coords.map((c) => metersToLocal(c[0], c[1])),
+        width: Number(removedFeat.properties?.width) || 9,
+        roadClass: removedFeat.properties?.road_type || 'local'
+      });
+    }
     const nextRoads = roads.filter((_, idx) => idx !== bestRoad);
     state.layerDataCache.roadsFc = { type: 'FeatureCollection', features: nextRoads };
-    setStatus('Road deleted.');
+    const res = maybeAutoRemassAfterRoadEdit(oldPolys, []);
+    setStatus(`Road deleted · -${res.removedBuildings} old-axis buildings cleared.`);
     await rebuildAndRefresh();
     return;
   }
@@ -2178,18 +2295,31 @@ async function handlePointerUp(e) {
     cancelDraft();
     if (primaryEntry && movedEnough) {
       pushUndoState();
+      const oldPolys = [
+        { points: drag.origRoadPoints, width: primaryEntry.width, roadClass: primaryEntry.roadType || 'local' }
+      ];
+      const targetIndices = new Set([drag.roadIndex]);
+      for (const linked of drag.previewLinked || []) {
+        oldPolys.push({ points: linked.entry.points, width: linked.entry.width, roadClass: linked.entry.roadType || 'local' });
+        const idx = drag.origPolylines.indexOf(linked.entry);
+        if (idx >= 0) targetIndices.add(idx);
+      }
       writeRoadPolylineCoords(primaryEntry, drag.previewPoints);
       for (const linked of drag.previewLinked || []) {
         writeRoadPolylineCoords(linked.entry, linked.points);
       }
-      maybeAutoRemassAfterRoadEdit();
+      const res = maybeAutoRemassAfterRoadEdit(oldPolys, [...targetIndices]);
       ensureUrbanLayersVisible();
+      const syncTag = (res.removedBuildings || res.addedBuildings)
+        ? ` · -${res.removedBuildings} old-axis, +${res.addedBuildings} regenerated`
+        : '';
       setStatus(
-        phase === 'road_midpoint_drag'
-          ? 'Inserted bend vertex on road.'
+        (phase === 'road_midpoint_drag'
+          ? 'Inserted bend vertex on road'
           : phase === 'road_move_drag'
-            ? 'Road translated.'
-            : (drag.previewLinked?.length ? `Junction moved (${drag.previewLinked.length + 1} roads synced).` : 'Road vertex updated.')
+            ? 'Road translated'
+            : (drag.previewLinked?.length ? `Junction moved (${drag.previewLinked.length + 1} roads synced)` : 'Road vertex updated'))
+        + syncTag
       );
       await rebuildAndRefresh();
     } else {
@@ -2405,11 +2535,13 @@ async function mutateSelectedRoad(mutator, statusMsg) {
   const feat = state.layerDataCache?.roadsFc?.features?.[entry.featureIndex];
   if (!feat) return;
   pushUndoState();
+  const oldPoly = [{ points: entry.points.map((p) => [...p]), width: entry.width, roadClass: entry.roadType || 'local' }];
   feat.properties = { ...(feat.properties || {}), planx_cad: true };
   mutator(entry, feat);
-  maybeAutoRemassAfterRoadEdit();
+  const res = maybeAutoRemassAfterRoadEdit(oldPoly, [cadState.selectedRoadIndex]);
   ensureUrbanLayersVisible();
-  if (statusMsg) setStatus(statusMsg);
+  const syncTag = (res.removedBuildings || res.addedBuildings) ? ` · -${res.removedBuildings}/+${res.addedBuildings} bldgs` : '';
+  if (statusMsg) setStatus(`${statusMsg}${syncTag}`);
   await rebuildAndRefresh();
 }
 
@@ -2420,12 +2552,13 @@ async function deleteSelectedRoadVertex() {
     setStatus('Select a vertex on a road with 3+ nodes to delete it.');
     return;
   }
+  const oldPoly = [{ points: entry.points.map((p) => [...p]), width: entry.width, roadClass: entry.roadType || 'local' }];
   const nextPts = entry.points.filter((_, idx) => idx !== cadState.selectedRoadVertexIndex);
   pushUndoState();
   writeRoadPolylineCoords(entry, nextPts);
   cadState.selectedRoadVertexIndex = Math.min(cadState.selectedRoadVertexIndex, nextPts.length - 1);
-  maybeAutoRemassAfterRoadEdit();
-  setStatus('Road vertex removed.');
+  const res = maybeAutoRemassAfterRoadEdit(oldPoly, [cadState.selectedRoadIndex]);
+  setStatus(`Road vertex removed · -${res.removedBuildings} old-axis, +${res.addedBuildings} regenerated.`);
   await rebuildAndRefresh();
 }
 
@@ -2433,6 +2566,7 @@ async function deleteSelectedRoad() {
   const polylines = extractRoadPolylinesForSnap();
   const entry = polylines[cadState.selectedRoadIndex];
   if (!entry || !state.layerDataCache?.roadsFc) return;
+  const oldPoly = [{ points: entry.points.map((p) => [...p]), width: entry.width, roadClass: entry.roadType || 'local' }];
   pushUndoState();
   const feat = state.layerDataCache.roadsFc.features[entry.featureIndex];
   if (feat?.geometry?.type === 'MultiLineString' && feat.geometry.coordinates.length > 1) {
@@ -2442,8 +2576,8 @@ async function deleteSelectedRoad() {
   }
   cadState.selectedRoadIndex = -1;
   cadState.selectedRoadVertexIndex = -1;
-  maybeAutoRemassAfterRoadEdit();
-  setStatus('Selected road deleted.');
+  const res = maybeAutoRemassAfterRoadEdit(oldPoly, []);
+  setStatus(`Selected road deleted · -${res.removedBuildings} old-axis buildings cleared.`);
   await rebuildAndRefresh();
 }
 
@@ -2732,6 +2866,7 @@ export function initCadStudio() {
     dockEl.querySelector('#cad-road-del-vert')?.addEventListener('click', deleteSelectedRoadVertex);
     dockEl.querySelector('#cad-road-dup')?.addEventListener('click', duplicateSelectedRoad);
     dockEl.querySelector('#cad-road-del')?.addEventListener('click', deleteSelectedRoad);
+    dockEl.querySelector('#cad-sync-roads')?.addEventListener('click', syncBuildingsToRoadNetwork);
 
     // Global CAD & Generative City actions
     dockEl.querySelector('#cad-gen-city')?.addEventListener('click', () => generateCityForAllRoads(false));

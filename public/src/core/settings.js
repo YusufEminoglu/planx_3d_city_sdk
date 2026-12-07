@@ -253,6 +253,8 @@ export const settings = {
   enableSignalSync: true,
   showTransitLine: true,
   transitMode: 'tram',
+  zoningPlanView: false,
+  zoningShowStamps: true,
   transitFleetCount: 4,
   buildingSetback: 0,
   ledgeProjection: 0.16,

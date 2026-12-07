@@ -194,7 +194,7 @@ export function computeLongitudinalRoadProfile(
     junctionById = null,
     levelPlatform = true,
     smoothPasses = 3,
-    junctionBlendDist = 14.0,
+    junctionBlendDist = 7.5,
     viaductThreshold = 2.4
   } = {}
 ) {
@@ -261,6 +261,15 @@ export function computeLongitudinalRoadProfile(
         ys[i] = ys[i] * (1 - blend) + targetY * blend;
       }
     }
+  }
+
+  // Non-burial floor: smoothing and flat junction blending must never pull
+  // a road centerline beneath the DEM surface on steep hillsides.
+  const minClearance = Math.max(0.55, roadLift * 0.58);
+  for (let i = 0; i < n; i++) {
+    const pt = samples2D[i];
+    const floorY = Math.max(terrainYFn(pt.x, pt.z), smoothRoadDemY(pt.x, pt.z, terrainYFn)) + minClearance;
+    if (ys[i] < floorY) ys[i] = floorY;
   }
 
   // Compute longitudinal engineering telemetry (grade %, cut/fill, viaduct spans).
@@ -771,7 +780,10 @@ export function buildJunctionGeometries(
     // Planar level junction elevation: every vertex of the intersection apron,
     // roundabout ring, raised table & island shares ONE single level kot!
     const jPlaneY = levelPlatform && Number.isFinite(jn.platformY) ? jn.platformY : null;
-    const baseY = jPlaneY !== null ? () => jPlaneY : rawBaseY;
+    const minApronLift = Math.max(0.52, roadLift * 0.55);
+    const baseY = jPlaneY !== null
+      ? (x, z) => Math.max(jPlaneY, terrainYFn(x, z) + minApronLift)
+      : rawBaseY;
 
     if (jn.kind === 'roundabout' && jn.roundabout) {
       const { islandRadius, apronRadius, outerRadius } = jn.roundabout;
@@ -1075,7 +1087,10 @@ export function buildJunctionSidewalkCorners(
 
   for (const jn of junctionNodes) {
     const jPlaneY = levelPlatform && Number.isFinite(jn.platformY) ? jn.platformY : null;
-    const baseY = jPlaneY !== null ? () => jPlaneY : rawBaseY;
+    const minCornerLift = Math.max(0.52, roadLift * 0.55);
+    const baseY = jPlaneY !== null
+      ? (x, z) => Math.max(jPlaneY, terrainYFn(x, z) + minCornerLift)
+      : rawBaseY;
     const { cornerCurves } = sampleJunctionPerimeter(jn, { armFrameFor });
     for (const cc of cornerCurves) {
       if (cc.isStraight || cc.points.length < 2) continue;

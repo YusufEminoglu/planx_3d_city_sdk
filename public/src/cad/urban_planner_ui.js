@@ -26,14 +26,16 @@ import {
   setCadOpen,
   setCadTool
 } from './cad_studio.js';
-import { pointInRing, ringArea, snapPoint2D } from './generative_city.js';
+import { pointInRing, ringArea, ringCentroid, snapPoint2D } from './generative_city.js';
 import {
   buildProFormaCsv,
+  computeProForma,
   DEFAULT_PLANNER_CONFIG,
   makeSitePreset,
   PLANNER_ZONES,
   solveUrbanMasterplan
 } from './urban_planner_engine.js';
+import { extractUrbanBlocksFromScene } from './zoning_plan_engine.js';
 import { registerToolkitOpenListener, setToolkitOpen } from './urban_toolkit_ui.js';
 
 const _raycaster = new THREE.Raycaster();
@@ -472,6 +474,85 @@ function renderSchemesTable() {
   });
 }
 
+function mapZoningCodeToPlannerZone(code) {
+  switch (String(code || '').toUpperCase()) {
+    case 'G1': return 'park';
+    case 'P1': return 'civic_campus';
+    case 'I1': return 'industrial';
+    case 'C1': return 'podium_tower';
+    case 'R1': return 'single_family';
+    case 'R2': return 'townhomes';
+    case 'R3': return 'wrap_multifamily';
+    case 'M1':
+    default: return 'mixed_midrise';
+  }
+}
+
+function loadExistingUrbanBlocksIntoPlanner() {
+  const db = state.layerDataCache;
+  if (!db) return;
+  const extracted = extractUrbanBlocksFromScene({
+    roadsFc: db.roadsFc,
+    pedestrianPathsFc: db.pedestrianPathsFc,
+    buildingsFc: db.buildingsFc,
+    blocksFc: db.blocksFc,
+    toLocal: metersToLocal,
+    floorHeight: Number(settings.floorHeight) || 3.2
+  });
+  const solvedBlocks = extracted.map((z) => {
+    const [cx, cz] = ringCentroid(z.ring);
+    const zoneId = mapZoningCodeToPlannerZone(z.code);
+    return {
+      key: z.id,
+      ring: z.ring,
+      cx,
+      cz,
+      areaM2: ringArea(z.ring),
+      zoneId,
+      origin: 'existing'
+    };
+  });
+
+  // Compute Pro Forma directly from real existing buildings without modifying scene geometry!
+  const buildingFeatures = (db.buildingsFc?.features || []).map((f) => {
+    const p = f.properties || {};
+    const raw = f.geometry?.type === 'Polygon'
+      ? f.geometry.coordinates?.[0]
+      : (f.geometry?.type === 'MultiPolygon' ? f.geometry.coordinates?.[0]?.[0] : null);
+    const area = raw && raw.length >= 3 ? ringArea(raw.map((c) => metersToLocal(c[0], c[1]))) : 0;
+    const floors = Math.max(1, Number(p.floors || p['building:levels'] || p.levels || (Number(p.height || p.height_m || 0) / 3.2) || 4));
+    const planxZone = mapZoningCodeToPlannerZone(p.zoning_code || (String(p.function || '').toLowerCase().includes('civic') ? 'P1' : String(p.function || '').toLowerCase().includes('commercial') ? 'C1' : 'M1'));
+    return {
+      ...f,
+      properties: { ...p, aream2: area, floors, planx_zone: planxZone }
+    };
+  });
+
+  const proForma = computeProForma({
+    sitePoly: plannerState.sitePoly,
+    roads: plannerState.existingRoadsLocal || [],
+    solvedBlocks,
+    buildingFeatures,
+    config: plannerState.config
+  });
+
+  plannerState.solvedBlocks = solvedBlocks;
+  plannerState.lastResult = {
+    solvedBlocks,
+    proForma,
+    roadsFc: db.roadsFc,
+    buildingsFc: db.buildingsFc,
+    blocksFc: db.blocksFc,
+    treesFc: db.treesFc
+  };
+
+  renderSiteOverlay();
+  renderSolvedBlockOutlines();
+  renderKpiAndProFormaUi();
+  setStatus(`Loaded ${solvedBlocks.length} existing Urban Blocks into Urban Planner (non-destructive).`);
+  requestRender(400);
+}
+
 async function solveAndApply(recordUndo = false) {
   if (!state.layerDataCache) return;
   if (plannerState.solving) {
@@ -745,7 +826,7 @@ export function setPlannerOpen(open) {
     setActiveTab(plannerState.activeTab);
     setPlannerMode('orbit');
     if (!plannerState.lastResult) {
-      solveAndApply(true);
+      loadExistingUrbanBlocksIntoPlanner();
     } else {
       renderSiteOverlay();
       renderSolvedBlockOutlines();

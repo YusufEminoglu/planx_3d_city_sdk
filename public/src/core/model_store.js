@@ -167,6 +167,7 @@ export function loadGltfModel(url) {
       },
       undefined,
       (err) => {
+        modelCache.set(url, null);
         console.warn(`Model could not be loaded from ${url}. Using fallback.`, err);
         resolve(null);
       }

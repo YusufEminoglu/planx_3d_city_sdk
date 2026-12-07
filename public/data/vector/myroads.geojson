@@ -1,0 +1,5432 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_5170335_0",
+        "road_type": "collector",
+        "hierarchy": "collector",
+        "highway": "secondary",
+        "width": 10.5,
+        "lanes": 2,
+        "oneway": "yes",
+        "name": "Tersane Caddesi",
+        "osm_id": 5170335
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666046.33,
+            4543312.16
+          ],
+          [
+            666042.73,
+            4543305.46
+          ],
+          [
+            666036.54,
+            4543294.8
+          ],
+          [
+            666029.86,
+            4543283.18
+          ],
+          [
+            666025.89,
+            4543278.96
+          ],
+          [
+            666021.72,
+            4543275.09
+          ],
+          [
+            666013.39,
+            4543269.8
+          ],
+          [
+            666007.71,
+            4543267.82
+          ],
+          [
+            666001.25,
+            4543266.95
+          ],
+          [
+            665990.76,
+            4543267.68
+          ],
+          [
+            665984.14,
+            4543268.23
+          ],
+          [
+            665982.14,
+            4543268.34
+          ],
+          [
+            665977.09,
+            4543268.72
+          ],
+          [
+            665976.28,
+            4543268.79
+          ],
+          [
+            665954.25,
+            4543270.07
+          ],
+          [
+            665951.53,
+            4543270.23
+          ],
+          [
+            665917.19,
+            4543272.83
+          ],
+          [
+            665894.03,
+            4543274.81
+          ],
+          [
+            665875.06,
+            4543276.78
+          ],
+          [
+            665861.14,
+            4543279.09
+          ],
+          [
+            665837.57,
+            4543286.33
+          ],
+          [
+            665785.67,
+            4543301.93
+          ],
+          [
+            665767.98,
+            4543307.97
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_24806073_0",
+        "road_type": "collector",
+        "hierarchy": "collector",
+        "highway": "tertiary",
+        "width": 10.5,
+        "lanes": 2,
+        "oneway": "yes",
+        "name": "Okçu Musa Caddesi",
+        "osm_id": 24806073
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665773.44,
+            4543739
+          ],
+          [
+            665773.71,
+            4543734.13
+          ],
+          [
+            665777.39,
+            4543668.43
+          ],
+          [
+            665780.16,
+            4543651.18
+          ],
+          [
+            665783.34,
+            4543606.25
+          ],
+          [
+            665782.94,
+            4543591.68
+          ],
+          [
+            665787.81,
+            4543534.56
+          ],
+          [
+            665791.02,
+            4543513.08
+          ],
+          [
+            665794.28,
+            4543504.91
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_24806079_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "yes",
+        "name": "İlk Belediye Caddesi",
+        "osm_id": 24806079
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665909.85,
+            4543739
+          ],
+          [
+            665903.95,
+            4543725.37
+          ],
+          [
+            665899.2,
+            4543714.38
+          ],
+          [
+            665889.34,
+            4543694.29
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_24806146_0",
+        "road_type": "collector",
+        "hierarchy": "collector",
+        "highway": "tertiary",
+        "width": 10.5,
+        "lanes": 2,
+        "oneway": "yes",
+        "name": "Bankalar Caddesi",
+        "osm_id": 24806146
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665794.28,
+            4543504.91
+          ],
+          [
+            665809.6,
+            4543485.51
+          ],
+          [
+            665828.89,
+            4543458.73
+          ],
+          [
+            665845.62,
+            4543444.66
+          ],
+          [
+            665886.35,
+            4543424.88
+          ],
+          [
+            665943.71,
+            4543398.53
+          ],
+          [
+            665966.15,
+            4543387.6
+          ],
+          [
+            665991.12,
+            4543378.03
+          ],
+          [
+            666009.4,
+            4543378.07
+          ],
+          [
+            666042.96,
+            4543381.26
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_24806167_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "yes",
+        "name": "Büyük Hendek Caddesi",
+        "osm_id": 24806167
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665956.19,
+            4543617.78
+          ],
+          [
+            665952.07,
+            4543621.97
+          ],
+          [
+            665926.41,
+            4543653.63
+          ],
+          [
+            665889.34,
+            4543694.29
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_24830066_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Laleli Çeşme Sokağı",
+        "osm_id": 24830066
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665926.3,
+            4543598.44
+          ],
+          [
+            665899.62,
+            4543583.11
+          ],
+          [
+            665885.65,
+            4543575.95
+          ],
+          [
+            665873.42,
+            4543577.81
+          ],
+          [
+            665842.35,
+            4543597.77
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_24830075_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "Perşembe Pazarı Caddesi",
+        "osm_id": 24830075
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665767.98,
+            4543307.97
+          ],
+          [
+            665785.11,
+            4543342.74
+          ],
+          [
+            665789.23,
+            4543351.1
+          ],
+          [
+            665797.41,
+            4543367.7
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_24830078_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "Banka Sokağı",
+        "osm_id": 24830078
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665886.35,
+            4543424.88
+          ],
+          [
+            665861.49,
+            4543367.42
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_25539024_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Şahkapısı Sokağı",
+        "osm_id": 25539024
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666034.28,
+            4543645.8
+          ],
+          [
+            666023.9,
+            4543633.65
+          ],
+          [
+            666020.04,
+            4543630.58
+          ],
+          [
+            666014.55,
+            4543627.83
+          ],
+          [
+            666009.27,
+            4543626.37
+          ],
+          [
+            666002.04,
+            4543627.22
+          ],
+          [
+            665992.37,
+            4543629.71
+          ],
+          [
+            665982.01,
+            4543630.23
+          ],
+          [
+            665975.14,
+            4543632.05
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_25539025_0",
+        "road_type": "arterial",
+        "hierarchy": "arterial",
+        "highway": "primary",
+        "width": 14,
+        "lanes": 1,
+        "oneway": "yes",
+        "name": "Kemeraltı Caddesi",
+        "osm_id": 25539025
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666061.77,
+            4543266.91
+          ],
+          [
+            666065.23,
+            4543309.82
+          ],
+          [
+            666066.46,
+            4543324.61
+          ],
+          [
+            666071.13,
+            4543341.59
+          ],
+          [
+            666079.11,
+            4543356.12
+          ],
+          [
+            666091.12,
+            4543372.15
+          ],
+          [
+            666100.75,
+            4543382.28
+          ],
+          [
+            666123.39,
+            4543406.67
+          ],
+          [
+            666164.56,
+            4543453.97
+          ],
+          [
+            666169.61,
+            4543459.09
+          ],
+          [
+            666171.58,
+            4543460.94
+          ],
+          [
+            666189.29,
+            4543477.64
+          ],
+          [
+            666249.96,
+            4543537.96
+          ],
+          [
+            666264,
+            4543550.99
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_25539026_0",
+        "road_type": "collector",
+        "hierarchy": "collector",
+        "highway": "secondary_link",
+        "width": 10.5,
+        "lanes": 1,
+        "oneway": "yes",
+        "name": "",
+        "osm_id": 25539026
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666000.81,
+            4543262.61
+          ],
+          [
+            666004.06,
+            4543261
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_25539030_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "yes",
+        "name": "Maliye Caddesi",
+        "osm_id": 25539030
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666264,
+            4543354.16
+          ],
+          [
+            666262.13,
+            4543356.16
+          ],
+          [
+            666243.93,
+            4543377.74
+          ],
+          [
+            666239.76,
+            4543382.3
+          ],
+          [
+            666227.43,
+            4543395.76
+          ],
+          [
+            666223.7,
+            4543399.82
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_25539035_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Zürafa Sokağı",
+        "osm_id": 25539035
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666083.23,
+            4543421.86
+          ],
+          [
+            666081.5,
+            4543430.8
+          ],
+          [
+            666082.4,
+            4543447.8
+          ],
+          [
+            666085.03,
+            4543454.36
+          ],
+          [
+            666085.52,
+            4543463.59
+          ],
+          [
+            666085.31,
+            4543470.01
+          ],
+          [
+            666082.77,
+            4543477.4
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_25542885_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Galata Mandırası Sokağı",
+        "osm_id": 25542885
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666210.63,
+            4543609.36
+          ],
+          [
+            666257.65,
+            4543640.8
+          ],
+          [
+            666264,
+            4543644.48
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_25543088_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Aynalı Lokanta Sokağı",
+        "osm_id": 25543088
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666133.04,
+            4543317.77
+          ],
+          [
+            666126.62,
+            4543329.09
+          ],
+          [
+            666124.76,
+            4543342.48
+          ],
+          [
+            666124.44,
+            4543356.78
+          ],
+          [
+            666100.75,
+            4543382.28
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_25543090_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Arap Oğlan Sokağı",
+        "osm_id": 25543090
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666249.96,
+            4543537.96
+          ],
+          [
+            666251.55,
+            4543535.69
+          ],
+          [
+            666261.36,
+            4543521.73
+          ],
+          [
+            666264,
+            4543518.6
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_25569553_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "yes",
+        "name": "Yüksekkaldırım Caddesi",
+        "osm_id": 25569553
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666043.68,
+            4543574.17
+          ],
+          [
+            666042.23,
+            4543546.23
+          ],
+          [
+            666044,
+            4543509.22
+          ],
+          [
+            666043.31,
+            4543472.34
+          ],
+          [
+            666044.13,
+            4543469.26
+          ],
+          [
+            666044.73,
+            4543467.27
+          ],
+          [
+            666047.78,
+            4543456.36
+          ],
+          [
+            666049.63,
+            4543449.71
+          ],
+          [
+            666067.11,
+            4543387.16
+          ],
+          [
+            666068.09,
+            4543383.63
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_41679608_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "Arap Kayyum Sokağı",
+        "osm_id": 41679608
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665754.23,
+            4543261
+          ],
+          [
+            665754.58,
+            4543262.24
+          ],
+          [
+            665756.03,
+            4543265.56
+          ],
+          [
+            665757.33,
+            4543271.93
+          ],
+          [
+            665765.98,
+            4543300.38
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_41679630_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "yes",
+        "name": "Galata Kulesi Sokağı",
+        "osm_id": 41679630
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665981.02,
+            4543578.65
+          ],
+          [
+            665981.69,
+            4543570.93
+          ],
+          [
+            665971.74,
+            4543560.44
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_41679637_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Büyük Hendek Caddesi",
+        "osm_id": 41679637
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665981.02,
+            4543578.65
+          ],
+          [
+            665974.37,
+            4543587.21
+          ],
+          [
+            665970.29,
+            4543597.6
+          ],
+          [
+            665964.14,
+            4543605.7
+          ],
+          [
+            665956.19,
+            4543617.78
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_42141138_0",
+        "road_type": "collector",
+        "hierarchy": "collector",
+        "highway": "secondary",
+        "width": 10.5,
+        "lanes": 2,
+        "oneway": "yes",
+        "name": "Necatibey Caddesi",
+        "osm_id": 42141138
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666061.77,
+            4543266.91
+          ],
+          [
+            666067.29,
+            4543270.07
+          ],
+          [
+            666084.54,
+            4543282.99
+          ],
+          [
+            666089.24,
+            4543286.07
+          ],
+          [
+            666123.21,
+            4543311.36
+          ],
+          [
+            666133.04,
+            4543317.77
+          ],
+          [
+            666160.46,
+            4543337.4
+          ],
+          [
+            666176.33,
+            4543350.31
+          ],
+          [
+            666177.68,
+            4543351.73
+          ],
+          [
+            666218.96,
+            4543394.58
+          ],
+          [
+            666220.48,
+            4543396.16
+          ],
+          [
+            666223.7,
+            4543399.82
+          ],
+          [
+            666225.6,
+            4543401.97
+          ],
+          [
+            666264,
+            4543445.46
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_42143895_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "Teğmen Hüseyin Sofu Sokağı",
+        "osm_id": 42143895
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665991.12,
+            4543378.03
+          ],
+          [
+            665987.92,
+            4543321.4
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_42934610_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "yes",
+        "name": "Kart Çınar Sokağı",
+        "osm_id": 42934610
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665951.84,
+            4543416.01
+          ],
+          [
+            665933.81,
+            4543425.72
+          ],
+          [
+            665860.07,
+            4543459.27
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_44296030_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "yes",
+        "name": "Gümrük Sokağı",
+        "osm_id": 44296030
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666084.54,
+            4543282.99
+          ],
+          [
+            666090.11,
+            4543285
+          ],
+          [
+            666094.51,
+            4543286.19
+          ],
+          [
+            666107.21,
+            4543289.58
+          ],
+          [
+            666119.87,
+            4543292.42
+          ],
+          [
+            666130.9,
+            4543292.99
+          ],
+          [
+            666147.89,
+            4543294.33
+          ],
+          [
+            666163.61,
+            4543295.02
+          ],
+          [
+            666180.31,
+            4543295.65
+          ],
+          [
+            666192.05,
+            4543291.68
+          ],
+          [
+            666195.58,
+            4543289.24
+          ],
+          [
+            666233.31,
+            4543261
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_52090098_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "yes",
+        "name": "Mumhane Caddesi",
+        "osm_id": 52090098
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666262.13,
+            4543356.16
+          ],
+          [
+            666259.35,
+            4543352.76
+          ],
+          [
+            666243.93,
+            4543333.93
+          ],
+          [
+            666239.67,
+            4543328.73
+          ],
+          [
+            666214.35,
+            4543302.8
+          ],
+          [
+            666195.58,
+            4543289.24
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_52663983_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Agaç Tulumba Sokağı",
+        "osm_id": 52663983
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666160.46,
+            4543337.4
+          ],
+          [
+            666178.2,
+            4543313.6
+          ],
+          [
+            666195.58,
+            4543289.24
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_61011826_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "yes",
+        "name": "Hoca Ali Sokağı",
+        "osm_id": 61011826
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666223.22,
+            4543643.44
+          ],
+          [
+            666219.37,
+            4543646.71
+          ],
+          [
+            666187.05,
+            4543674.2
+          ],
+          [
+            666185.88,
+            4543675.21
+          ],
+          [
+            666139.69,
+            4543717.65
+          ],
+          [
+            666138.1,
+            4543719.11
+          ],
+          [
+            666123.03,
+            4543735.23
+          ],
+          [
+            666120.28,
+            4543737.6
+          ],
+          [
+            666118.66,
+            4543739
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_61011827_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Tatar Beyi Sokağı",
+        "osm_id": 61011827
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666078.41,
+            4543568.94
+          ],
+          [
+            666081.85,
+            4543594.4
+          ],
+          [
+            666085.05,
+            4543615.93
+          ],
+          [
+            666089.29,
+            4543633.84
+          ],
+          [
+            666097.77,
+            4543656.31
+          ],
+          [
+            666115.13,
+            4543693.46
+          ],
+          [
+            666128.37,
+            4543709.78
+          ],
+          [
+            666138.1,
+            4543719.11
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_61671985_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Haci Ali Sokağı",
+        "osm_id": 61671985
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666021.52,
+            4543463.28
+          ],
+          [
+            666020.07,
+            4543468.5
+          ],
+          [
+            666014.1,
+            4543503.42
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_92410041_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "yes",
+        "name": "Galip Dede Caddesi",
+        "osm_id": 92410041
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666007.77,
+            4543739
+          ],
+          [
+            666006.08,
+            4543723.06
+          ],
+          [
+            666013.08,
+            4543701.66
+          ],
+          [
+            666015.9,
+            4543691.19
+          ],
+          [
+            666024.2,
+            4543671.42
+          ],
+          [
+            666032.51,
+            4543654.06
+          ],
+          [
+            666034.28,
+            4543645.8
+          ],
+          [
+            666045.95,
+            4543603.88
+          ],
+          [
+            666044.46,
+            4543582.08
+          ],
+          [
+            666043.68,
+            4543574.17
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_92410047_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 1,
+        "oneway": "yes",
+        "name": "Lüleci Hendek Caddesi",
+        "osm_id": 92410047
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666058.86,
+            4543571.07
+          ],
+          [
+            666078.41,
+            4543568.94
+          ],
+          [
+            666099.6,
+            4543567.14
+          ],
+          [
+            666101.53,
+            4543566.97
+          ],
+          [
+            666103.76,
+            4543566.78
+          ],
+          [
+            666114.66,
+            4543565.85
+          ],
+          [
+            666122.48,
+            4543565.06
+          ],
+          [
+            666149.87,
+            4543590.67
+          ],
+          [
+            666151.43,
+            4543592.61
+          ],
+          [
+            666165.96,
+            4543605.56
+          ],
+          [
+            666179.98,
+            4543616.86
+          ],
+          [
+            666190.57,
+            4543625.68
+          ],
+          [
+            666195.69,
+            4543628.37
+          ],
+          [
+            666199.11,
+            4543630.29
+          ],
+          [
+            666200.29,
+            4543630.96
+          ],
+          [
+            666223.22,
+            4543643.44
+          ],
+          [
+            666225.78,
+            4543645.03
+          ],
+          [
+            666244.09,
+            4543656.39
+          ],
+          [
+            666263.73,
+            4543668.57
+          ],
+          [
+            666264,
+            4543668.75
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_132148713_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Bereketzade Camii Sokağı",
+        "osm_id": 132148713
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665940.67,
+            4543541.73
+          ],
+          [
+            665967.24,
+            4543521.94
+          ],
+          [
+            665986.65,
+            4543511.18
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_132148715_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "yes",
+        "name": "Camekan Sokağı",
+        "osm_id": 132148715
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666002.98,
+            4543569.46
+          ],
+          [
+            666014.29,
+            4543557.06
+          ],
+          [
+            666013.79,
+            4543554.54
+          ],
+          [
+            666010.08,
+            4543549.36
+          ],
+          [
+            666000.28,
+            4543534.61
+          ],
+          [
+            665986.65,
+            4543511.18
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_132148727_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Felek Sokağı",
+        "osm_id": 132148727
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665962.05,
+            4543434.99
+          ],
+          [
+            665994.89,
+            4543420.72
+          ],
+          [
+            666033.45,
+            4543420.34
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_132270007_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Anbar Sokağı",
+        "osm_id": 132270007
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665771.77,
+            4543604.16
+          ],
+          [
+            665756.14,
+            4543619.6
+          ],
+          [
+            665740.1,
+            4543627.42
+          ],
+          [
+            665736,
+            4543629.42
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_132270011_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Bereketzade Medresesi Sokağı",
+        "osm_id": 132270011
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665986.65,
+            4543511.18
+          ],
+          [
+            665979.66,
+            4543477.16
+          ],
+          [
+            665962.05,
+            4543434.99
+          ],
+          [
+            665951.84,
+            4543416.01
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_132270025_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "yes",
+        "name": "Yanıkkapı Sokağı",
+        "osm_id": 132270025
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665791.02,
+            4543513.08
+          ],
+          [
+            665753.32,
+            4543542.11
+          ],
+          [
+            665736,
+            4543555.46
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_132270031_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "Çeşme Sokağı",
+        "osm_id": 132270031
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665809.52,
+            4543392.28
+          ],
+          [
+            665861.49,
+            4543367.42
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_132270044_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Yeni Merdiven Sokağı",
+        "osm_id": 132270044
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665736,
+            4543657.73
+          ],
+          [
+            665739.98,
+            4543656.48
+          ],
+          [
+            665768.28,
+            4543650.78
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_132270047_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Mürver Sokağı",
+        "osm_id": 132270047
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665736,
+            4543579.85
+          ],
+          [
+            665737.23,
+            4543578.87
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_132270052_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Tenha Sokağı",
+        "osm_id": 132270052
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665737.23,
+            4543578.87
+          ],
+          [
+            665771.77,
+            4543604.16
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_132277805_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Banker Sokağı",
+        "osm_id": 132277805
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665951.84,
+            4543416.01
+          ],
+          [
+            665956.48,
+            4543414.35
+          ],
+          [
+            665988.85,
+            4543401.19
+          ],
+          [
+            666002.86,
+            4543402.71
+          ],
+          [
+            666005.28,
+            4543403.85
+          ],
+          [
+            666037.1,
+            4543406.2
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_132277818_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 1,
+        "oneway": "yes",
+        "name": "Serdar-ı Ekrem Caddesi",
+        "osm_id": 132277818
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666032.51,
+            4543654.06
+          ],
+          [
+            666049.72,
+            4543673.25
+          ],
+          [
+            666061.13,
+            4543688.84
+          ],
+          [
+            666072.23,
+            4543706.62
+          ],
+          [
+            666086.08,
+            4543723.83
+          ],
+          [
+            666099.14,
+            4543739
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_144792569_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Küçük Hendek Caddesi",
+        "osm_id": 144792569
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665975.14,
+            4543632.05
+          ],
+          [
+            665971.98,
+            4543634.44
+          ],
+          [
+            665961.65,
+            4543642.29
+          ],
+          [
+            665923.51,
+            4543683.97
+          ],
+          [
+            665899.2,
+            4543714.38
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_152336173_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Şair Ziya Paşa Caddesi",
+        "osm_id": 152336173
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665889.34,
+            4543694.29
+          ],
+          [
+            665877.09,
+            4543667.94
+          ],
+          [
+            665868.45,
+            4543650.56
+          ],
+          [
+            665842.35,
+            4543597.77
+          ],
+          [
+            665821.89,
+            4543556.62
+          ],
+          [
+            665818.11,
+            4543549.03
+          ],
+          [
+            665794.28,
+            4543504.91
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_153879745_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Dibek Sokağı",
+        "osm_id": 153879745
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666138.1,
+            4543719.11
+          ],
+          [
+            666157.4,
+            4543739
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_153879745_1",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Dibek Sokağı",
+        "osm_id": 153879745
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666191.99,
+            4543739
+          ],
+          [
+            666214.39,
+            4543716.39
+          ],
+          [
+            666230.53,
+            4543699.12
+          ],
+          [
+            666263.73,
+            4543668.57
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_165484147_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Erişteci Sokağı",
+        "osm_id": 165484147
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666152.42,
+            4543270.96
+          ],
+          [
+            666141.25,
+            4543261
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_165484147_1",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Erişteci Sokağı",
+        "osm_id": 165484147
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666123.44,
+            4543261
+          ],
+          [
+            666119.47,
+            4543269.36
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_165484156_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Karantina Sokağı",
+        "osm_id": 165484156
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666158.77,
+            4543264.02
+          ],
+          [
+            666152.42,
+            4543270.96
+          ],
+          [
+            666141.32,
+            4543283.08
+          ],
+          [
+            666130.9,
+            4543292.99
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_165484229_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Lebelbici Saban Sokağı",
+        "osm_id": 165484229
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666123.39,
+            4543406.67
+          ],
+          [
+            666144.77,
+            4543390.9
+          ],
+          [
+            666145.42,
+            4543389.72
+          ],
+          [
+            666154.34,
+            4543375.13
+          ],
+          [
+            666177.68,
+            4543351.73
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_165484406_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Kölemen Sokağı",
+        "osm_id": 165484406
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666176.33,
+            4543350.31
+          ],
+          [
+            666204.25,
+            4543323.48
+          ],
+          [
+            666208.75,
+            4543319.26
+          ],
+          [
+            666210.7,
+            4543314.83
+          ],
+          [
+            666209.79,
+            4543307.33
+          ],
+          [
+            666214.35,
+            4543302.8
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_167555960_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Ali Hoca Aralığı Sokağı",
+        "osm_id": 167555960
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666085.05,
+            4543615.93
+          ],
+          [
+            666102.09,
+            4543611.81
+          ],
+          [
+            666117.06,
+            4543609.39
+          ],
+          [
+            666124.47,
+            4543616.48
+          ],
+          [
+            666139.29,
+            4543630.66
+          ],
+          [
+            666161.74,
+            4543652.13
+          ],
+          [
+            666185.88,
+            4543675.21
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_167645299_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Revani Sokağı",
+        "osm_id": 167645299
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666223.14,
+            4543597.81
+          ],
+          [
+            666210.63,
+            4543609.36
+          ],
+          [
+            666207.99,
+            4543611.88
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_175518808_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "Galata Mahkemesi Sokağı",
+        "osm_id": 175518808
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665736,
+            4543412.07
+          ],
+          [
+            665741.15,
+            4543407.52
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_183743071_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "yes",
+        "name": "Kardeşim Sokağı",
+        "osm_id": 183743071
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665873.31,
+            4543261
+          ],
+          [
+            665874.31,
+            4543270.05
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_183743129_0",
+        "road_type": "collector",
+        "hierarchy": "collector",
+        "highway": "secondary",
+        "width": 10.5,
+        "lanes": 2,
+        "oneway": "yes",
+        "name": "Tersane Caddesi",
+        "osm_id": 183743129
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666000.81,
+            4543262.61
+          ],
+          [
+            666024.61,
+            4543262.1
+          ],
+          [
+            666033.39,
+            4543262.13
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_183743444_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Karaoglan Sokağı",
+        "osm_id": 183743444
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666189.29,
+            4543477.64
+          ],
+          [
+            666190.37,
+            4543475.63
+          ],
+          [
+            666207.27,
+            4543444.35
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_183743445_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Serçe Sokağı",
+        "osm_id": 183743445
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666264,
+            4543496.27
+          ],
+          [
+            666237.68,
+            4543458.77
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_183748345_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "yes",
+        "name": "Tımarcı Sokağı",
+        "osm_id": 183748345
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665960.42,
+            4543739
+          ],
+          [
+            665964.81,
+            4543737
+          ],
+          [
+            665976.28,
+            4543732.12
+          ],
+          [
+            665982.71,
+            4543729.4
+          ],
+          [
+            665996.67,
+            4543725.84
+          ],
+          [
+            666006.08,
+            4543723.06
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_183749132_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Kabak çiçegi Sokağı",
+        "osm_id": 183749132
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665782.94,
+            4543591.68
+          ],
+          [
+            665791.04,
+            4543583.12
+          ],
+          [
+            665818.11,
+            4543549.03
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_183847453_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "Bakır Sokağı",
+        "osm_id": 183847453
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665789.23,
+            4543351.1
+          ],
+          [
+            665769.44,
+            4543360.64
+          ],
+          [
+            665754.63,
+            4543365.66
+          ],
+          [
+            665747.31,
+            4543367.44
+          ],
+          [
+            665736,
+            4543368.8
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_183847631_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "Zincirli Han Sokağı",
+        "osm_id": 183847631
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665861.49,
+            4543367.42
+          ],
+          [
+            665854.49,
+            4543347.79
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_226125453_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Fırçacı Sokağı",
+        "osm_id": 226125453
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666043.68,
+            4543574.17
+          ],
+          [
+            666038.88,
+            4543578.87
+          ],
+          [
+            666034.53,
+            4543583.73
+          ],
+          [
+            666028.71,
+            4543590.55
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_229130740_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "yes",
+        "name": "Koruk Sokaği",
+        "osm_id": 229130740
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665767.98,
+            4543307.97
+          ],
+          [
+            665753.85,
+            4543322.23
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_229130741_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "service",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "",
+        "osm_id": 229130741
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665753.32,
+            4543542.11
+          ],
+          [
+            665742.12,
+            4543541.61
+          ],
+          [
+            665736,
+            4543539.69
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_229139529_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "yes",
+        "name": "Kule Çıkmazı Sokağı",
+        "osm_id": 229139529
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665970.29,
+            4543597.6
+          ],
+          [
+            665953.51,
+            4543590.7
+          ],
+          [
+            665952.72,
+            4543590.34
+          ],
+          [
+            665936.4,
+            4543583.79
+          ],
+          [
+            665926.3,
+            4543598.44
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_229139531_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "yes",
+        "name": "Şair Esref Paşa Sokağı",
+        "osm_id": 229139531
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665842.35,
+            4543597.77
+          ],
+          [
+            665830.07,
+            4543611.41
+          ],
+          [
+            665815.85,
+            4543622.95
+          ],
+          [
+            665810.22,
+            4543628.61
+          ],
+          [
+            665788.79,
+            4543654.6
+          ],
+          [
+            665777.39,
+            4543668.43
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_229238464_0",
+        "road_type": "collector",
+        "hierarchy": "collector",
+        "highway": "tertiary",
+        "width": 10.5,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Büyük Hendek Caddesi",
+        "osm_id": 229238464
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665889.34,
+            4543694.29
+          ],
+          [
+            665884.27,
+            4543703.16
+          ],
+          [
+            665879.19,
+            4543709.28
+          ],
+          [
+            665862.89,
+            4543726.67
+          ],
+          [
+            665851.92,
+            4543739
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_229238466_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Midilli Sokağı",
+        "osm_id": 229238466
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665783.34,
+            4543606.25
+          ],
+          [
+            665815.85,
+            4543622.95
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_229238471_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Camekan Sokağı",
+        "osm_id": 229238471
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665981.02,
+            4543578.65
+          ],
+          [
+            665988.31,
+            4543580.68
+          ],
+          [
+            665991.66,
+            4543579.09
+          ],
+          [
+            665994.53,
+            4543577.79
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_229239660_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Cengiz Sokağı",
+        "osm_id": 229239660
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666082.77,
+            4543477.4
+          ],
+          [
+            666110.84,
+            4543465.51
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_229239661_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "Samur Sokağı",
+        "osm_id": 229239661
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665752.52,
+            4543396.72
+          ],
+          [
+            665747.31,
+            4543367.44
+          ],
+          [
+            665737.2,
+            4543331.58
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_229239662_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Kemeraltı Kuyu Sokağı",
+        "osm_id": 229239662
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666118.9,
+            4543492.43
+          ],
+          [
+            666110.84,
+            4543465.51
+          ],
+          [
+            666107.58,
+            4543451.19
+          ],
+          [
+            666119,
+            4543438.8
+          ],
+          [
+            666125.43,
+            4543433.03
+          ],
+          [
+            666128.58,
+            4543430.2
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_229239663_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Bankalar Caddesi",
+        "osm_id": 229239663
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666071.95,
+            4543384.81
+          ],
+          [
+            666076.84,
+            4543387.92
+          ],
+          [
+            666089.19,
+            4543396.26
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_229239664_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Alageyik Sokağı",
+        "osm_id": 229239664
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666044,
+            4543509.22
+          ],
+          [
+            666050.48,
+            4543509.18
+          ],
+          [
+            666055.81,
+            4543509.46
+          ],
+          [
+            666060.73,
+            4543510.36
+          ],
+          [
+            666066.67,
+            4543510.92
+          ],
+          [
+            666074.3,
+            4543512
+          ],
+          [
+            666078.67,
+            4543512.51
+          ],
+          [
+            666081.53,
+            4543512.66
+          ],
+          [
+            666109.11,
+            4543510.39
+          ],
+          [
+            666122.1,
+            4543504.72
+          ],
+          [
+            666134.93,
+            4543493.11
+          ],
+          [
+            666160.62,
+            4543470.34
+          ],
+          [
+            666165.06,
+            4543466.41
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_304100725_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "service",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "",
+        "osm_id": 304100725
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666214.15,
+            4543344.25
+          ],
+          [
+            666239.67,
+            4543328.73
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_304100729_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "yes",
+        "name": "Maliye Caddesi",
+        "osm_id": 304100729
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666220.48,
+            4543396.16
+          ],
+          [
+            666238.18,
+            4543376.36
+          ],
+          [
+            666259.35,
+            4543352.76
+          ],
+          [
+            666264,
+            4543347.59
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_304103128_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "Ömerağa Sokak",
+        "osm_id": 304103128
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665877.89,
+            4543312.28
+          ],
+          [
+            665870.19,
+            4543312.94
+          ],
+          [
+            665845.86,
+            4543317.65
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_304103131_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "Ömerağa Sokak",
+        "osm_id": 304103131
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665877.42,
+            4543312.79
+          ],
+          [
+            665883.05,
+            4543313.51
+          ],
+          [
+            665897.44,
+            4543307.17
+          ],
+          [
+            665917.43,
+            4543329.09
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_304103135_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "Eski Tay Çıkmazı Sokağı",
+        "osm_id": 304103135
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665783.59,
+            4543451.63
+          ],
+          [
+            665823.75,
+            4543413.6
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_331679525_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "Keresteci Fazıl Sokağı",
+        "osm_id": 331679525
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665797.41,
+            4543367.7
+          ],
+          [
+            665798.44,
+            4543364.49
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_331679526_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "Kardeşim Sokak",
+        "osm_id": 331679526
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665884.91,
+            4543341.07
+          ],
+          [
+            665881.43,
+            4543325.84
+          ],
+          [
+            665877.42,
+            4543312.79
+          ],
+          [
+            665877.89,
+            4543312.28
+          ],
+          [
+            665878.16,
+            4543308.36
+          ],
+          [
+            665878.07,
+            4543298.08
+          ],
+          [
+            665875.06,
+            4543276.78
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_331682628_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "Galata Mahkemesi Sokağı",
+        "osm_id": 331682628
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665741.15,
+            4543407.52
+          ],
+          [
+            665752.52,
+            4543396.72
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_331683194_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "Kutu Çıkmazı",
+        "osm_id": 331683194
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665741.15,
+            4543407.52
+          ],
+          [
+            665771.7,
+            4543440.21
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_331683460_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "Arap Cami Çıkmazı Sokağı",
+        "osm_id": 331683460
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665736,
+            4543518.02
+          ],
+          [
+            665737.23,
+            4543519.28
+          ],
+          [
+            665744.71,
+            4543517.94
+          ],
+          [
+            665773.1,
+            4543494.29
+          ],
+          [
+            665755.3,
+            4543471.99
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_331683839_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "Zencefil Sokağı",
+        "osm_id": 331683839
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665753.85,
+            4543322.23
+          ],
+          [
+            665769.44,
+            4543360.64
+          ],
+          [
+            665777.7,
+            4543380.63
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_331866399_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Defne Çiçeği Çıkmazı Sokağı",
+        "osm_id": 331866399
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665840.68,
+            4543647.45
+          ],
+          [
+            665829.42,
+            4543645.65
+          ],
+          [
+            665810.22,
+            4543628.61
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_331866498_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Lakerdacı Sokağı",
+        "osm_id": 331866498
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665868.45,
+            4543650.56
+          ],
+          [
+            665859.68,
+            4543656.69
+          ],
+          [
+            665872.08,
+            4543685.97
+          ],
+          [
+            665872.88,
+            4543692.06
+          ],
+          [
+            665884.27,
+            4543703.16
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_331866603_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Savcıbey Çıkmazı Sokağı",
+        "osm_id": 331866603
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665821.3,
+            4543678.09
+          ],
+          [
+            665788.79,
+            4543654.6
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_331867136_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "İpek Çıkmazı Sokağı",
+        "osm_id": 331867136
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665775.07,
+            4543727.86
+          ],
+          [
+            665807.33,
+            4543728.38
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_331867137_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "İpek Çıkmazı Sokağı",
+        "osm_id": 331867137
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665807.33,
+            4543728.38
+          ],
+          [
+            665810.33,
+            4543739
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_331867137_1",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "İpek Çıkmazı Sokağı",
+        "osm_id": 331867137
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665773.6,
+            4543739
+          ],
+          [
+            665775.07,
+            4543727.86
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_331872271_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "Beyaz Kelebek Sokak",
+        "osm_id": 331872271
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665736,
+            4543267.12
+          ],
+          [
+            665736.02,
+            4543267.11
+          ],
+          [
+            665754.58,
+            4543262.24
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_331872531_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "Bergamut Sokak",
+        "osm_id": 331872531
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665747.8,
+            4543307.48
+          ],
+          [
+            665738.63,
+            4543276
+          ],
+          [
+            665736.02,
+            4543267.11
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_331896714_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "Söğüt Sokak",
+        "osm_id": 331896714
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665957.04,
+            4543325.44
+          ],
+          [
+            665987.92,
+            4543321.4
+          ],
+          [
+            666012.32,
+            4543318.57
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_331896800_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "yes",
+        "name": "Teğmen Hüseyin Sofu Sokağı",
+        "osm_id": 331896800
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665987.92,
+            4543321.4
+          ],
+          [
+            665982.51,
+            4543274.41
+          ],
+          [
+            665982.14,
+            4543268.34
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_331897693_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "yes",
+        "name": "Eski Banka Sokağı",
+        "osm_id": 331897693
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665860.07,
+            4543459.27
+          ],
+          [
+            665822.77,
+            4543496.46
+          ],
+          [
+            665809.6,
+            4543485.51
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_333288224_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "yes",
+        "name": "Şimşir Sokağı",
+        "osm_id": 333288224
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665926.3,
+            4543598.44
+          ],
+          [
+            665901.83,
+            4543634.99
+          ],
+          [
+            665899.81,
+            4543638.01
+          ],
+          [
+            665891.44,
+            4543652.26
+          ],
+          [
+            665877.09,
+            4543667.94
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_333288398_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Akik Sokağı",
+        "osm_id": 333288398
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665740.1,
+            4543627.42
+          ],
+          [
+            665744.9,
+            4543642.63
+          ],
+          [
+            665739.98,
+            4543656.48
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_333288527_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Mürdüm Sokağı",
+        "osm_id": 333288527
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665768.28,
+            4543650.78
+          ],
+          [
+            665756.14,
+            4543619.6
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_334610598_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Balkon Çıkmazı Sokağı",
+        "osm_id": 334610598
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666052.15,
+            4543716.18
+          ],
+          [
+            666036.15,
+            4543732.72
+          ],
+          [
+            666032.15,
+            4543737.91
+          ],
+          [
+            666030.9,
+            4543739
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_338478873_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "Perçemli Sokağı",
+        "osm_id": 338478873
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666015.79,
+            4543293.06
+          ],
+          [
+            666012.32,
+            4543318.57
+          ],
+          [
+            666011.69,
+            4543364.9
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_338478876_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Yemişçi Hasan Sokağı",
+        "osm_id": 338478876
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666094.82,
+            4543262.19
+          ],
+          [
+            666119.47,
+            4543269.36
+          ],
+          [
+            666141.32,
+            4543283.08
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_370697424_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Şahkapısı Sokağı",
+        "osm_id": 370697424
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665975.14,
+            4543632.05
+          ],
+          [
+            665967.26,
+            4543626.82
+          ],
+          [
+            665956.19,
+            4543617.78
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_443790676_0",
+        "road_type": "arterial",
+        "hierarchy": "arterial",
+        "highway": "primary",
+        "width": 14,
+        "lanes": 2,
+        "oneway": "yes",
+        "name": "Kemeraltı Caddesi",
+        "osm_id": 443790676
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666165.06,
+            4543466.41
+          ],
+          [
+            666128.58,
+            4543430.2
+          ],
+          [
+            666115.43,
+            4543416.18
+          ],
+          [
+            666091.62,
+            4543391.44
+          ],
+          [
+            666077.18,
+            4543376.39
+          ],
+          [
+            666069.19,
+            4543366.26
+          ],
+          [
+            666064.47,
+            4543358.92
+          ],
+          [
+            666060.59,
+            4543352.78
+          ],
+          [
+            666057.23,
+            4543345.21
+          ],
+          [
+            666055.38,
+            4543339.93
+          ],
+          [
+            666046.33,
+            4543312.16
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_461684691_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Horoz Sokağı",
+        "osm_id": 461684691
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666020.07,
+            4543468.5
+          ],
+          [
+            665979.66,
+            4543477.16
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_546370250_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "yes",
+        "name": "Galata Kulesi Sokağı",
+        "osm_id": 546370250
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665971.74,
+            4543560.44
+          ],
+          [
+            665967.73,
+            4543557.47
+          ],
+          [
+            665962.29,
+            4543554.17
+          ],
+          [
+            665940.67,
+            4543541.73
+          ],
+          [
+            665922.33,
+            4543513.77
+          ],
+          [
+            665902.3,
+            4543486.49
+          ],
+          [
+            665891.2,
+            4543492.22
+          ],
+          [
+            665860.07,
+            4543459.27
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_594554547_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "Kölemen Çıkmazı",
+        "osm_id": 594554547
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666120.28,
+            4543737.6
+          ],
+          [
+            666121.2,
+            4543739
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_674950845_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "service",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "Şahkulu Sokağı",
+        "osm_id": 674950845
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665954.04,
+            4543739
+          ],
+          [
+            665951.94,
+            4543734.47
+          ],
+          [
+            665946.47,
+            4543722.68
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_695774920_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "service",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "",
+        "osm_id": 695774920
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665770.38,
+            4543261
+          ],
+          [
+            665756.03,
+            4543265.56
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_695775277_0",
+        "road_type": "collector",
+        "hierarchy": "collector",
+        "highway": "secondary",
+        "width": 10.5,
+        "lanes": 2,
+        "oneway": "yes",
+        "name": "Tersane Caddesi",
+        "osm_id": 695775277
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665767.98,
+            4543307.97
+          ],
+          [
+            665739.55,
+            4543319.09
+          ],
+          [
+            665736,
+            4543321.19
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_695775278_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "Perşembe Pazarı Caddesi",
+        "osm_id": 695775278
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665809.52,
+            4543392.28
+          ],
+          [
+            665823.75,
+            4543413.6
+          ],
+          [
+            665845.62,
+            4543444.66
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_695775279_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "yes",
+        "name": "Koruk Sokaği",
+        "osm_id": 695775279
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665737.2,
+            4543331.58
+          ],
+          [
+            665736,
+            4543332.46
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_695775282_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "Galata Mahkemesi Sokağı",
+        "osm_id": 695775282
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665752.52,
+            4543396.72
+          ],
+          [
+            665777.7,
+            4543380.63
+          ],
+          [
+            665797.41,
+            4543367.7
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_695775283_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "Keresteci Fazıl Sokağı",
+        "osm_id": 695775283
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665798.44,
+            4543364.49
+          ],
+          [
+            665812.22,
+            4543358.78
+          ],
+          [
+            665854.49,
+            4543347.79
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_695775284_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "Zincirli Han Sokağı",
+        "osm_id": 695775284
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665854.49,
+            4543347.79
+          ],
+          [
+            665845.86,
+            4543317.65
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_695775285_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "Keresteci Fazıl Sokağı",
+        "osm_id": 695775285
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665854.49,
+            4543347.79
+          ],
+          [
+            665875.47,
+            4543342.98
+          ],
+          [
+            665884.91,
+            4543341.07
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_695775286_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "Ömerağa Sokak",
+        "osm_id": 695775286
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665845.86,
+            4543317.65
+          ],
+          [
+            665785.11,
+            4543342.74
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_695775287_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "Zincirli Han Sokağı",
+        "osm_id": 695775287
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665845.86,
+            4543317.65
+          ],
+          [
+            665837.57,
+            4543286.33
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_931813839_0",
+        "road_type": "arterial",
+        "hierarchy": "arterial",
+        "highway": "primary",
+        "width": 14,
+        "lanes": 3,
+        "oneway": "yes",
+        "name": "Kemeraltı Caddesi",
+        "osm_id": 931813839
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666061.31,
+            4543261
+          ],
+          [
+            666061.67,
+            4543262.98
+          ],
+          [
+            666061.77,
+            4543266.91
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_978303817_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Marangoz Çıkmazı",
+        "osm_id": 978303817
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665976.28,
+            4543732.12
+          ],
+          [
+            665979.09,
+            4543739
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_1030859817_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Bankalar Caddesi",
+        "osm_id": 1030859817
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666042.96,
+            4543381.26
+          ],
+          [
+            666068.09,
+            4543383.63
+          ],
+          [
+            666071.95,
+            4543384.81
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_1033183794_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Eski Parmakkapı Sokağı",
+        "osm_id": 1033183794
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666264,
+            4543633.66
+          ],
+          [
+            666257.65,
+            4543640.8
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_1033184926_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Bankalar Caddesi",
+        "osm_id": 1033184926
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666089.19,
+            4543396.26
+          ],
+          [
+            666092.79,
+            4543398.69
+          ],
+          [
+            666098.86,
+            4543403.86
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_1033184927_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Bankalar Caddesi",
+        "osm_id": 1033184927
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666098.86,
+            4543403.86
+          ],
+          [
+            666115.43,
+            4543416.18
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_1033256554_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "service",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "",
+        "osm_id": 1033256554
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666103.76,
+            4543566.78
+          ],
+          [
+            666103.73,
+            4543564.62
+          ],
+          [
+            666103.93,
+            4543563.46
+          ],
+          [
+            666104.3,
+            4543561.36
+          ],
+          [
+            666107.4,
+            4543556.67
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_1033451651_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Revani Sokağı",
+        "osm_id": 1033451651
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666261.69,
+            4543562.22
+          ],
+          [
+            666260.61,
+            4543563.22
+          ],
+          [
+            666223.14,
+            4543597.81
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_1037533497_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Haci Ali Sokağı",
+        "osm_id": 1037533497
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666033.45,
+            4543420.34
+          ],
+          [
+            666021.52,
+            4543463.28
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_1037533498_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Haci Ali Sokağı",
+        "osm_id": 1037533498
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666014.1,
+            4543503.42
+          ],
+          [
+            665986.65,
+            4543511.18
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_1037580676_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Camekan Sokağı",
+        "osm_id": 1037580676
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665994.53,
+            4543577.79
+          ],
+          [
+            665997.01,
+            4543576.62
+          ],
+          [
+            666002.98,
+            4543569.46
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_1046224820_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Revani Sokağı",
+        "osm_id": 1046224820
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666207.99,
+            4543611.88
+          ],
+          [
+            666200.82,
+            4543618.7
+          ],
+          [
+            666195.69,
+            4543628.37
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_1107348164_0",
+        "road_type": "arterial",
+        "hierarchy": "arterial",
+        "highway": "primary_link",
+        "width": 14,
+        "lanes": 2,
+        "oneway": "yes",
+        "name": "",
+        "osm_id": 1107348164
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666033.39,
+            4543262.13
+          ],
+          [
+            666050.59,
+            4543262.79
+          ],
+          [
+            666056.75,
+            4543265.22
+          ],
+          [
+            666061.77,
+            4543266.91
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_1112371614_0",
+        "road_type": "collector",
+        "hierarchy": "collector",
+        "highway": "secondary",
+        "width": 10.5,
+        "lanes": 3,
+        "oneway": "yes",
+        "name": "Tersane Caddesi",
+        "osm_id": 1112371614
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665736,
+            4543312.79
+          ],
+          [
+            665747.8,
+            4543307.48
+          ],
+          [
+            665765.98,
+            4543300.38
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_1120731755_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "Perşembe Pazarı Caddesi",
+        "osm_id": 1120731755
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665797.41,
+            4543367.7
+          ],
+          [
+            665809.52,
+            4543392.28
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_1120738047_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Tenha Sokağı",
+        "osm_id": 1120738047
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665736,
+            4543574.52
+          ],
+          [
+            665737.23,
+            4543578.87
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_1149830866_0",
+        "road_type": "collector",
+        "hierarchy": "collector",
+        "highway": "tertiary",
+        "width": 10.5,
+        "lanes": 2,
+        "oneway": "yes",
+        "name": "Bankalar Caddesi",
+        "osm_id": 1149830866
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666042.96,
+            4543381.26
+          ],
+          [
+            666046.9,
+            4543373.92
+          ],
+          [
+            666051.14,
+            4543361.84
+          ],
+          [
+            666055.97,
+            4543348.67
+          ],
+          [
+            666057.23,
+            4543345.21
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_1149844832_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "unclassified",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "no",
+        "name": "Musluk Sokaği",
+        "osm_id": 1149844832
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665914.5,
+            4543261
+          ],
+          [
+            665914.85,
+            4543267.15
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_1150725755_0",
+        "road_type": "arterial",
+        "hierarchy": "arterial",
+        "highway": "primary",
+        "width": 14,
+        "lanes": 2,
+        "oneway": "yes",
+        "name": "Kemeraltı Caddesi",
+        "osm_id": 1150725755
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666033.39,
+            4543262.13
+          ],
+          [
+            666033.07,
+            4543261
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_1160053324_0",
+        "road_type": "arterial",
+        "hierarchy": "arterial",
+        "highway": "primary",
+        "width": 14,
+        "lanes": 2,
+        "oneway": "yes",
+        "name": "Kemeraltı Caddesi",
+        "osm_id": 1160053324
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666264,
+            4543564.36
+          ],
+          [
+            666261.69,
+            4543562.22
+          ],
+          [
+            666166.66,
+            4543468.13
+          ],
+          [
+            666165.94,
+            4543467.35
+          ],
+          [
+            666165.06,
+            4543466.41
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_1164913794_0",
+        "road_type": "collector",
+        "hierarchy": "collector",
+        "highway": "secondary",
+        "width": 10.5,
+        "lanes": 3,
+        "oneway": "yes",
+        "name": "Tersane Caddesi",
+        "osm_id": 1164913794
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665765.98,
+            4543300.38
+          ],
+          [
+            665783.02,
+            4543294.99
+          ],
+          [
+            665793.81,
+            4543291.44
+          ],
+          [
+            665802,
+            4543289.07
+          ],
+          [
+            665846.49,
+            4543276.17
+          ],
+          [
+            665867.27,
+            4543271.39
+          ],
+          [
+            665874.31,
+            4543270.05
+          ],
+          [
+            665880.91,
+            4543269.45
+          ],
+          [
+            665914.85,
+            4543267.15
+          ],
+          [
+            665935.63,
+            4543265.75
+          ],
+          [
+            665983.52,
+            4543263.31
+          ],
+          [
+            666000.81,
+            4543262.61
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_1164913796_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "yes",
+        "name": "Koruk Sokaği",
+        "osm_id": 1164913796
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665753.85,
+            4543322.23
+          ],
+          [
+            665737.2,
+            4543331.58
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_1198289870_0",
+        "road_type": "arterial",
+        "hierarchy": "arterial",
+        "highway": "primary",
+        "width": 14,
+        "lanes": 2,
+        "oneway": "yes",
+        "name": "Kemeraltı Caddesi",
+        "osm_id": 1198289870
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666046.33,
+            4543312.16
+          ],
+          [
+            666040.7,
+            4543292.66
+          ],
+          [
+            666036.06,
+            4543272.7
+          ],
+          [
+            666033.39,
+            4543262.13
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_1222591422_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "service",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "",
+        "osm_id": 1222591422
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665971.98,
+            4543634.44
+          ],
+          [
+            665975.31,
+            4543647.33
+          ],
+          [
+            665985.06,
+            4543685.02
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_1224796871_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "service",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "",
+        "osm_id": 1224796871
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665903.95,
+            4543725.37
+          ],
+          [
+            665895.53,
+            4543732.35
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_1363889879_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "living_street",
+        "width": 5.8,
+        "lanes": 1,
+        "oneway": "no",
+        "name": "Kardeşim Sokak",
+        "osm_id": 1363889879
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665917.43,
+            4543329.09
+          ],
+          [
+            665911.86,
+            4543344.71
+          ],
+          [
+            665908.48,
+            4543348.98
+          ],
+          [
+            665903.97,
+            4543353.88
+          ],
+          [
+            665903.08,
+            4543354.84
+          ],
+          [
+            665893.01,
+            4543361.16
+          ],
+          [
+            665889.53,
+            4543359.95
+          ],
+          [
+            665884.91,
+            4543341.07
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_1465652966_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 1,
+        "oneway": "yes",
+        "name": "Lüleci Hendek Caddesi",
+        "osm_id": 1465652966
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666043.68,
+            4543574.17
+          ],
+          [
+            666058.86,
+            4543571.07
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_1482929335_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "yes",
+        "name": "Maliye Caddesi",
+        "osm_id": 1482929335
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666165.06,
+            4543466.41
+          ],
+          [
+            666164.5,
+            4543463.36
+          ],
+          [
+            666164.4,
+            4543462.25
+          ],
+          [
+            666164.28,
+            4543460.84
+          ],
+          [
+            666164.33,
+            4543458.5
+          ],
+          [
+            666164.4,
+            4543455.54
+          ],
+          [
+            666164.56,
+            4543453.97
+          ],
+          [
+            666184.87,
+            4543432.79
+          ],
+          [
+            666211.49,
+            4543405.4
+          ],
+          [
+            666218.72,
+            4543397.96
+          ],
+          [
+            666220.48,
+            4543396.16
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_r_1482929336_0",
+        "road_type": "local",
+        "hierarchy": "local",
+        "highway": "residential",
+        "width": 7.2,
+        "lanes": 2,
+        "oneway": "yes",
+        "name": "Maliye Caddesi",
+        "osm_id": 1482929336
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666223.7,
+            4543399.82
+          ],
+          [
+            666169.61,
+            4543459.09
+          ],
+          [
+            666167.61,
+            4543461.71
+          ],
+          [
+            666166.31,
+            4543464.11
+          ],
+          [
+            666165.06,
+            4543466.41
+          ]
+        ]
+      }
+    }
+  ]
+}

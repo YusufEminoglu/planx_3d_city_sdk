@@ -83,7 +83,7 @@ const cadState = {
   typology: 'mixed',
   density: 1.0,
   buildingFunction: 'Residential',
-  buildingRoof: 'Pyramid',
+  buildingRoof: 'Hip',
   defaultFloors: 4,
   blockCategory: 'Park',
   moveCopyMode: false,
@@ -187,14 +187,23 @@ function buildCursorMeshes() {
   cadCursorGroup.visible = false;
 }
 
+let lastGridSpan = 0;
 function ensureDraftingGrid() {
-  if (gridBuilt) return;
+  const b = state.bounds;
+  const span = b ? Math.ceil(Math.max(b.maxX - b.minX, b.maxY - b.minY) / 100) * 100 : 600;
+  const size = Math.max(600, Math.min(2400, span));
+  if (gridBuilt && lastGridSpan === size) return;
   gridBuilt = true;
-  const size = 600;
-  const step = 20;
-  const helper = new THREE.GridHelper(size, size / step, 0x0f766e, 0x94a3b8);
+  lastGridSpan = size;
+  while (cadGridGroup.children.length) {
+    const ch = cadGridGroup.children.pop();
+    if (ch.geometry) ch.geometry.dispose();
+    if (ch.material) ch.material.dispose();
+  }
+  const step = size > 1000 ? 25 : 20;
+  const helper = new THREE.GridHelper(size, Math.round(size / step), 0x0f766e, 0x94a3b8);
   helper.material.transparent = true;
-  helper.material.opacity = 0.22;
+  helper.material.opacity = 0.20;
   helper.material.depthWrite = false;
   helper.position.y = terrainLocalYAt(0, 0) + LAYER.island + 0.16;
   helper.renderOrder = 15;

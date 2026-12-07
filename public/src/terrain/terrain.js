@@ -146,6 +146,50 @@ export function activateFlatTerrainFallback(sourceBounds = null, height = 0) {
   setStatus('DEM not found; using a flat presentation plane.');
 }
 
+export function activateGridDemSampler(demGrid, sourceBounds = null) {
+  if (!demGrid || !Array.isArray(demGrid.values) || !demGrid.width || !demGrid.height) {
+    activateFlatTerrainFallback(sourceBounds);
+    return false;
+  }
+  const raster = Float32Array.from(demGrid.values);
+  const b = sourceBounds || {
+    minX: Number(demGrid.minX),
+    maxX: Number(demGrid.maxX),
+    minY: Number(demGrid.minY),
+    maxY: Number(demGrid.maxY)
+  };
+  state.bounds = { ...b };
+  state.demSampler = {
+    flat: false,
+    raster,
+    originX: Number(demGrid.originX ?? b.minX),
+    originY: Number(demGrid.originY ?? b.maxY),
+    resX: Number(demGrid.resX || ((b.maxX - b.minX) / demGrid.width)),
+    resY: Number(demGrid.resY || (-(b.maxY - b.minY) / demGrid.height)),
+    width: Number(demGrid.width),
+    height: Number(demGrid.height),
+    noData: -9999,
+    label: demGrid.source || 'Real Terrarium DEM'
+  };
+  const minZ = Number.isFinite(demGrid.minZ) ? demGrid.minZ : 0;
+  const maxZ = Number.isFinite(demGrid.maxZ) ? demGrid.maxZ : 0;
+  const avgZ = Number.isFinite(demGrid.avgZ) ? demGrid.avgZ : (minZ + maxZ) * 0.5;
+  state.terrainHeightStats = {
+    min: minZ,
+    max: maxZ,
+    avg: avgZ,
+    p02: minZ,
+    p98: maxZ,
+    median: avgZ,
+    mad: Math.max(0.5, (maxZ - minZ) * 0.25)
+  };
+  state.demReady = true;
+  state.demLoadingStarted = false;
+  _lastTerrainY = avgZ;
+  setStatus(`Loaded ${state.demSampler.label} (${demGrid.width}x${demGrid.height}, Z: ${minZ.toFixed(1)}–${maxZ.toFixed(1)} m).`);
+  return true;
+}
+
 function applyTone(value) {
   let v = value / 255;
   v = (v - 0.5) * settings.terrainTextureContrast + 0.5;
@@ -410,13 +454,34 @@ export async function loadBaseMapTexture() {
 function demHeightAtProjected(x, y, fallback = 0) {
   if (!state.demSampler) return fallback;
   if (state.demSampler.flat) return Number.isFinite(state.demSampler.flatHeight) ? state.demSampler.flatHeight : fallback;
-  const px = Math.floor((x - state.demSampler.originX) / state.demSampler.resX);
-  const py = Math.floor((y - state.demSampler.originY) / state.demSampler.resY);
-  if (px < 0 || px >= state.demSampler.width || py < 0 || py >= state.demSampler.height) return fallback;
-  const idx = py * state.demSampler.width + px;
-  const v = state.demSampler.raster[idx];
-  if (!isDemValueValid(v, state.demSampler.noData)) return fallback;
-  return v;
+  const s = state.demSampler;
+  const fx = (x - s.originX) / s.resX - 0.5;
+  const fy = (y - s.originY) / s.resY - 0.5;
+  if (fx < -0.5 || fx > s.width - 0.5 || fy < -0.5 || fy > s.height - 0.5) return fallback;
+  const x0 = Math.max(0, Math.min(s.width - 1, Math.floor(fx)));
+  const y0 = Math.max(0, Math.min(s.height - 1, Math.floor(fy)));
+  const x1 = Math.min(s.width - 1, x0 + 1);
+  const y1 = Math.min(s.height - 1, y0 + 1);
+  const u = Math.max(0, Math.min(1, fx - x0));
+  const v = Math.max(0, Math.min(1, fy - y0));
+  const z00 = s.raster[y0 * s.width + x0];
+  const z10 = s.raster[y0 * s.width + x1];
+  const z01 = s.raster[y1 * s.width + x0];
+  const z11 = s.raster[y1 * s.width + x1];
+  if (
+    !isDemValueValid(z00, s.noData) ||
+    !isDemValueValid(z10, s.noData) ||
+    !isDemValueValid(z01, s.noData) ||
+    !isDemValueValid(z11, s.noData)
+  ) {
+    const cx = Math.max(0, Math.min(s.width - 1, Math.round(fx)));
+    const cy = Math.max(0, Math.min(s.height - 1, Math.round(fy)));
+    const nearest = s.raster[cy * s.width + cx];
+    return isDemValueValid(nearest, s.noData) ? nearest : fallback;
+  }
+  const za = z00 * (1 - u) + z10 * u;
+  const zb = z01 * (1 - u) + z11 * u;
+  return za * (1 - v) + zb * v;
 }
 
 function demHeightMedianAtProjected(x, y, fallback = null, radius = 1) {
@@ -718,10 +783,10 @@ function smoothTerrainSurface(pos, segments, width, depth) {
   pos.needsUpdate = true;
 }
 
-function buildTerrainSurfaceCache(pos, segments, width, depth) {
+function createSurfaceCache(pos, segments, width, depth) {
   const values = new Float32Array(pos.count);
   for (let i = 0; i < pos.count; i++) values[i] = pos.getZ(i);
-  state.terrainSurfaceCache = {
+  return {
     values,
     segments,
     cols: segments + 1,
@@ -731,8 +796,7 @@ function buildTerrainSurfaceCache(pos, segments, width, depth) {
   };
 }
 
-function terrainSurfaceCacheYAt(localX, localZ) {
-  const cache = state.terrainSurfaceCache;
+function sampleSurfaceCache(cache, localX, localZ) {
   if (!cache) return null;
   const fx = ((localX + cache.width * 0.5) / cache.width) * cache.segments;
   const fz = ((localZ + cache.depth * 0.5) / cache.depth) * cache.segments;
@@ -751,6 +815,20 @@ function terrainSurfaceCacheYAt(localX, localZ) {
   const za = z00 * (1 - tx) + z10 * tx;
   const zb = z01 * (1 - tx) + z11 * tx;
   return za * (1 - tz) + zb * tz;
+}
+
+function buildTerrainSurfaceCache(pos, segments, width, depth) {
+  state.terrainSurfaceCache = createSurfaceCache(pos, segments, width, depth);
+}
+
+function terrainSurfaceCacheYAt(localX, localZ) {
+  return sampleSurfaceCache(state.terrainSurfaceCache, localX, localZ);
+}
+
+export function rawTerrainLocalYAt(localX, localZ) {
+  const rawY = sampleSurfaceCache(state.rawDemSurfaceCache, localX, localZ);
+  if (rawY !== null) return rawY;
+  return terrainLocalYAt(localX, localZ);
 }
 
 function ringToLocalPolyline(ring, maxStep = 5) {
@@ -905,6 +983,27 @@ function buildTerrainSideSkirt(width, depth, demMin, fallbackHeight) {
       [state.bounds.minX, state.bounds.maxY],
       [state.bounds.minX, state.bounds.minY]
     ]]);
+  }
+
+  // Translucent reflective coastal water plane when real DEM includes sea level (e.g., Golden Horn / Bosphorus)
+  if (Number.isFinite(demMin) && demMin <= 0.85 && width > 40 && depth > 40) {
+    const waterGeo = new THREE.PlaneGeometry(Math.max(10, width - 1.2), Math.max(10, depth - 1.2), 1, 1);
+    const waterMat = new THREE.MeshStandardMaterial({
+      color: 0x3b7391,
+      roughness: 0.16,
+      metalness: 0.24,
+      transparent: true,
+      opacity: 0.84,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1
+    });
+    const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+    waterMesh.rotation.x = -Math.PI / 2;
+    waterMesh.position.y = 0.58;
+    waterMesh.receiveShadow = true;
+    waterMesh.renderOrder = -25;
+    terrainSideGroup.add(waterMesh);
   }
 }
 
@@ -1127,6 +1226,163 @@ function applyIslandPlateaus(pos, segments, width, depth, blocksFc, transitionM)
   pos.needsUpdate = true;
 }
 
+/**
+ * Grade the DEM terrain mesh transversely level across every road corridor right-of-way
+ * so uphill slopes never poke through level asphalt/sidewalks, while smoothly feathering
+ * back into the natural hillside over a cut/fill transition zone. Deep valleys (> 2.4 m
+ * drop) are left un-filled when automatic viaduct bridges are enabled.
+ */
+function applyRoadCorridorGrading(pos, segments, width, depth, roadsFc, rawCache) {
+  if (settings.gradeRoadTerrain === false || settings.showRoads === false) return;
+  const feats = roadsFc?.features;
+  if (!feats?.length || !rawCache) return;
+
+  const feather = 7.5;
+  const cellSize = 24;
+  const grid = new Map();
+  const segs = [];
+  const defaultW = Math.max(5, Math.min(20, Number(settings.roadWidth) || 8));
+  const autoBridges = settings.autoRoadBridges !== false;
+
+  const pushPolyline = (coords, halfRow) => {
+    const pts = [];
+    for (const c of coords || []) {
+      if (!c || c.length < 2) continue;
+      const [lx, lz] = metersToLocal(c[0], c[1]);
+      if (!Number.isFinite(lx) || !Number.isFinite(lz)) continue;
+      const last = pts[pts.length - 1];
+      if (last && Math.hypot(last.x - lx, last.z - lz) < 0.25) continue;
+      const y = sampleSurfaceCache(rawCache, lx, lz);
+      if (y === null) continue;
+      pts.push({ x: lx, z: lz, y });
+    }
+    if (pts.length < 2) return;
+
+    // Resample long edges so longitudinal vertical profile matches the road centerline closely.
+    const dense = [pts[0]];
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1];
+      const b = pts[i];
+      const d = Math.hypot(b.x - a.x, b.z - a.z);
+      const steps = Math.max(1, Math.ceil(d / 6.0));
+      for (let s = 1; s <= steps; s++) {
+        const t = s / steps;
+        const x = a.x + (b.x - a.x) * t;
+        const z = a.z + (b.z - a.z) * t;
+        const y = sampleSurfaceCache(rawCache, x, z);
+        dense.push({ x, z, y: y !== null ? y : a.y + (b.y - a.y) * t });
+      }
+    }
+
+    // Light longitudinal smoothing along centerline heights.
+    const n = dense.length;
+    if (n >= 3) {
+      const tmp = new Float32Array(n);
+      for (let pass = 0; pass < 2; pass++) {
+        tmp[0] = dense[0].y;
+        tmp[n - 1] = dense[n - 1].y;
+        for (let i = 1; i < n - 1; i++) {
+          tmp[i] = dense[i - 1].y * 0.25 + dense[i].y * 0.5 + dense[i + 1].y * 0.25;
+        }
+        for (let i = 0; i < n; i++) dense[i].y = tmp[i];
+      }
+    }
+
+    for (let i = 0; i < n - 1; i++) {
+      const a = dense[i];
+      const b = dense[i + 1];
+      const seg = {
+        ax: a.x, az: a.z, ay: a.y,
+        bx: b.x, bz: b.z, by: b.y,
+        dx: b.x - a.x, dz: b.z - a.z,
+        len2: (b.x - a.x) ** 2 + (b.z - a.z) ** 2,
+        halfRow
+      };
+      if (seg.len2 < 1e-4) continue;
+      const idx = segs.length;
+      segs.push(seg);
+      const pad = halfRow + feather;
+      const cMinX = Math.floor((Math.min(a.x, b.x) - pad) / cellSize);
+      const cMaxX = Math.floor((Math.max(a.x, b.x) + pad) / cellSize);
+      const cMinZ = Math.floor((Math.min(a.z, b.z) - pad) / cellSize);
+      const cMaxZ = Math.floor((Math.max(a.z, b.z) + pad) / cellSize);
+      for (let cx = cMinX; cx <= cMaxX; cx++) {
+        for (let cz = cMinZ; cz <= cMaxZ; cz++) {
+          const key = `${cx}:${cz}`;
+          let bucket = grid.get(key);
+          if (!bucket) {
+            bucket = [];
+            grid.set(key, bucket);
+          }
+          bucket.push(idx);
+        }
+      }
+    }
+  };
+
+  for (const f of feats) {
+    const g = f?.geometry;
+    if (!g) continue;
+    const rawW = parseFloat(f.properties?.width ?? f.properties?.road_width ?? f.properties?.carriageway_width);
+    const roadW = Number.isFinite(rawW) && rawW > 2 ? Math.max(5, Math.min(22, rawW)) : defaultW;
+    const halfRow = roadW * 0.5 + 3.2; // carriageway + curb + verge + sidewalk
+    if (g.type === 'LineString') pushPolyline(g.coordinates, halfRow);
+    else if (g.type === 'MultiLineString') {
+      for (const ring of g.coordinates || []) pushPolyline(ring, halfRow);
+    }
+  }
+  if (!segs.length) return;
+
+  const count = pos.count;
+  for (let i = 0; i < count; i++) {
+    const lx = pos.getX(i);
+    const lz = -pos.getY(i);
+    const bucket = grid.get(`${Math.floor(lx / cellSize)}:${Math.floor(lz / cellSize)}`);
+    if (!bucket) continue;
+
+    let bestW = 0;
+    let wSum = 0;
+    let yWeighted = 0;
+    for (let bi = 0; bi < bucket.length; bi++) {
+      const s = segs[bucket[bi]];
+      const maxR = s.halfRow + feather;
+      let t = ((lx - s.ax) * s.dx + (lz - s.az) * s.dz) / s.len2;
+      if (t < 0) t = 0;
+      else if (t > 1) t = 1;
+      const px = s.ax + s.dx * t;
+      const pz = s.az + s.dz * t;
+      const dist = Math.hypot(lx - px, lz - pz);
+      if (dist >= maxR) continue;
+      let w = 1;
+      if (dist > s.halfRow) {
+        const u = 1 - (dist - s.halfRow) / feather;
+        w = u * u * (3 - 2 * u);
+      }
+      if (w > 0) {
+        const targetY = s.ay + (s.by - s.ay) * t - 0.10;
+        wSum += w;
+        yWeighted += targetY * w;
+        if (w > bestW) bestW = w;
+      }
+    }
+    if (wSum <= 0) continue;
+
+    const origZ = pos.getZ(i);
+    const gradeY = yWeighted / wSum;
+    const fillDrop = gradeY - origZ;
+    let effW = Math.min(1, bestW);
+    // Leave deep valleys un-filled when automatic viaduct bridges span them.
+    if (autoBridges && fillDrop > 2.4) {
+      const bridgeFade = Math.max(0, 1 - (fillDrop - 2.4) / 1.8);
+      effW *= bridgeFade;
+    }
+    if (effW > 1e-4) {
+      pos.setZ(i, origZ * (1 - effW) + gradeY * effW);
+    }
+  }
+  pos.needsUpdate = true;
+}
+
 export function refreshTopographyLegend() {
   if (typeof document === 'undefined') return;
   const el = document.getElementById('topo-legend');
@@ -1273,11 +1529,17 @@ export async function buildTerrain(blocksFc, buildToken = state.sceneBuildToken)
   };
   limitTerrainBoundarySpikes(pos, segments, width, depth, scaledAvgZ, roiPolyCache);
   smoothTerrainSurface(pos, segments, width, depth);
+  // Snapshot natural (pre-graded) DEM surface so Road Grade Analyzer & viaduct piers
+  // can compare natural topography against engineered level road corridors.
+  state.rawDemSurfaceCache = createSurfaceCache(pos, segments, width, depth);
   if (shouldApplyIslandPlateaus(blocksFc)) {
     applyIslandPlateaus(pos, segments, width, depth, blocksFc, settings.islandPlateauTransition);
   } else {
     islandPlateauCache.length = 0;
     invalidatePlateauIndex();
+  }
+  if (state.layerDataCache?.roadsFc?.features?.length) {
+    applyRoadCorridorGrading(pos, segments, width, depth, state.layerDataCache.roadsFc, state.rawDemSurfaceCache);
   }
   const finalStats = terrainHeightStatsFromPositions(pos);
   state.terrainHeightStats = {
@@ -1460,7 +1722,7 @@ if (uContoursEnabled > 0.5) {
   buildTerrainSideSkirt(width, depth, zMin, finalStats.avg);
   _lastTerrainY = finalStats.avg;   // stable terrain height for the fallback path
   refreshTopographyLegend();
-  const terrainLabel = state.demSampler?.flat ? 'Flat terrain plane' : 'mydem.tif';
+  const terrainLabel = state.demSampler?.flat ? 'Flat terrain plane' : (state.demSampler?.label || 'mydem.tif');
   const viewSuffix = useTopoTint ? ` · ${analysisMode}` : (useBaseMapTexture ? ' · QGIS basemap' : '');
   setStatus(`${t('demLoaded')} (${terrainLabel}${viewSuffix}). Z: ${zMin.toFixed(1)} - ${zMax.toFixed(1)} m`);
   return true;

@@ -4,11 +4,12 @@ import { camera, controls } from '../core/scene.js';
 import { settings, savePersistedSettings } from '../core/settings.js';
 import { asFeatureCollection } from '../core/data.js';
 import { rebuildSceneSafe } from '../core/scene_build.js';
-import { activateFlatTerrainFallback } from '../terrain/terrain.js';
+import { activateFlatTerrainFallback, activateGridDemSampler } from '../terrain/terrain.js';
 import { setStatus } from '../ui/status.js';
 import { pushExternalUndo, refreshCadAfterExternalChange, ensureUrbanLayersVisible } from './cad_studio.js';
 
 const PRESET_DISTRICTS = [
+  { label: 'Galata Hillside, Istanbul (22.5 ha)', lat: 41.0256, lon: 28.9742, radiusM: 250 },
   { label: 'Eixample, Barcelona', lat: 41.3917, lon: 2.1649, radiusM: 320 },
   { label: 'Kadikoy, Istanbul', lat: 40.9903, lon: 29.0277, radiusM: 320 },
   { label: 'Midtown, New York', lat: 40.7549, lon: -73.9840, radiusM: 300 },
@@ -20,7 +21,7 @@ const gisState = {
   busy: false,
   searchResults: [],
   selectedPlace: PRESET_DISTRICTS[0],
-  radiusM: 320,
+  radiusM: 250,
   lastImportInfo: ''
 };
 
@@ -30,10 +31,10 @@ function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-function fitCameraToRadius(radiusM) {
-  const dist = Math.max(220, Math.min(820, radiusM * 1.45));
-  controls.target.set(0, 0, 0);
-  camera.position.set(dist * 0.62, dist * 0.72, dist * 0.85);
+function fitCameraToRadius(radiusM, avgY = 0) {
+  const dist = Math.max(220, Math.min(820, radiusM * 1.48));
+  controls.target.set(0, avgY, 0);
+  camera.position.set(dist * 0.62, avgY + dist * 0.68, dist * 0.85);
   controls.update();
 }
 
@@ -101,16 +102,16 @@ async function importSelectedOsmSite() {
       parcelsFc: emptyFc,
       hardscape: emptyFc,
       sidewalks: emptyFc,
-      pedestrianPaths: emptyFc,
-      bikeLanes: emptyFc,
-      mosques: emptyFc,
+      pedestrianPaths: asFeatureCollection(layers.pedestrianPaths, 'Pedestrian paths'),
+      bikeLanes: asFeatureCollection(layers.bikeLanes, 'Bike lanes'),
+      mosques: asFeatureCollection(layers.mosques, 'Mosques'),
       tumulus: emptyFc,
       fences: emptyFc,
       furniture: {
-        lights: emptyFc,
-        benches: emptyFc,
-        bins: emptyFc,
-        busstops: emptyFc
+        lights: asFeatureCollection(layers.furniture?.lights, 'Lights'),
+        benches: asFeatureCollection(layers.furniture?.benches, 'Benches'),
+        bins: asFeatureCollection(layers.furniture?.bins, 'Trash bins'),
+        busstops: asFeatureCollection(layers.furniture?.busstops, 'Bus stops')
       }
     };
 
@@ -123,19 +124,30 @@ async function importSelectedOsmSite() {
     state.baseMapTexture = null;
     state.activeLocationLabel = data.locationMeta?.label || place.label;
     state.activeLocationMeta = data.locationMeta || null;
-    activateFlatTerrainFallback(bounds);
+    if (data.demGrid && Array.isArray(data.demGrid.values) && data.demGrid.values.length) {
+      activateGridDemSampler(data.demGrid, bounds);
+      settings.flattenIslands = false;
+    } else {
+      activateFlatTerrainFallback(bounds);
+    }
+    settings.latitude = Number.isFinite(place.lat) ? Number(place.lat.toFixed(5)) : settings.latitude;
     settings.showTerrainTexture = false;
     settings.showXyzTiles = false;
     settings.showWaterlines = (layers.waterlines?.features?.length || 0) > 0;
+    settings.showPedestrianPaths = true;
     ensureUrbanLayersVisible();
     savePersistedSettings();
 
     await rebuildSceneSafe();
     refreshCadAfterExternalChange();
-    fitCameraToRadius(r);
+    const avgY = Number.isFinite(state.terrainHeightStats?.avg) ? state.terrainHeightStats.avg : 0;
+    fitCameraToRadius(r, avgY);
 
     const c = data.counts || {};
-    gisState.lastImportInfo = `Loaded ${place.label}: ${c.buildings || 0} buildings · ${c.roads || 0} roads · ${c.blocks || 0} parks/blocks · ${c.trees || 0} trees.`;
+    const demNote = data.demGrid
+      ? ` · Real DEM (${data.demGrid.minZ.toFixed(1)}–${data.demGrid.maxZ.toFixed(1)} m)`
+      : ' · Flat plane';
+    gisState.lastImportInfo = `Loaded ${place.label}: ${c.buildings || 0} buildings · ${c.roads || 0} roads · ${c.pedestrianPaths || 0} footpaths · ${c.blocks || 0} parks/plazas · ${c.trees || 0} trees${demNote}.`;
     setStatus(gisState.lastImportInfo);
   } catch (err) {
     gisState.lastImportInfo = `Import failed: ${err?.message || err}`;

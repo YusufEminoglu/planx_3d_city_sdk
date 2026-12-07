@@ -531,8 +531,14 @@ export function buildProceduralStreetscape(targetGroup, roadNetworkCache, existi
   if (!lines.length) return;
 
   const mats = makeSharedMaterials();
+  const levelPlatform = settings.levelRoadPlatform !== false;
+  const swLift = LAYER.sidewalk - LAYER.road;
   const baseRoadY = (x, z) => smoothRoadDemY(x, z, terrainLocalYAt) + LAYER.road;
   const walkY = (x, z) => smoothRoadDemY(x, z, terrainLocalYAt) + LAYER.sidewalk;
+  const spanRoadY = (p, x, z) => (levelPlatform ? p.y : baseRoadY(x, z));
+  const spanWalkY = (p, x, z) => (levelPlatform ? p.y + swLift : walkY(x, z));
+  const jnRoadY = (jn, x, z) => (levelPlatform && Number.isFinite(jn?.platformY) ? jn.platformY : baseRoadY(x, z));
+  const jnWalkY = (jn, x, z) => (levelPlatform && Number.isFinite(jn?.platformY) ? jn.platformY + swLift : walkY(x, z));
 
   const showLights = settings.showLights !== false;
   const showSignals = settings.showTrafficSignals !== false;
@@ -565,6 +571,13 @@ export function buildProceduralStreetscape(targetGroup, roadNetworkCache, existi
     m.rotation.y = yaw;
     targetGroup.add(m);
   };
+
+  let placedLamps = 0;
+  const MAX_PROCEDURAL_LAMPS = 220;
+  const needProceduralLights = showLights && (existingCounts.lights || 0) < 12;
+  const needProceduralBusStops = showBusStops && (existingCounts.busstops || 0) < 3;
+  const needProceduralBenches = showBenches && (existingCounts.benches || 0) < 8;
+  const needProceduralBins = showBins && (existingCounts.bins || 0) < 8;
 
   // --- 1. Roadside Lighting, Bus Shelters, Benches, Bins & Planters ---
   for (let li = 0; li < lines.length; li++) {
@@ -601,40 +614,43 @@ export function buildProceduralStreetscape(targetGroup, roadNetworkCache, existi
       const spanLen = b - a;
 
       // A. Street Lighting along medians (divided arterials) or verge/curb (staggered).
-      if (showLights && !existingCounts.lights) {
+      if (needProceduralLights && placedLamps < MAX_PROCEDURAL_LAMPS) {
         if (mHw >= 0.6 && dualMedianLamp) {
           // Tall dual-arm luminaires down the landscaped central median every ~30 m.
           const step = 30.0;
           const count = Math.max(1, Math.floor(spanLen / step));
           const pad = (spanLen - (count - 1) * step) * 0.5;
-          for (let k = 0; k < count; k++) {
+          for (let k = 0; k < count && placedLamps < MAX_PROCEDURAL_LAMPS; k++) {
             const s = a + pad + k * step;
             const { p, rx, rz } = sampleAt(s);
-            const y = baseRoadY(p.x, p.z) + 0.16;
+            const y = spanRoadY(p, p.x, p.z) + 0.16;
             const yaw = Math.atan2(rx, rz);
             placeClone(dualMedianLamp, p.x, y, p.z, yaw);
+            placedLamps++;
             // Light pools on both sides of the boulevard.
-            lampPoolPositions.push([p.x + rx * 2.4, p.z + rz * 2.4, 9.5]);
-            lampPoolPositions.push([p.x - rx * 2.4, p.z - rz * 2.4, 9.5]);
+            const poolY = spanRoadY(p, p.x, p.z);
+            lampPoolPositions.push([p.x + rx * 2.4, p.z + rz * 2.4, 9.5, poolY]);
+            lampPoolPositions.push([p.x - rx * 2.4, p.z - rz * 2.4, 9.5, poolY]);
           }
         } else {
           // Single-arm lamps staggered along both sides in the planting verge / behind curb.
-          const step = isCollector ? 28.0 : 32.0;
+          const step = isCollector ? 28.0 : 34.0;
           const lampTpl = isCollector || isArterial ? singleLampCollector : singleLampLocal;
           const lampOff = hw + cW + (vW > 0.35 ? vW * 0.5 : 0.38);
           for (const side of [-1, 1]) {
             const startOff = side > 0 ? 6.0 : 6.0 + step * 0.5;
-            for (let s = a + startOff; s <= b - 6.0; s += step) {
+            for (let s = a + startOff; s <= b - 6.0 && placedLamps < MAX_PROCEDURAL_LAMPS; s += step) {
               const { p, rx, rz } = sampleAt(s);
               const lx = p.x + rx * lampOff * side;
               const lz = p.z + rz * lampOff * side;
               const toRoadX = -rx * side;
               const toRoadZ = -rz * side;
               const yaw = Math.atan2(toRoadX, toRoadZ);
-              placeClone(lampTpl, lx, walkY(lx, lz), lz, yaw);
+              placeClone(lampTpl, lx, spanWalkY(p, lx, lz), lz, yaw);
+              placedLamps++;
               const poolX = p.x + rx * (hw - 1.2) * side;
               const poolZ = p.z + rz * (hw - 1.2) * side;
-              lampPoolPositions.push([poolX, poolZ, 8.2]);
+              lampPoolPositions.push([poolX, poolZ, 8.2, spanRoadY(p, poolX, poolZ)]);
             }
           }
         }
@@ -642,7 +658,7 @@ export function buildProceduralStreetscape(targetGroup, roadNetworkCache, existi
 
       // B. Architectural Bus Shelters on arterial & collector stretches (1 per long span).
       const stopOccupied = [];
-      if (showBusStops && !existingCounts.busstops && stopTpl && (isArterial || isCollector) && spanLen >= 58.0) {
+      if (needProceduralBusStops && stopTpl && (isArterial || isCollector) && spanLen >= 58.0) {
         const side = (li + si) % 2 === 0 ? 1 : -1;
         const sStop = a + spanLen * 0.34;
         const { p, rx, rz, ux, uz } = sampleAt(sStop);
@@ -650,19 +666,19 @@ export function buildProceduralStreetscape(targetGroup, roadNetworkCache, existi
         const bx = p.x + rx * off * side;
         const bz = p.z + rz * off * side;
         const yaw = Math.atan2(-rx * side, -rz * side);
-        placeClone(stopTpl, bx, walkY(bx, bz), bz, yaw);
+        placeClone(stopTpl, bx, spanWalkY(p, bx, bz), bz, yaw);
         stopOccupied.push({ s: sStop, side });
 
         // Pair a recycling bin right beside the bus shelter.
-        if (showBins && !existingCounts.bins && binTpl) {
+        if (needProceduralBins && binTpl) {
           const binX = bx + ux * 3.1;
           const binZ = bz + uz * 3.1;
-          placeClone(binTpl, binX, walkY(binX, binZ), binZ, yaw);
+          placeClone(binTpl, binX, spanWalkY(p, binX, binZ), binZ, yaw);
         }
       }
 
       // C. Street Benches & Paired Recycling Bins along arterial & collector sidewalks.
-      if ((showBenches || showBins) && (isArterial || isCollector) && spanLen >= 34.0) {
+      if ((needProceduralBenches || needProceduralBins) && (isArterial || isCollector) && spanLen >= 34.0) {
         const benchStep = isArterial ? 44.0 : 54.0;
         const benchOff = hw + cW + vW + Math.max(0.7, wW * 0.66);
         for (const side of [-1, 1]) {
@@ -673,13 +689,13 @@ export function buildProceduralStreetscape(targetGroup, roadNetworkCache, existi
             const bx = p.x + rx * benchOff * side;
             const bz = p.z + rz * benchOff * side;
             const yaw = Math.atan2(-rx * side, -rz * side);
-            if (showBenches && !existingCounts.benches && benchTpl) {
-              placeClone(benchTpl, bx, walkY(bx, bz), bz, yaw);
+            if (needProceduralBenches && benchTpl) {
+              placeClone(benchTpl, bx, spanWalkY(p, bx, bz), bz, yaw);
             }
-            if (showBins && !existingCounts.bins && binTpl) {
+            if (needProceduralBins && binTpl) {
               const tx = bx + ux * 1.45;
               const tz = bz + uz * 1.45;
-              placeClone(binTpl, tx, walkY(tx, tz), tz, yaw);
+              placeClone(binTpl, tx, spanWalkY(p, tx, tz), tz, yaw);
             }
           }
         }
@@ -693,7 +709,7 @@ export function buildProceduralStreetscape(targetGroup, roadNetworkCache, existi
             const { p, rx, rz } = sampleAt(s);
             const px = p.x + rx * pOff * side;
             const pz = p.z + rz * pOff * side;
-            planterTransforms.push([px, walkY(px, pz) - 0.01, pz, Math.atan2(rx, rz)]);
+            planterTransforms.push([px, spanWalkY(p, px, pz) - 0.01, pz, Math.atan2(rx, rz)]);
           }
         }
       }
@@ -734,7 +750,7 @@ export function buildProceduralStreetscape(targetGroup, roadNetworkCache, existi
         const pz = mf.mz + mf.uz * 0.9 + lz * latOff;
         const yaw = Math.atan2(mf.ux, mf.uz);
         const phaseKey = Math.abs(mf.ux) >= Math.abs(mf.uz) ? 'phaseA' : 'phaseB';
-        placeClone(phaseKey === 'phaseA' ? signalPhaseA : signalPhaseB, px, walkY(px, pz), pz, yaw);
+        placeClone(phaseKey === 'phaseA' ? signalPhaseA : signalPhaseB, px, jnWalkY(jn, px, pz), pz, yaw);
       }
     }
 
@@ -753,12 +769,10 @@ export function buildProceduralStreetscape(targetGroup, roadNetworkCache, existi
           const lx = jn.x + Math.cos(midAng) * rLamp;
           const lz = jn.z + Math.sin(midAng) * rLamp;
           const yaw = Math.atan2(-Math.cos(midAng), -Math.sin(midAng));
-          placeClone(singleLampCollector, lx, walkY(lx, lz), lz, yaw);
-          lampPoolPositions.push([
-            jn.x + Math.cos(midAng) * (outerRadius - 2.0),
-            jn.z + Math.sin(midAng) * (outerRadius - 2.0),
-            10.5
-          ]);
+          placeClone(singleLampCollector, lx, jnWalkY(jn, lx, lz), lz, yaw);
+          const plX = jn.x + Math.cos(midAng) * (outerRadius - 2.0);
+          const plZ = jn.z + Math.sin(midAng) * (outerRadius - 2.0);
+          lampPoolPositions.push([plX, plZ, 10.5, jnRoadY(jn, plX, plZ)]);
         }
       }
 
@@ -775,17 +789,17 @@ export function buildProceduralStreetscape(targetGroup, roadNetworkCache, existi
           // Yield + Roundabout sign at entry flare on incoming right sidewalk.
           const sx = mf.mx + mf.ux * 1.0 + lx * latOff;
           const sz = mf.mz + mf.uz * 1.0 + lz * latOff;
-          placeClone(signYield, sx, walkY(sx, sz), sz, yaw);
+          placeClone(signYield, sx, jnWalkY(jn, sx, sz), sz, yaw);
 
           const rxSign = mf.mx + mf.ux * 5.6 + lx * latOff;
           const rzSign = mf.mz + mf.uz * 5.6 + lz * latOff;
-          placeClone(signRoundabout, rxSign, walkY(rxSign, rzSign), rzSign, yaw);
+          placeClone(signRoundabout, rxSign, jnWalkY(jn, rxSign, rzSign), rzSign, yaw);
 
           // Central island chevron facing directly toward approaching arm.
           const rChev = Math.max(1.2, islandRadius - 0.85);
           const cx = jn.x + arm.ux * rChev;
           const cz = jn.z + arm.uz * rChev;
-          placeClone(signChevron, cx, baseRoadY(cx, cz) + 0.22, cz, Math.atan2(arm.ux, arm.uz));
+          placeClone(signChevron, cx, jnRoadY(jn, cx, cz) + 0.22, cz, Math.atan2(arm.ux, arm.uz));
         }
       }
     } else if (showSigns && signCrosswalk && jn.degree >= 3 && !isSignalized) {
@@ -796,7 +810,7 @@ export function buildProceduralStreetscape(targetGroup, roadNetworkCache, existi
         const lz = -mf.ux;
         const px = mf.mx + mf.ux * 3.2 + lx * (arm.halfWidth + 0.65);
         const pz = mf.mz + mf.uz * 3.2 + lz * (arm.halfWidth + 0.65);
-        placeClone(signCrosswalk, px, walkY(px, pz), pz, Math.atan2(mf.ux, mf.uz));
+        placeClone(signCrosswalk, px, jnWalkY(jn, px, pz), pz, Math.atan2(mf.ux, mf.uz));
       }
     }
 
@@ -812,7 +826,7 @@ export function buildProceduralStreetscape(targetGroup, roadNetworkCache, existi
           const p = pts[idx];
           const bx = p.x + p.nx * 0.44;
           const bz = p.z + p.nz * 0.44;
-          bollardTransforms.push([bx, walkY(bx, bz), bz]);
+          bollardTransforms.push([bx, jnWalkY(jn, bx, bz), bz]);
         }
       }
     }
@@ -876,8 +890,9 @@ export function buildProceduralStreetscape(targetGroup, roadNetworkCache, existi
     pools.renderOrder = 35;
     pools.frustumCulled = false;
     for (let i = 0; i < lampPoolPositions.length; i++) {
-      const [px, pz, rad] = lampPoolPositions[i];
-      dummy.position.set(px, baseRoadY(px, pz) + 0.055, pz);
+      const [px, pz, rad, py] = lampPoolPositions[i];
+      const poolBaseY = Number.isFinite(py) ? py : baseRoadY(px, pz);
+      dummy.position.set(px, poolBaseY + 0.055, pz);
       dummy.rotation.set(0, 0, 0);
       dummy.scale.set(rad, 1, rad);
       dummy.updateMatrix();

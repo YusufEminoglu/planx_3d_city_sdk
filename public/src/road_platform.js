@@ -156,6 +156,180 @@ export function roadCrownOffset(lat, hw, gutterW, taper, camberEnabled) {
   return -0.024 * g * taper;
 }
 
+function hermiteSmoothstep(edge0, edge1, x) {
+  const t = Math.max(0, Math.min(1, (x - edge0) / Math.max(1e-6, edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Assign a single planar reference elevation (`jn.platformY`) to every junction
+ * node so all road arms meeting at an intersection converge onto ONE level plane
+ * without twisting or stepping across sloped hillsides.
+ */
+export function assignJunctionPlatformElevations(junctionNodes, terrainYFn, roadLift) {
+  const byId = new Map();
+  if (!junctionNodes?.length) return byId;
+  for (const jn of junctionNodes) {
+    const base = smoothRoadDemY(jn.x, jn.z, terrainYFn) + roadLift;
+    jn.platformY = base;
+    if (jn.id !== undefined) byId.set(jn.id, jn);
+  }
+  return byId;
+}
+
+/**
+ * Compute an engineered longitudinal centerline elevation profile along a road:
+ *  - Follows the natural longitudinal terrain grade (hills, valleys, ramps)
+ *  - Applies multi-pass parabolic vertical-curve smoothing along station `s`
+ *  - Smoothly Hermite-blends into exact planar `jn.platformY` at every junction
+ *  - Returns both the per-station Y array and civil grade telemetry (`gradeStats`)
+ */
+export function computeLongitudinalRoadProfile(
+  samples2D,
+  {
+    terrainYFn,
+    rawTerrainYFn = null,
+    roadLift = 1.36,
+    junctions = [],
+    junctionById = null,
+    levelPlatform = true,
+    smoothPasses = 3,
+    junctionBlendDist = 14.0,
+    viaductThreshold = 2.4
+  } = {}
+) {
+  const n = samples2D.length;
+  if (!n) {
+    return {
+      ys: [],
+      gradeStats: {
+        lengthM: 0, minY: 0, maxY: 0, elevGainM: 0, maxGradePct: 0, avgGradePct: 0,
+        maxCutM: 0, maxFillM: 0, viaductLengthM: 0, adaCompliant: true, samples: []
+      }
+    };
+  }
+
+  const rawFn = rawTerrainYFn || terrainYFn;
+  const ys = new Array(n);
+  const natYs = new Array(n);
+  for (let i = 0; i < n; i++) {
+    const pt = samples2D[i];
+    ys[i] = smoothRoadDemY(pt.x, pt.z, terrainYFn) + roadLift;
+    natYs[i] = rawFn(pt.x, pt.z);
+  }
+
+  // Smooth vertical curves longitudinally (preserves endpoints, removes jagged micro-bumps).
+  if (levelPlatform && n >= 3 && smoothPasses > 0) {
+    const buf = new Array(n);
+    for (let pass = 0; pass < smoothPasses; pass++) {
+      buf[0] = ys[0];
+      buf[n - 1] = ys[n - 1];
+      for (let i = 1; i < n - 1; i++) {
+        buf[i] = ys[i - 1] * 0.25 + ys[i] * 0.5 + ys[i + 1] * 0.25;
+      }
+      for (let i = 0; i < n; i++) ys[i] = buf[i];
+    }
+  }
+
+  // Converge smoothly into single planar elevation jn.platformY at every junction node.
+  if (levelPlatform && junctions?.length && junctionById?.size) {
+    for (let i = 0; i < n; i++) {
+      const s = samples2D[i].along;
+      let wSum = 0;
+      let yWeighted = 0;
+      let maxW = 0;
+      for (const j of junctions) {
+        const jn = junctionById.get(j.nodeId);
+        if (!jn || !Number.isFinite(jn.platformY)) continue;
+        const at = j.at;
+        const cB = j.clearBefore ?? j.clear ?? 0;
+        const cA = j.clearAfter ?? j.clear ?? 0;
+        let distFromApron = 0;
+        if (s < at - cB) distFromApron = (at - cB) - s;
+        else if (s > at + cA) distFromApron = s - (at + cA);
+        if (distFromApron >= junctionBlendDist) continue;
+        const w = distFromApron <= 0 ? 1.0 : 1.0 - hermiteSmoothstep(0, junctionBlendDist, distFromApron);
+        if (w > 0) {
+          wSum += w;
+          yWeighted += jn.platformY * w;
+          if (w > maxW) maxW = w;
+        }
+      }
+      if (wSum > 0) {
+        const targetY = yWeighted / wSum;
+        const blend = Math.min(1, maxW);
+        ys[i] = ys[i] * (1 - blend) + targetY * blend;
+      }
+    }
+  }
+
+  // Compute longitudinal engineering telemetry (grade %, cut/fill, viaduct spans).
+  let minY = Infinity;
+  let maxY = -Infinity;
+  let elevGainM = 0;
+  let maxGradePct = 0;
+  let weightedGradeSum = 0;
+  let totalDist = 0;
+  let maxCutM = 0;
+  let maxFillM = 0;
+  let viaductLengthM = 0;
+  const profileSamples = [];
+  const sampleStride = Math.max(1, Math.floor(n / 48));
+
+  for (let i = 0; i < n; i++) {
+    const y = ys[i];
+    const natY = natYs[i];
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+    const clearance = y - natY;
+    if (clearance > maxFillM) maxFillM = clearance;
+    if (-clearance > maxCutM) maxCutM = -clearance;
+
+    let gradePct = 0;
+    if (i > 0) {
+      const ds = Math.max(0.01, samples2D[i].along - samples2D[i - 1].along);
+      const dy = y - ys[i - 1];
+      if (dy > 0) elevGainM += dy;
+      gradePct = (Math.abs(dy) / ds) * 100;
+      if (gradePct > maxGradePct) maxGradePct = gradePct;
+      weightedGradeSum += gradePct * ds;
+      totalDist += ds;
+      const midClearance = 0.5 * (clearance + (ys[i - 1] - natYs[i - 1]));
+      if (midClearance > viaductThreshold) viaductLengthM += ds;
+    }
+
+    if (i === 0 || i === n - 1 || i % sampleStride === 0) {
+      profileSamples.push({
+        s: Number(samples2D[i].along.toFixed(2)),
+        roadY: Number(y.toFixed(3)),
+        terrainY: Number(natY.toFixed(3)),
+        gradePct: Number(gradePct.toFixed(2)),
+        clearance: Number(clearance.toFixed(3))
+      });
+    }
+  }
+
+  const lengthM = samples2D[n - 1].along - samples2D[0].along;
+  const avgGradePct = totalDist > 0 ? weightedGradeSum / totalDist : 0;
+
+  return {
+    ys,
+    gradeStats: {
+      lengthM: Number(lengthM.toFixed(1)),
+      minY: Number((Number.isFinite(minY) ? minY : 0).toFixed(2)),
+      maxY: Number((Number.isFinite(maxY) ? maxY : 0).toFixed(2)),
+      elevGainM: Number(elevGainM.toFixed(2)),
+      maxGradePct: Number(maxGradePct.toFixed(2)),
+      avgGradePct: Number(avgGradePct.toFixed(2)),
+      maxCutM: Number(maxCutM.toFixed(2)),
+      maxFillM: Number(maxFillM.toFixed(2)),
+      viaductLengthM: Number(viaductLengthM.toFixed(1)),
+      adaCompliant: maxGradePct <= 8.33,
+      samples: profileSamples
+    }
+  };
+}
+
 /**
  * Classify road hierarchy and derive complete 02UrbanPlanning ROW cross-section.
  */
@@ -569,7 +743,8 @@ export function buildJunctionGeometries(
     tile = ASPHALT_TILE_M,
     roadColor = new THREE.Color(0x6b7280),
     showRoads = true,
-    armFrameFor = null
+    armFrameFor = null,
+    levelPlatform = true
   }
 ) {
   const apron = new StripMesh([['aJunction', 4]]);
@@ -582,7 +757,7 @@ export function buildJunctionGeometries(
     return { apronGeo: null, tableGeo: null, cobbleGeo: null, curbGeo: null, turfGeo: null };
   }
 
-  const baseY = (x, z) => smoothRoadDemY(x, z, terrainYFn) + roadLift;
+  const rawBaseY = (x, z) => smoothRoadDemY(x, z, terrainYFn) + roadLift;
   const tableColor = new THREE.Color(0xcabca3);
   const cobbleColor = new THREE.Color(0xb79f8b);
   const curbColor = new THREE.Color(0xb8b5ad);
@@ -593,6 +768,10 @@ export function buildJunctionGeometries(
   for (const jn of junctionNodes) {
     const { perimeter, armMouths } = sampleJunctionPerimeter(jn, { armFrameFor });
     if (perimeter.length < 3) continue;
+    // Planar level junction elevation: every vertex of the intersection apron,
+    // roundabout ring, raised table & island shares ONE single level kot!
+    const jPlaneY = levelPlatform && Number.isFinite(jn.platformY) ? jn.platformY : null;
+    const baseY = jPlaneY !== null ? () => jPlaneY : rawBaseY;
 
     if (jn.kind === 'roundabout' && jn.roundabout) {
       const { islandRadius, apronRadius, outerRadius } = jn.roundabout;
@@ -886,14 +1065,17 @@ export function buildJunctionSidewalkCorners(
     curbColor,
     skirtColor,
     vergeColor,
-    armFrameFor = null
+    armFrameFor = null,
+    levelPlatform = true
   }
 ) {
   if (!junctionNodes?.length) return;
   const lift = sidewalkLift - roadLift;
-  const baseY = (x, z) => smoothRoadDemY(x, z, terrainYFn) + roadLift;
+  const rawBaseY = (x, z) => smoothRoadDemY(x, z, terrainYFn) + roadLift;
 
   for (const jn of junctionNodes) {
+    const jPlaneY = levelPlatform && Number.isFinite(jn.platformY) ? jn.platformY : null;
+    const baseY = jPlaneY !== null ? () => jPlaneY : rawBaseY;
     const { cornerCurves } = sampleJunctionPerimeter(jn, { armFrameFor });
     for (const cc of cornerCurves) {
       if (cc.isStraight || cc.points.length < 2) continue;
@@ -1017,7 +1199,8 @@ export function buildCentralMedians(
     openIntervalsFor,
     terrainYFn,
     roadLift,
-    camberEnabled
+    camberEnabled,
+    levelPlatform = true
   }
 ) {
   const curb = new StripMesh();
@@ -1068,7 +1251,8 @@ export function buildCentralMedians(
         const pt = (off, dy) => {
           const px = f.p.x + f.rx * off;
           const pz = f.p.z + f.rz * off;
-          return [px, baseY(px, pz) + crown + dy, pz];
+          const refY = levelPlatform ? f.p.y : baseY(px, pz);
+          return [px, refY + crown + dy, pz];
         };
         leftBot.push(pt(-mHw, -0.02));
         leftTop.push(pt(-mHw, medH));
@@ -1104,7 +1288,8 @@ export function buildCentralMedians(
         const crown = roadCrownOffset(0, line.halfWidth, line.gutterWidth, 1, camberEnabled);
         const cx = frame.p.x;
         const cz = frame.p.z;
-        const cTop = [cx, baseY(cx, cz) + crown + medH + 0.04, cz];
+        const refCenterY = levelPlatform ? frame.p.y : baseY(cx, cz);
+        const cTop = [cx, refCenterY + crown + medH + 0.04, cz];
 
         const segs = 8;
         const capBot = [];
@@ -1118,8 +1303,8 @@ export function buildCentralMedians(
           const oz = cz + tz * (ca * noseR) + rz * (sa * mHw);
           const ix = cx + tx * (ca * Math.max(0.1, noseR - kerbLip)) + rx * (sa * turfHw);
           const iz = cz + tz * (ca * Math.max(0.1, noseR - kerbLip)) + rz * (sa * turfHw);
-          const oy = baseY(ox, oz) + crown;
-          const iy = baseY(ix, iz) + crown;
+          const oy = (levelPlatform ? frame.p.y : baseY(ox, oz)) + crown;
+          const iy = (levelPlatform ? frame.p.y : baseY(ix, iz)) + crown;
           capBot.push([ox, oy - 0.02, oz]);
           capTop.push([ox, oy + medH, oz]);
           capIn.push([ix, iy + medH, iz]);

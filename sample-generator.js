@@ -1042,6 +1042,11 @@ export function ensureSampleData(dataDir = path.join(__dirname, 'public', 'data'
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
-  generateSampleData();
-  console.log('Generated PlanX 3D City sample scene in public/data');
+  if (process.argv.includes('--force')) {
+    generateSampleData();
+    console.log('Force-generated PlanX 3D City sample scene in public/data');
+  } else {
+    ensureSampleData();
+    console.log('Verified PlanX 3D City scene data in public/data');
+  }
 }

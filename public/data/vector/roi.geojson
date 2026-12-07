@@ -1,0 +1,39 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Istanbul_180ha_Buildable_DEM_ROI",
+        "area_ha": 180
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              665250,
+              4542900
+            ],
+            [
+              666750,
+              4542900
+            ],
+            [
+              666750,
+              4544100
+            ],
+            [
+              665250,
+              4544100
+            ],
+            [
+              665250,
+              4542900
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

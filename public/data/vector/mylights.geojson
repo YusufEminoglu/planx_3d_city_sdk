@@ -1,0 +1,19 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_l_5663536023",
+        "angle": 0
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          666138.69,
+          4543315.84
+        ]
+      }
+    }
+  ]
+}

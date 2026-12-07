@@ -9,7 +9,7 @@ import { state } from './state.js';
 import { isPortableMode } from './scene.js';
 
 export const FACADE_TEXTURE_SCALE_MULTIPLIER = 4.85;
-export const SETTINGS_SCHEMA_VERSION = 14;
+export const SETTINGS_SCHEMA_VERSION = 16;
 
 export const functionColorState = {};
 export const functionFacadeState = {};
@@ -110,7 +110,7 @@ export function buildingFunctionValue(props) {
 export const settings = {
   sunElevation: 30,
   sunAzimuth: 30,
-  fogDensity: 0.0003,
+  fogDensity: 0.00014,
   mapOpacity: 1.0,
   floorHeight: 3.2,
   pavementStyle: 'Asphalt',
@@ -140,7 +140,7 @@ export const settings = {
   terrainEdgeFeatherMeters: 15.0,
   rasterAlphaBlending: true,
   atmospherePreset: 'Midday Sunlight Clean',
-  assetTheme: 'Modern Urban',
+  assetTheme: 'Modern Turkish',
   showXyzTiles: false,
   xyzTileUrl: '',
   roofTexture: 'ClayTile',
@@ -155,6 +155,9 @@ export const settings = {
   roadMedians: true,
   roadVerge: true,
   roadCamber: true,
+  levelRoadPlatform: true,
+  gradeRoadTerrain: true,
+  autoRoadBridges: true,
   junctionStyle: 'Auto',
   junctionFilletRadius: 5.0,
   roundaboutRadius: 7.5,
@@ -207,8 +210,8 @@ export const settings = {
   showBusStops: true,
   stopStyle: 'Glass Shelter',
   fastTerrainSegments: 120,
-  demMeshQuality: 160,
-  timeOfDay: 14,
+  demMeshQuality: 220,
+  timeOfDay: 15.5,
   enableSSAO: true,
   enableBloom: true,
   depthOfField: false,
@@ -251,8 +254,8 @@ export const settings = {
   showTransitLine: true,
   transitMode: 'tram',
   transitFleetCount: 4,
-  buildingSetback: 1.2,
-  ledgeProjection: 0.15,
+  buildingSetback: 0,
+  ledgeProjection: 0.16,
   showZoningEnvelopes: false,
   highlightViolations: true,
   zoningSetback: 3.0,
@@ -312,7 +315,7 @@ export const PERSISTED_SETTING_KEYS = [
   'showXyzTiles', 'xyzTileUrl',
   'assetTheme',
   'floorHeight', 'roofTexture', 'roofShape', 'roofHeight', 'roadStyle', 'roadColor', 'sidewalkColor', 'roadColorMode', 'roadWidth',
-  'roadPlatformProfile', 'roadMedians', 'roadVerge', 'roadCamber', 'junctionStyle', 'junctionFilletRadius', 'roundaboutRadius',
+  'roadPlatformProfile', 'roadMedians', 'roadVerge', 'roadCamber', 'levelRoadPlatform', 'gradeRoadTerrain', 'autoRoadBridges', 'junctionStyle', 'junctionFilletRadius', 'roundaboutRadius',
   'showBikeLanes', 'bikeLaneWidth', 'bikeLaneColor', 'showBikes', 'bikeDensity', 'bikeSpeed',
   'showLights', 'lightStyle', 'showTrafficSignals', 'showStreetSigns', 'showBenches', 'benchStyle', 'showBins', 'binStyle', 'showBusStops', 'stopStyle',
   'showIslands', 'showParcels', 'showHardscape', 'showBuildings', 'showTrees', 'showFurniture', 'showMosques',
@@ -384,6 +387,21 @@ function loadPersistedSettings() {
         settings.showTrees = true;
         settings.showCars = true;
         settings.showPedestrians = true;
+      }
+      if (schemaVersion < 15) {
+        settings.assetTheme = 'Modern Turkish';
+        settings.facadeMode = 'Auto by function';
+        settings.buildingSetback = 0;
+        settings.ledgeProjection = 0.16;
+        settings.timeOfDay = 15.5;
+        settings.showLedges = true;
+        settings.showBalconies = true;
+        settings.showStorefronts = true;
+        settings.showRoofDetails = true;
+      }
+      if (schemaVersion < 16) {
+        settings.demMeshQuality = 220;
+        settings.fogDensity = 0.00014;
       }
     }
     if (!BUILDING_MODE_OPTIONS.includes(settings.buildingMode)) {

@@ -14,6 +14,7 @@ import {
 } from '../road_surface.js';
 import {
   StripMesh, UP, CURB_HEIGHT, smoothRoadDemY, roadCrownOffset, resolveRoadProfile,
+  assignJunctionPlatformElevations, computeLongitudinalRoadProfile,
   buildJunctionGeometries, buildJunctionSidewalkCorners, buildCentralMedians
 } from '../road_platform.js';
 import {
@@ -28,7 +29,7 @@ import {
 import { assetPoolVariants, mappedField, buildingFunctionValue, settings } from '../core/settings.js';
 import { textureFromSet, metersToLocal, EMPTY_GEOJSON } from '../core/data.js';
 import { clearGroup, shapeFromLocalPolygon, isSceneBuildStale } from '../core/scene_util.js';
-import { terrainLocalYAt } from '../terrain/terrain.js';
+import { terrainLocalYAt, rawTerrainLocalYAt } from '../terrain/terrain.js';
 import { getSignalPhaseState } from '../streetscape.js';
 
 function roadAllowsCars(feature) {
@@ -94,7 +95,14 @@ function minDistanceToPoints(point, points) {
   return min;
 }
 
-function roadVisualColor(feature, amenityPoints = []) {
+function roadVisualColor(feature, amenityPoints = [], gradeStats = null) {
+  if (settings.roadColorMode === 'Longitudinal grade (%)') {
+    const g = gradeStats?.maxGradePct ?? 0;
+    if (g <= 4.0) return new THREE.Color(0x10b981);
+    if (g <= 8.0) return new THREE.Color(0xf59e0b);
+    if (g <= 12.0) return new THREE.Color(0xf97316);
+    return new THREE.Color(0xef4444);
+  }
   if (settings.roadColorMode === 'Amenity distance') {
     const d = minDistanceToPoints(featureMidpoint(feature), amenityPoints);
     const t = Math.max(0, Math.min(1, d / 450));
@@ -428,6 +436,7 @@ function roadNetworkFor(roadsFc) {
     settings.roadPlatformProfile || 'Complete Street',
     settings.roadMedians !== false ? 1 : 0,
     settings.roadVerge !== false ? 1 : 0,
+    settings.levelRoadPlatform !== false ? 1 : 0,
     settings.junctionStyle || 'Auto',
     settings.junctionFilletRadius ?? 5.0,
     settings.roundaboutRadius ?? 7.5,
@@ -443,7 +452,8 @@ function roadNetworkFor(roadsFc) {
       filletRadius: Number(settings.junctionFilletRadius) || 5.0,
       roundaboutRadius: Number(settings.roundaboutRadius) || 7.5
     });
-    roadNetworkCache = { fc: roadsFc, key, lines, network };
+    const junctionById = assignJunctionPlatformElevations(network.junctionNodes, terrainLocalYAt, LAYER.road);
+    roadNetworkCache = { fc: roadsFc, key, lines, network, junctionById };
   }
   return roadNetworkCache;
 }
@@ -452,25 +462,87 @@ export function getRoadNetworkCache() {
   return roadNetworkCache;
 }
 
-// Centre-line curve resampled every ~3 m with the smoothed terrain height baked in,
-// so road strips, junction aprons, curbs, sidewalks, and traffic share one surface.
-function makeTerrainCurve(points, lift, step = 3) {
+export function getRoadGradeSummary() {
+  const lines = roadNetworkCache?.lines || [];
+  let maxGradePct = 0;
+  let weightedGrade = 0;
+  let totalLen = 0;
+  let totalViaductM = 0;
+  let adaCount = 0;
+  const roads = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const gs = line.gradeStats;
+    if (!gs) continue;
+    if (gs.maxGradePct > maxGradePct) maxGradePct = gs.maxGradePct;
+    weightedGrade += gs.avgGradePct * gs.lengthM;
+    totalLen += gs.lengthM;
+    totalViaductM += gs.viaductLengthM || 0;
+    if (gs.adaCompliant) adaCount++;
+    const props = line.feature?.properties || {};
+    const name = String(props.name || props.road_name || props.street || `${line.roadClass || 'Street'} #${i + 1}`);
+    roads.push({
+      index: i,
+      name,
+      roadClass: line.roadClass || 'collector',
+      width: Number((line.width || 8).toFixed(1)),
+      gradeStats: gs
+    });
+  }
+  roads.sort((a, b) => (b.gradeStats?.maxGradePct || 0) - (a.gradeStats?.maxGradePct || 0));
+  return {
+    roadCount: roads.length,
+    totalLengthM: Number(totalLen.toFixed(1)),
+    maxGradePct: Number(maxGradePct.toFixed(2)),
+    avgGradePct: Number((totalLen > 0 ? weightedGrade / totalLen : 0).toFixed(2)),
+    adaCompliantPct: roads.length ? Math.round((adaCount / roads.length) * 100) : 100,
+    totalViaductM: Number(totalViaductM.toFixed(1)),
+    roads
+  };
+}
+
+// Centre-line curve resampled every ~3 m with smooth longitudinal terrain profile
+// and planar junction convergence baked in, so road strips, junction aprons,
+// medians, curbs, sidewalks, transit, streetscape, and traffic share one level platform kot.
+function makeTerrainCurve(points, lift, step = 3, { junctions = [], junctionById = null, levelPlatform = true } = {}) {
   const xzCurve = new THREE.CatmullRomCurve3(points.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal');
   const len = xzCurve.getLength();
   const n = Math.max(points.length, Math.ceil(len / step) + 1);
-  const pts = [];
+  const samples2D = [];
+  const rawPts = [];
   for (let i = 0; i <= n; i++) {
-    const tp = xzCurve.getPointAt(i / n);
-    tp.y = smoothRoadDemY(tp.x, tp.z, terrainLocalYAt) + lift;
-    pts.push(tp);
+    const u = i / n;
+    const tp = xzCurve.getPointAt(u);
+    rawPts.push(tp);
+    samples2D.push({ x: tp.x, z: tp.z, along: u * len });
   }
+  const { ys, gradeStats } = computeLongitudinalRoadProfile(samples2D, {
+    terrainYFn: terrainLocalYAt,
+    rawTerrainYFn: rawTerrainLocalYAt,
+    roadLift: lift,
+    junctions,
+    junctionById,
+    levelPlatform
+  });
+  const pts = rawPts.map((tp, i) => {
+    tp.y = ys[i];
+    return tp;
+  });
   const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
   curve.arcLengthDivisions = Math.max(200, Math.ceil(len / 2));
-  return curve;
+  return { curve, gradeStats };
 }
 
-function roadCurve(line) {
-  if (!line.curve) line.curve = makeTerrainCurve(line.points, LAYER.road);
+function roadCurve(line, info = null, junctionById = null) {
+  if (!line.curve) {
+    const res = makeTerrainCurve(line.points, LAYER.road, 3, {
+      junctions: info?.junctions || [],
+      junctionById: junctionById || roadNetworkCache?.junctionById || null,
+      levelPlatform: settings.levelRoadPlatform !== false
+    });
+    line.curve = res.curve;
+    line.gradeStats = res.gradeStats;
+  }
   return line.curve;
 }
 
@@ -560,11 +632,17 @@ export async function buildRoadsAndTraffic(roadsFc, buildToken = state.sceneBuil
   if (isSceneBuildStale(buildToken)) return;
 
   const { lines, network } = roadNetworkFor(roadsFc);
+  // Refresh canonical planar junction elevations against the latest terrain surface.
+  const junctionById = assignJunctionPlatformElevations(network.junctionNodes, terrainLocalYAt, LAYER.road);
+  roadNetworkCache.junctionById = junctionById;
+  const levelPlatform = settings.levelRoadPlatform !== false;
+  const autoBridges = settings.autoRoadBridges !== false;
+
   const armFrameFor = (arm, jn) => {
     const line = lines[arm.line];
     const info = network[arm.line];
     if (!line || !info) return null;
-    const curve = roadCurve(line);
+    const curve = roadCurve(line, info, junctionById);
     const len = curve.getLength();
     if (len < 1e-4) return null;
     const scale = len / Math.max(1e-6, info.length);
@@ -583,7 +661,13 @@ export async function buildRoadsAndTraffic(roadsFc, buildToken = state.sceneBuil
   const camberOn = settings.roadCamber !== false;
   const roads = new StripMesh([['aRoad', 4], ['aRoadB', 4]]);
   const subBase = new StripMesh();
+  const viaductDeck = new StripMesh();
+  const viaductParapet = new StripMesh();
+  const bridgePiers = [];
   const subBaseColor = new THREE.Color(0x52565c);
+  const deckConcreteColor = new THREE.Color(0xb8bec7);
+  const deckSoffitColor = new THREE.Color(0x88919d);
+  const parapetColor = new THREE.Color(0xd2d7df);
   const baseRoadY = (x, z) => smoothRoadDemY(x, z, terrainLocalYAt) + LAYER.road;
 
   let sampleRoadColor = new THREE.Color(settings.roadColor).multiplyScalar(roadStyle === 'Asphalt' ? 1.3 : 1);
@@ -593,7 +677,7 @@ export async function buildRoadsAndTraffic(roadsFc, buildToken = state.sceneBuil
   for (let li = 0; li < lines.length; li++) {
     const line = lines[li];
     line.curve = null;
-    const curve = roadCurve(line);
+    const curve = roadCurve(line, network[li], junctionById);
     curve.planxRoad = line;
     state.roadCurves.push(curve);
     if (line.allowsCars) state.vehicleRoadCurves.push(curve);
@@ -607,7 +691,7 @@ export async function buildRoadsAndTraffic(roadsFc, buildToken = state.sceneBuil
     let color;
     if (roadStyle === 'Cobblestone' && settings.roadColorMode === 'Default') color = new THREE.Color(0xffffff);
     else if (roadStyle === 'ConcretePaver' && settings.roadColorMode === 'Default') color = new THREE.Color(0xbdb5a6);
-    else color = roadVisualColor(line.feature, amenityPoints).multiplyScalar(roadStyle === 'Asphalt' ? 1.3 : 1);
+    else color = roadVisualColor(line.feature, amenityPoints, line.gradeStats).multiplyScalar(roadStyle === 'Asphalt' ? 1.3 : 1);
 
     // Trim carriageway stretches outside every junction's exact tangent clearance
     // so road strips and junction aprons meet seamlessly with zero Z-fighting.
@@ -672,7 +756,18 @@ export async function buildRoadsAndTraffic(roadsFc, buildToken = state.sceneBuil
         const isRbt = jn && jn.kind === 'roundabout' ? 1 : 0;
         const packedMode = line.oneway + isRbt * 4;
 
-        for (const { p, rx, rz, along } of frames) {
+        // Detect viaduct bridge clearance over deep valleys (> 2.4 m centerline clearance).
+        let viaductFrames = 0;
+        const frameClearances = frames.map((f) => f.p.y - terrainLocalYAt(f.p.x, f.p.z));
+        for (const cl of frameClearances) if (cl > 2.4) viaductFrames++;
+        const isViaductSeg = autoBridges && viaductFrames >= 2 && viaductFrames / frames.length >= 0.45;
+        const vDeckLTop = [], vDeckLBot = [], vDeckRTop = [], vDeckRBot = [];
+        const vParLInBot = [], vParLInTop = [], vParLOutTop = [], vParLOutBot = [];
+        const vParRInBot = [], vParRInTop = [], vParROutTop = [], vParROutBot = [];
+        let lastPierAlong = -1e6;
+
+        for (let fi = 0; fi < frames.length; fi++) {
+          const { p, rx, rz, along } = frames[fi];
           const dJ = jn ? along - jn.at : 1e4;
           const distFromSeam = jn ? Math.max(0, Math.abs(dJ) - jClear) : 10;
           // Smoothly taper road crown to 0 over the last 3 m approaching a junction seam.
@@ -684,22 +779,74 @@ export async function buildRoadsAndTraffic(roadsFc, buildToken = state.sceneBuil
             const lat = latOffsets[ci];
             const vx = p.x + rx * lat;
             const vz = p.z + rz * lat;
-            const vy = baseRoadY(vx, vz) + roadCrownOffset(lat, hw, gutterW, crownTaper, camberOn);
+            // Level Transverse Platform: across the full width [-hw .. +hw], every
+            // station sits on ONE single centerline elevation p.y (+ symmetric crown),
+            // while rising/falling smoothly along the longitudinal road grade!
+            const refY = levelPlatform ? p.y : baseRoadY(vx, vz);
+            const vy = refY + roadCrownOffset(lat, hw, gutterW, crownTaper, camberOn);
             cols[ci].row.push([vx, vy, vz]);
             cols[ci].uv.push([vx / tile, vz / tile]);
             cols[ci].ex.aRoad.push([lat, along, hw, mHw]);
             cols[ci].ex.aRoadB.push(roadB);
           }
 
-          // Embankment sub-base skirt beneath outer carriageway edges.
           const lTop = cols[0].row[cols[0].row.length - 1];
           const rTop = cols[cols.length - 1].row[cols[cols.length - 1].row.length - 1];
           const lDem = terrainLocalYAt(lTop[0], lTop[2]);
           const rDem = terrainLocalYAt(rTop[0], rTop[2]);
-          leftSkirtTop.push([lTop[0], lTop[1] - 0.01, lTop[2]]);
-          leftSkirtBot.push([lTop[0], Math.min(lTop[1] - 0.85, lDem - 0.65), lTop[2]]);
-          rightSkirtTop.push([rTop[0], rTop[1] - 0.01, rTop[2]]);
-          rightSkirtBot.push([rTop[0], Math.min(rTop[1] - 0.85, rDem - 0.65), rTop[2]]);
+
+          if (isViaductSeg) {
+            const deckThick = 1.05;
+            const deckHw = hw + (line.curbWidth || 0.18) + (line.vergeWidth || 0) + (line.sidewalkWidth || 1.9);
+            const lxOut = p.x - rx * deckHw, lzOut = p.z - rz * deckHw;
+            const rxOut = p.x + rx * deckHw, rzOut = p.z + rz * deckHw;
+            const deckY = p.y + (LAYER.sidewalk - LAYER.road);
+            vDeckLTop.push([lxOut, deckY, lzOut]);
+            vDeckLBot.push([lxOut, deckY - deckThick, lzOut]);
+            vDeckRTop.push([rxOut, deckY, rzOut]);
+            vDeckRBot.push([rxOut, deckY - deckThick, rzOut]);
+
+            // Left & right 0.95 m concrete viaduct guardrails / parapets.
+            const pW = 0.28;
+            const pH = 0.95;
+            const lInX = p.x - rx * (deckHw - pW), lInZ = p.z - rz * (deckHw - pW);
+            const rInX = p.x + rx * (deckHw - pW), rInZ = p.z + rz * (deckHw - pW);
+            vParLInBot.push([lInX, deckY, lInZ]);
+            vParLInTop.push([lInX, deckY + pH, lInZ]);
+            vParLOutTop.push([lxOut, deckY + pH, lzOut]);
+            vParLOutBot.push([lxOut, deckY, lzOut]);
+
+            vParRInBot.push([rInX, deckY, rInZ]);
+            vParRInTop.push([rInX, deckY + pH, rInZ]);
+            vParROutTop.push([rxOut, deckY + pH, rzOut]);
+            vParROutBot.push([rxOut, deckY, rzOut]);
+
+            // Place concrete structural bridge piers every ~18 m where clearance > 2.2 m.
+            if (along - lastPierAlong >= 18.0 && frameClearances[fi] > 2.2) {
+              lastPierAlong = along;
+              const valleyY = terrainLocalYAt(p.x, p.z);
+              const pierTop = deckY - deckThick + 0.15;
+              const pierBot = valleyY - 1.5;
+              const pierH = pierTop - pierBot;
+              if (pierH > 1.2) {
+                const yaw = Math.atan2(rx, rz);
+                bridgePiers.push({
+                  x: p.x,
+                  z: p.z,
+                  botY: pierBot,
+                  height: pierH,
+                  width: Math.max(1.4, hw * 0.85),
+                  yaw
+                });
+              }
+            }
+          } else {
+            // Embankment sub-base skirt beneath outer carriageway edges.
+            leftSkirtTop.push([lTop[0], lTop[1] - 0.01, lTop[2]]);
+            leftSkirtBot.push([lTop[0], Math.min(lTop[1] - 0.85, lDem - 0.75), lTop[2]]);
+            rightSkirtTop.push([rTop[0], rTop[1] - 0.01, rTop[2]]);
+            rightSkirtBot.push([rTop[0], Math.min(rTop[1] - 0.85, rDem - 0.75), rTop[2]]);
+          }
         }
 
         for (let ci = 0; ci < latOffsets.length - 1; ci++) {
@@ -715,8 +862,20 @@ export async function buildRoadsAndTraffic(roadsFc, buildToken = state.sceneBuil
           );
         }
         const f0 = frames[0];
-        subBase.strip(leftSkirtTop, leftSkirtBot, [-f0.rx, 0, -f0.rz], subBaseColor);
-        subBase.strip(rightSkirtTop, rightSkirtBot, [f0.rx, 0, f0.rz], subBaseColor);
+        if (isViaductSeg && vDeckLTop.length >= 2) {
+          viaductDeck.strip(vDeckLTop, vDeckLBot, [-f0.rx, 0, -f0.rz], deckConcreteColor);
+          viaductDeck.strip(vDeckRTop, vDeckRBot, [f0.rx, 0, f0.rz], deckConcreteColor);
+          viaductDeck.strip(vDeckLBot, vDeckRBot, [0, -1, 0], deckSoffitColor);
+          viaductParapet.strip(vParLInBot, vParLInTop, [f0.rx, 0, f0.rz], parapetColor);
+          viaductParapet.strip(vParLInTop, vParLOutTop, UP, parapetColor);
+          viaductParapet.strip(vParLOutTop, vParLOutBot, [-f0.rx, 0, -f0.rz], deckConcreteColor);
+          viaductParapet.strip(vParRInBot, vParRInTop, [-f0.rx, 0, -f0.rz], parapetColor);
+          viaductParapet.strip(vParRInTop, vParROutTop, UP, parapetColor);
+          viaductParapet.strip(vParROutTop, vParROutBot, [f0.rx, 0, f0.rz], deckConcreteColor);
+        } else if (leftSkirtTop.length >= 2) {
+          subBase.strip(leftSkirtTop, leftSkirtBot, [-f0.rx, 0, -f0.rz], subBaseColor);
+          subBase.strip(rightSkirtTop, rightSkirtBot, [f0.rx, 0, f0.rz], subBaseColor);
+        }
       }
     }
   }
@@ -760,6 +919,54 @@ export async function buildRoadsAndTraffic(roadsFc, buildToken = state.sceneBuil
     roadGroup.add(mesh);
   }
 
+  // Automatic Concrete Viaduct Bridge Decks, Parapets & Instanced Structural Piers
+  const vDeckGeo = viaductDeck.build();
+  if (vDeckGeo && settings.showRoads) {
+    const deckMat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.84,
+      metalness: 0.04
+    });
+    const mesh = new THREE.Mesh(vDeckGeo, deckMat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.renderOrder = 31;
+    roadGroup.add(mesh);
+  }
+  const vParGeo = viaductParapet.build();
+  if (vParGeo && settings.showRoads) {
+    const parMat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.78,
+      metalness: 0.05
+    });
+    const mesh = new THREE.Mesh(vParGeo, parMat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.renderOrder = 33;
+    roadGroup.add(mesh);
+  }
+  if (bridgePiers.length && settings.showRoads) {
+    const pierGeo = new THREE.BoxGeometry(1, 1, 1.35);
+    pierGeo.translate(0, 0.5, 0);
+    const pierMat = new THREE.MeshStandardMaterial({ color: 0xa6aeb8, roughness: 0.86, metalness: 0.04 });
+    const piers = new THREE.InstancedMesh(pierGeo, pierMat, bridgePiers.length);
+    piers.castShadow = true;
+    piers.receiveShadow = true;
+    piers.renderOrder = 29;
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < bridgePiers.length; i++) {
+      const bp = bridgePiers[i];
+      dummy.position.set(bp.x, bp.botY, bp.z);
+      dummy.rotation.set(0, bp.yaw, 0);
+      dummy.scale.set(bp.width, bp.height, 1);
+      dummy.updateMatrix();
+      piers.setMatrixAt(i, dummy.matrix);
+    }
+    piers.instanceMatrix.needsUpdate = true;
+    roadGroup.add(piers);
+  }
+
   // Analytic junction geometries (tangent-arc aprons, roundabouts, raised tables).
   const jGeos = buildJunctionGeometries(network.junctionNodes, {
     terrainYFn: terrainLocalYAt,
@@ -767,7 +974,8 @@ export async function buildRoadsAndTraffic(roadsFc, buildToken = state.sceneBuil
     tile,
     roadColor: sampleRoadColor,
     showRoads: settings.showRoads,
-    armFrameFor
+    armFrameFor,
+    levelPlatform
   });
   if (jGeos.apronGeo) {
     const jMat = createJunctionAsphaltMaterial({
@@ -859,7 +1067,8 @@ export async function buildRoadsAndTraffic(roadsFc, buildToken = state.sceneBuil
       openIntervalsFor: openIntervals,
       terrainYFn: terrainLocalYAt,
       roadLift: LAYER.road,
-      camberEnabled: camberOn
+      camberEnabled: camberOn,
+      levelPlatform
     });
     if (medians.curbGeo) {
       const mesh = new THREE.Mesh(medians.curbGeo, curbMat);
@@ -963,6 +1172,8 @@ function openIntervals(from, to, gaps, side, scale) {
 function buildProceduralSidewalkStrips(roadsFc, buildToken = state.sceneBuildToken) {
   if (!roadsFc?.features?.length) return;
   const { lines, network } = roadNetworkFor(roadsFc);
+  const levelPlatform = settings.levelRoadPlatform !== false;
+  const autoBridges = settings.autoRoadBridges !== false;
   const walk = new StripMesh();
   const curb = new StripMesh();
   const verge = new StripMesh();
@@ -970,13 +1181,14 @@ function buildProceduralSidewalkStrips(roadsFc, buildToken = state.sceneBuildTok
   const curbColor = new THREE.Color(CURB_COLOR);
   const rampCurbColor = new THREE.Color(0xcab678);
   const skirtColor = new THREE.Color(CURB_COLOR).multiplyScalar(0.76);
+  const cutWallColor = new THREE.Color(0x9ea4ac);
   const vergeColor = new THREE.Color(0x5b8c50);
   const lift = LAYER.sidewalk - LAYER.road;
   const baseRoadY = (x, z) => smoothRoadDemY(x, z, terrainLocalYAt) + LAYER.road;
 
   for (let li = 0; li < lines.length; li++) {
     const line = lines[li];
-    const curve = roadCurve(line);
+    const curve = roadCurve(line, network[li], roadNetworkCache?.junctionById);
     const len = curve.getLength();
     const info = network[li];
     const scale = len / Math.max(1e-6, info.length);
@@ -1027,6 +1239,10 @@ function buildProceduralSidewalkStrips(roadsFc, buildToken = state.sceneBuildTok
         const walkIn = [];
         const walkOut = [];
         const skirt = [];
+        const cutBase = [];
+        const cutTopIn = [];
+        const cutTopOut = [];
+        let hasCutWall = false;
         const uvVIn = [];
         const uvVOut = [];
         const uvWIn = [];
@@ -1040,14 +1256,15 @@ function buildProceduralSidewalkStrips(roadsFc, buildToken = state.sceneBuildTok
           const px = (off) => f.p.x + f.rx * off * side;
           const pz = (off) => f.p.z + f.rz * off * side;
           const ex = px(hw), ez = pz(hw);
-          const rY = baseRoadY(ex, ez);
+          const rY = levelPlatform ? f.p.y : baseRoadY(ex, ez);
           const drop = curbDropAt(f.along);
           const curbTopY = rY + lift * (1 - drop * 0.78) + 0.012 * (1 - drop);
           const walkTopY = rY + lift;
 
           const ox = px(offWalk), oz = pz(offWalk);
           const outerDem = terrainLocalYAt(ox, oz);
-          const skirtY = Math.min(walkTopY - 1.0, outerDem - 0.65);
+          const isViaductHere = autoBridges && (f.p.y - terrainLocalYAt(f.p.x, f.p.z) > 2.4);
+          const skirtY = isViaductHere ? walkTopY - 0.95 : Math.min(walkTopY - 1.0, outerDem - 0.75);
 
           inner.push([ex, rY - 0.03, ez]);
           curbIn.push([ex, curbTopY, ez]);
@@ -1064,6 +1281,14 @@ function buildProceduralSidewalkStrips(roadsFc, buildToken = state.sceneBuildTok
           walkOut.push([ox, walkTopY, oz]);
           skirt.push([ox, skirtY, oz]);
 
+          // Uphill cut retaining wall when natural hillside rises above the level sidewalk edge.
+          const cutRise = Math.max(0, outerDem - walkTopY);
+          if (cutRise > 0.14) hasCutWall = true;
+          const wallTopY = walkTopY + (cutRise > 0.05 ? Math.min(6.0, cutRise + 0.22) : 0.0);
+          cutBase.push([ox, walkTopY - 0.02, oz]);
+          cutTopIn.push([ox, wallTopY, oz]);
+          cutTopOut.push([px(offWalk + 0.24), wallTopY, pz(offWalk + 0.24)]);
+
           uvWIn.push([f.along / PAVER_TILE_M, (cW + vW) / PAVER_TILE_M]);
           uvWOut.push([f.along / PAVER_TILE_M, (cW + vW + wW) / PAVER_TILE_M]);
         }
@@ -1077,6 +1302,10 @@ function buildProceduralSidewalkStrips(roadsFc, buildToken = state.sceneBuildTok
         }
         walk.strip(walkIn, walkOut, UP, walkColor, uvWIn, uvWOut);
         curb.strip(walkOut, skirt, awayFromRoad, skirtColor);
+        if (hasCutWall) {
+          curb.strip(cutBase, cutTopIn, towardRoad, cutWallColor);
+          curb.strip(cutTopIn, cutTopOut, UP, curbColor);
+        }
 
         // Tactile ochre warning strip along dropped crosswalk ramps.
         for (const [rA, rB] of rampZones) {
@@ -1092,8 +1321,8 @@ function buildProceduralSidewalkStrips(roadsFc, buildToken = state.sceneBuildTok
             const z1 = f.p.z + f.rz * (offCurb + 0.04) * side;
             const x2 = f.p.x + f.rx * (offCurb + 0.56) * side;
             const z2 = f.p.z + f.rz * (offCurb + 0.56) * side;
-            const y1 = baseRoadY(x1, z1) + lift * 0.36;
-            const y2 = baseRoadY(x2, z2) + lift * 0.65;
+            const y1 = (levelPlatform ? f.p.y : baseRoadY(x1, z1)) + lift * 0.36;
+            const y2 = (levelPlatform ? f.p.y : baseRoadY(x2, z2)) + lift * 0.65;
             tIn.push([x1, y1, z1]);
             tOut.push([x2, y2, z2]);
           }
@@ -1109,7 +1338,7 @@ function buildProceduralSidewalkStrips(roadsFc, buildToken = state.sceneBuildTok
     const line = lines[arm.line];
     const info = network[arm.line];
     if (!line || !info) return null;
-    const curve = roadCurve(line);
+    const curve = roadCurve(line, info, roadNetworkCache?.junctionById);
     const len = curve.getLength();
     if (len < 1e-4) return null;
     const scale = len / Math.max(1e-6, info.length);
@@ -1134,7 +1363,8 @@ function buildProceduralSidewalkStrips(roadsFc, buildToken = state.sceneBuildTok
     curbColor,
     skirtColor,
     vergeColor,
-    armFrameFor: armFrameForSw
+    armFrameFor: armFrameForSw,
+    levelPlatform
   });
 
   const walkGeo = walk.build();
@@ -1692,6 +1922,7 @@ function buildTransitCorridor(lines) {
       const leftPts = [];
       const rightPts = [];
       const col = new THREE.Color(isTram ? 0x94a3b8 : 0x0284c7);
+      const levelPlatform = settings.levelRoadPlatform !== false;
       for (let i = 0; i <= samples; i++) {
         const u = i / samples;
         const p = curve.getPointAt(u);
@@ -1701,7 +1932,7 @@ function buildTransitCorridor(lines) {
         const rz = t.x / h;
         const cx = p.x + rx * rOff;
         const cz = p.z + rz * rOff;
-        const cy = smoothRoadDemY(cx, cz, terrainLocalYAt) + LAYER.road + 0.055;
+        const cy = (levelPlatform ? p.y : smoothRoadDemY(cx, cz, terrainLocalYAt) + LAYER.road) + 0.055;
         leftPts.push([cx - rx * stripW * 0.5, cy, cz - rz * stripW * 0.5]);
         rightPts.push([cx + rx * stripW * 0.5, cy, cz + rz * stripW * 0.5]);
       }
@@ -1716,6 +1947,8 @@ function buildTransitCorridor(lines) {
 
     // Place 2 architectural transit stops along the corridor
     const stopFractions = len > 140 ? [0.28, 0.72] : [0.5];
+    const levelPlatform = settings.levelRoadPlatform !== false;
+    const swLift = LAYER.sidewalk - LAYER.road;
     for (const frac of stopFractions) {
       const p = curve.getPointAt(frac);
       const t = curve.getTangentAt(frac);
@@ -1725,7 +1958,7 @@ function buildTransitCorridor(lines) {
       const lat = line.halfWidth + 1.5;
       const sx = p.x + rx * lat;
       const sz = p.z + rz * lat;
-      const sy = smoothRoadDemY(sx, sz, terrainLocalYAt) + LAYER.sidewalk;
+      const sy = levelPlatform ? p.y + swLift : smoothRoadDemY(sx, sz, terrainLocalYAt) + LAYER.sidewalk;
       const yaw = Math.atan2(t.x, t.z);
       transitGroup.add(buildTransitShelter(sx, sy, sz, yaw, isTram));
       transitState.stops.push({ lineIdx: cand.idx, s: frac * len });
@@ -1793,7 +2026,8 @@ function updateTransit(dt, force = false) {
     const latOffset = isTram ? 0 : Math.max(1.6, tv.line.halfWidth - 1.8) * tv.dir;
     const px = tmpP.x - (tmpT.z / h) * latOffset;
     const pz = tmpP.z + (tmpT.x / h) * latOffset;
-    const py = smoothRoadDemY(px, pz, terrainLocalYAt) + LAYER.road + 0.06;
+    const levelPlatform = settings.levelRoadPlatform !== false;
+    const py = (levelPlatform ? tmpP.y : smoothRoadDemY(px, pz, terrainLocalYAt) + LAYER.road) + 0.06;
     tv.mesh.position.set(px, py, pz);
     tv.mesh.rotation.y = Math.atan2(tmpT.x, tmpT.z);
   }
@@ -1903,7 +2137,8 @@ function updateVehicles(dt, force = false) {
     const cx = tmpP.x - (tmpT.z / h) * car.latR;
     const cz = tmpP.z + (tmpT.x / h) * car.latR;
     const crownY = roadCrownOffset(car.latR, line.halfWidth, line.gutterWidth || 0.36, 0.85, settings.roadCamber !== false);
-    tmpPos.set(cx, smoothRoadDemY(cx, cz, terrainLocalYAt) + LAYER.road + crownY + 0.02, cz);
+    const refY = settings.levelRoadPlatform !== false ? tmpP.y : smoothRoadDemY(cx, cz, terrainLocalYAt) + LAYER.road;
+    tmpPos.set(cx, refY + crownY + 0.02, cz);
     tmpZ.copy(tmpT).normalize();
     tmpX.crossVectors(Y_AXIS, tmpZ).normalize();
     tmpY.crossVectors(tmpZ, tmpX);
@@ -2115,7 +2350,7 @@ function updatePeople(dt, now, force = false) {
     const pz = tmpP.z + (tmpT.x / h) * off;
     const py = p.kind === 'path'
       ? tmpP.y + 0.03
-      : smoothRoadDemY(px, pz, terrainLocalYAt) + LAYER.road + lift + 0.005;
+      : (settings.levelRoadPlatform !== false ? tmpP.y : smoothRoadDemY(px, pz, terrainLocalYAt) + LAYER.road) + lift + 0.005;
     tmpPos.set(px, py, pz);
     const yaw = p.v > 0 ? Math.atan2(tmpT.x * p.dir, tmpT.z * p.dir) : p.yaw;
     if (!p.placed || force) {
@@ -2175,6 +2410,45 @@ export function hitPedestrian(raycaster, maxDistance = 40) {
 
 export function hasActiveTransit() {
   return transitState.vehicles.length > 0;
+}
+
+/**
+ * Real-time Mobility Level-of-Service (HCM LOS A-F) & Signalized Traffic Telemetry.
+ */
+export function getMobilityTelemetry() {
+  const cars = state.cars || [];
+  let sumV = 0;
+  let queued = 0;
+  for (const car of cars) {
+    const v = Number(car.v) || 0;
+    sumV += v;
+    if (v < 1.2) queued++;
+  }
+  const avgSpeedMs = cars.length ? sumV / cars.length : 0;
+  const avgSpeedKmh = Number((avgSpeedMs * 3.6).toFixed(1));
+  const queueRatio = cars.length ? queued / cars.length : 0;
+  let los = 'A';
+  if (cars.length > 0) {
+    if (avgSpeedKmh >= 34 && queueRatio < 0.12) los = 'A';
+    else if (avgSpeedKmh >= 26 && queueRatio < 0.22) los = 'B';
+    else if (avgSpeedKmh >= 19 && queueRatio < 0.35) los = 'C';
+    else if (avgSpeedKmh >= 13 && queueRatio < 0.50) los = 'D';
+    else if (avgSpeedKmh >= 7) los = 'E';
+    else los = 'F';
+  }
+  const sig = getSignalPhaseState();
+  return {
+    vehicleCount: cars.length,
+    pedestrianCount: state.pedestrians?.length || 0,
+    transitCount: transitState.vehicles.length,
+    transitMode: settings.transitMode === 'brt' ? 'BRT' : 'Tram',
+    avgSpeedKmh,
+    queuedCount: queued,
+    los,
+    signalPhaseA: sig?.phaseA || 'OFF',
+    signalPhaseB: sig?.phaseB || 'OFF',
+    signalsActive: Boolean(sig?.active)
+  };
 }
 
 // Moves the traffic every frame: cars, bicycles (wheels spinning) and

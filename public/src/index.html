@@ -85,6 +85,9 @@
             <button id="toolkit-toggle" class="rail-btn" title="8-Tool Urban Analytics (T)">
                 <span class="rail-ico">⌖</span><span class="rail-lbl">Tools</span>
             </button>
+            <button id="measure-toggle" class="rail-btn" title="3D Measure &amp; Elevation Probe (M)">
+                <span class="rail-ico">⟐</span><span class="rail-lbl">Meas</span>
+            </button>
             <div class="rail-sep"></div>
             <div id="recording-container" class="rail-cam-wrap">
                 <button id="btn-toggle-rec" class="rail-btn" title="Camera &amp; Capture" data-i18n-title="cameraPanel">
@@ -320,6 +323,10 @@
         <label><input type="checkbox" data-setting="roadMedians"> <span data-i18n="lblRoadMedians">Central medians</span></label>
         <label><input type="checkbox" data-setting="roadVerge"> <span data-i18n="lblRoadVerge">Planting verges</span></label>
         <label><input type="checkbox" data-setting="roadCamber"> <span data-i18n="lblRoadCamber">Road crown &amp; gutters</span></label>
+        <div class="dock-subtitle">Civil Road Grading &amp; Bridges</div>
+        <label><input type="checkbox" data-setting="levelRoadPlatform"> <span>Level transverse platform (single kot)</span></label>
+        <label><input type="checkbox" data-setting="gradeRoadTerrain"> <span>Grade DEM along road corridors</span></label>
+        <label><input type="checkbox" data-setting="autoRoadBridges"> <span>Auto viaduct bridges &amp; piers</span></label>
         <div class="dock-subtitle" data-i18n="lblIntersections">Intersections</div>
         <label><span data-i18n="lblJunctionStyle">Junction type</span> <select data-setting="junctionStyle"></select></label>
         <label><span data-i18n="lblFilletRadius">Corner fillet (m)</span> <input type="range" min="2" max="12" step="0.5" data-setting="junctionFilletRadius"></label>
@@ -328,7 +335,25 @@
         <label><span data-i18n="lblTrafficSpeed">Traffic speed</span> <input type="range" min="0" max="5" step="0.1" data-setting="trafficSpeed"></label>
         <label><span data-i18n="lblCarDensity">Car density</span> <input type="range" min="0" max="1" step="0.1" data-setting="carDensity"></label>
         <label><span data-i18n="lblPedDensity">Pedestrian density</span> <input type="range" min="0" max="1" step="0.1" data-setting="pedestrianDensity"></label>
+        <div id="road-grade-analyzer-card" class="grade-analyzer-card"></div>
     </aside>
+
+    <!-- 3D Precision Measure & Elevation/Slope Probe Floating HUD -->
+    <div id="measure-hud" class="measure-hud hidden" role="dialog" aria-label="3D Precision Measure Tool">
+        <div class="measure-head">
+            <span class="measure-title">3D Precision Measure</span>
+            <div class="measure-head-actions">
+                <button type="button" id="measure-clear-btn" class="measure-mini-btn">Clear</button>
+                <button type="button" id="measure-close-btn" class="measure-mini-btn" title="Close (Esc)">&times;</button>
+            </div>
+        </div>
+        <div class="measure-tabs">
+            <button type="button" class="measure-tab active" data-measure-mode="distance">Distance &amp; Grade</button>
+            <button type="button" class="measure-tab" data-measure-mode="area">Area (m&sup2;)</button>
+            <button type="button" class="measure-tab" data-measure-mode="probe">Elev / Slope Probe</button>
+        </div>
+        <div id="measure-readout" class="measure-readout"></div>
+    </div>
 
     <aside class="dock-panel hidden" id="bike-dock">
         <div class="dock-head"><span data-i18n="dockBike">Bike Lanes</span><button class="dock-close" data-close="bike-dock">x</button></div>
@@ -675,10 +700,12 @@
                 <label class="cad-field">
                     <span>Roof</span>
                     <select id="cad-bld-roof">
-                        <option value="Pyramid">Pyramid</option>
-                        <option value="Flat">Flat</option>
+                        <option value="Hip" selected>Hip</option>
                         <option value="Gable">Gable</option>
-                        <option value="Hip">Hip</option>
+                        <option value="Mansard">Mansard</option>
+                        <option value="Flat">Flat</option>
+                        <option value="Pyramid">Pyramid</option>
+                        <option value="Dome">Dome</option>
                     </select>
                 </label>
                 <label class="cad-field">
@@ -748,10 +775,12 @@
                         <option value="School">School</option>
                     </select>
                     <select id="cad-sel-roof" title="Roof type">
-                        <option value="Pyramid">Pyramid</option>
-                        <option value="Flat">Flat</option>
-                        <option value="Gable">Gable</option>
                         <option value="Hip">Hip</option>
+                        <option value="Gable">Gable</option>
+                        <option value="Mansard">Mansard</option>
+                        <option value="Flat">Flat</option>
+                        <option value="Pyramid">Pyramid</option>
+                        <option value="Dome">Dome</option>
                     </select>
                     <input type="color" id="cad-sel-color" class="cad-color-pick" title="Facade color">
                     <button type="button" id="cad-sel-rot15" class="cad-insp-btn" title="Rotate +15°">+15°</button>

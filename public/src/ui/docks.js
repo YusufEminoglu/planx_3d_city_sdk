@@ -31,6 +31,7 @@ import {
   renderUploadedModelsList, renderTreePoolList, renderModelTransformControls, renderMosqueCustomizationsList,
   renderTumulusCustomizationsList, initModelStudioListeners
 } from './model_studio.js';
+import { renderRoadGradeAnalyzer } from '../cad/road_grade_analyzer.js';
 import { globalGui } from './gui.js';
 
 export function renderBlockCategoryStyleDock() {
@@ -364,6 +365,9 @@ export function initDockUi() {
       renderModelTransformControls();
       renderMosqueCustomizationsList();
       renderTumulusCustomizationsList();
+    }
+    if (target.id === 'mobility-dock' && !target.classList.contains('hidden')) {
+      renderRoadGradeAnalyzer();
     }
   });
   document.getElementById('advanced-toggle')?.addEventListener('click', () => {

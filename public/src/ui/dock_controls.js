@@ -47,7 +47,7 @@ export function populateDockSelects() {
     facadeMode: FACADE_MODE_OPTIONS,
     hardscapeStyle: Object.keys(textureSets.hardscape),
     roadStyle: Object.keys(textureSets.road),
-    roadColorMode: ['Default', 'Amenity distance', 'Access / traffic'],
+    roadColorMode: ['Default', 'Longitudinal grade (%)', 'Amenity distance', 'Access / traffic'],
     roadPlatformProfile: ['Complete Street', 'Boulevard', 'Standard'],
     junctionStyle: ['Auto', 'Fillet', 'Roundabout', 'Raised Table'],
     assetTheme: Object.keys(assetThemePresets),

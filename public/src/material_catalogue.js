@@ -15,6 +15,10 @@
 
 /** Facade name -> look ('Dynamic:<style>' or an image under assets/). */
 export const FACADES = {
+  BeyogluStone: 'Dynamic:BeyogluStone',
+  GalataPlaster: 'Dynamic:GalataPlaster',
+  BankalarStone: 'Dynamic:BankalarStone',
+  OttomanTimber: 'Dynamic:OttomanTimber',
   Apartment: 'Dynamic:Apartment',
   MixedUse: 'Dynamic:MixedUse',
   Modern: 'Dynamic:Modern',

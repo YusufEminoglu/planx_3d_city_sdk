@@ -7,6 +7,7 @@ import { setToolkitOpen } from '../cad/urban_toolkit_ui.js';
 import { setAiStudioOpen } from '../cad/ai_agents_ui.js';
 import { setGisImportOpen } from '../cad/gis_import_ui.js';
 import { setProjectsOpen } from '../cad/projects_export_ui.js';
+import { setMeasureOpen } from '../cad/measure_tool.js';
 import { state } from '../core/state.js';
 
 let activeWorkspace = 'viewport';
@@ -15,6 +16,7 @@ function closeSidePanels() {
   setAiStudioOpen(false);
   setGisImportOpen(false);
   setProjectsOpen(false);
+  setMeasureOpen(false);
   document.querySelectorAll('.dock-panel').forEach((d) => d.classList.add('hidden'));
   document.getElementById('rail-more-menu')?.classList.add('hidden');
   document.getElementById('design-subbar')?.classList.add('hidden');
@@ -83,12 +85,14 @@ export function initCockpit() {
 
   // Design sub-switcher buttons (CAD Studio vs Urban Planner)
   document.getElementById('design-open-cad')?.addEventListener('click', () => {
+    setMeasureOpen(false);
     setPlannerOpen(false);
     setToolkitOpen(false);
     setCadOpen(true);
     setActiveTabButton('design');
   });
   document.getElementById('design-open-planner')?.addEventListener('click', () => {
+    setMeasureOpen(false);
     setCadOpen(false);
     setToolkitOpen(false);
     setPlannerOpen(true);

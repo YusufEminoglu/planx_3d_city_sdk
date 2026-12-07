@@ -133,11 +133,11 @@ export function roofGeometryFromTriangles(points, faces) {
   const uvs = [];
   const bb = new THREE.Box2();
   points.forEach((p) => bb.expandByPoint(new THREE.Vector2(p.x, p.z)));
-  const sx = Math.max(1e-6, bb.max.x - bb.min.x);
-  const sz = Math.max(1e-6, bb.max.y - bb.min.y);
+  // World-meter UV scaling (~4.2 m per tile) so roof tiles stay physically consistent across narrow & wide buildings
+  const tileScale = 1 / 4.2;
   const pushVertex = (p) => {
     verts.push(p.x, p.y, p.z);
-    uvs.push((p.x - bb.min.x) / sx, (p.z - bb.min.y) / sz);
+    uvs.push((p.x - bb.min.x) * tileScale, (p.z - bb.min.y) * tileScale);
   };
   faces.forEach((face) => {
     if (face.length === 3) {
@@ -161,12 +161,8 @@ export function roofGeometryFromTriangles(points, faces) {
 function skeletonRoofGeometry(eaveRing, roofHeight, gable) {
   const roof = skeletonRoof(eaveRing.map((p) => ({ x: p.x, y: p.z })), roofHeight, { gable });
   if (!roof) return null;
-  let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
-  for (const p of eaveRing) {
-    minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
-    minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z);
-  }
-  const uvScale = 1 / Math.max(1e-6, maxX - minX, maxZ - minZ);
+  // Real-world meter scale (~4.2 m per texture repeat) so Marseille clay tiles have crisp uniform physical size
+  const uvScale = 1 / 4.2;
   const pos = [];
   const uv = [];
   const va = new THREE.Vector3();
@@ -238,6 +234,89 @@ export function roofGeometryFor(shape, footprintPoints, roofShape, roofHeight) {
     center.y = rh;
     const faces = ring.map((a, i) => [a, ring[(i + 1) % ring.length], center]);
     roofGeo = roofGeometryFromTriangles(ring.concat([center]), faces);
+  } else if (safeShape === 'Dome') {
+    // Ottoman lead dome: low flat terrace apron + cylindrical drum + hemispherical dome
+    const center = polygonCentroid(ring);
+    let minDist = Infinity;
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i];
+      const b = ring[(i + 1) % ring.length];
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const len = Math.hypot(dx, dz) || 1;
+      const d = Math.abs((center.x - a.x) * dz - (center.z - a.z) * dx) / len;
+      if (d < minDist) minDist = d;
+    }
+    const radius = Math.max(2.0, Math.min(minDist * 0.88, 12.5));
+    const drumH = Math.max(0.7, rh * 0.28);
+    const domeH = Math.max(1.8, rh * 0.72);
+    const segs = 20;
+    const stacks = 8;
+    const verts = [];
+    const uvs = [];
+    const pushTri = (ax, ay, az, au, av, bx, by, bz, bu, bv, cx, cy, cz, cu, cv) => {
+      verts.push(ax, ay, az, bx, by, bz, cx, cy, cz);
+      uvs.push(au, av, bu, bv, cu, cv);
+    };
+    // Flat terrace deck covering footprint so no gaps show around circular drum
+    const flatDeck = new THREE.ShapeGeometry(shape);
+    flatDeck.rotateX(Math.PI / 2);
+    const dp = flatDeck.attributes.position;
+    const di = flatDeck.index;
+    const triCount = di ? di.count : dp.count;
+    for (let t = 0; t < triCount; t += 3) {
+      const i0 = di ? di.getX(t) : t;
+      const i1 = di ? di.getX(t + 1) : t + 1;
+      const i2 = di ? di.getX(t + 2) : t + 2;
+      pushTri(
+        dp.getX(i0), 0.05, dp.getZ(i0), 0.1, 0.1,
+        dp.getX(i1), 0.05, dp.getZ(i1), 0.9, 0.1,
+        dp.getX(i2), 0.05, dp.getZ(i2), 0.5, 0.9
+      );
+    }
+    flatDeck.dispose();
+    // Cylindrical drum
+    for (let s = 0; s < segs; s++) {
+      const a0 = (s / segs) * Math.PI * 2;
+      const a1 = ((s + 1) / segs) * Math.PI * 2;
+      const x0 = center.x + Math.cos(a0) * radius;
+      const z0 = center.z + Math.sin(a0) * radius;
+      const x1 = center.x + Math.cos(a1) * radius;
+      const z1 = center.z + Math.sin(a1) * radius;
+      const u0 = s / segs;
+      const u1 = (s + 1) / segs;
+      pushTri(x0, 0, z0, u0, 0, x1, 0, z1, u1, 0, x1, drumH, z1, u1, 0.25);
+      pushTri(x0, 0, z0, u0, 0, x1, drumH, z1, u1, 0.25, x0, drumH, z0, u0, 0.25);
+    }
+    // Hemispherical Ottoman dome
+    for (let k = 0; k < stacks; k++) {
+      const phi0 = (k / stacks) * (Math.PI * 0.5);
+      const phi1 = ((k + 1) / stacks) * (Math.PI * 0.5);
+      const r0 = Math.cos(phi0) * radius;
+      const y0 = drumH + Math.sin(phi0) * domeH;
+      const r1 = Math.cos(phi1) * radius;
+      const y1 = drumH + Math.sin(phi1) * domeH;
+      const v0 = 0.25 + (k / stacks) * 0.75;
+      const v1 = 0.25 + ((k + 1) / stacks) * 0.75;
+      for (let s = 0; s < segs; s++) {
+        const a0 = (s / segs) * Math.PI * 2;
+        const a1 = ((s + 1) / segs) * Math.PI * 2;
+        const u0 = s / segs;
+        const u1 = (s + 1) / segs;
+        const ax = center.x + Math.cos(a0) * r0, az = center.z + Math.sin(a0) * r0;
+        const bx = center.x + Math.cos(a1) * r0, bz = center.z + Math.sin(a1) * r0;
+        const cx = center.x + Math.cos(a1) * r1, cz = center.z + Math.sin(a1) * r1;
+        const dx = center.x + Math.cos(a0) * r1, dz = center.z + Math.sin(a0) * r1;
+        pushTri(ax, y0, az, u0, v0, bx, y0, bz, u1, v0, cx, y1, cz, u1, v1);
+        if (k < stacks - 1) {
+          pushTri(ax, y0, az, u0, v0, cx, y1, cz, u1, v1, dx, y1, dz, u0, v1);
+        }
+      }
+    }
+    roofGeo = new THREE.BufferGeometry();
+    roofGeo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+    roofGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    roofGeo.computeVertexNormals();
   } else {
     // Footprint-following roofs (like Pyramid): eaves are the real polygon edges,
     // not a bounding box. Orientation/ridge axis comes from the OBB; the eave is
@@ -276,7 +355,51 @@ export function roofGeometryFor(shape, footprintPoints, roofShape, roofHeight) {
       t = aHalf; aHalf = bHalf; bHalf = t;
     }
 
-    if (safeShape === 'Shed') {
+    if (safeShape === 'Mansard') {
+      // Classic 19th-century Pera / Beyoglu / Bankalar Caddesi steep mansard skirt + flat top deck
+      const insetDist = Math.max(0.75, Math.min(1.65, Math.min(aHalf, bHalf) * 0.28));
+      const topPts2D = tryInsetRing2D(eaveRing.map((p) => [p.x, p.z]), insetDist);
+      if (topPts2D && topPts2D.length === eaveRing.length) {
+        const uvScale = 1 / 4.2;
+        const pos = [];
+        const uv = [];
+        const pushTri = (a, b, c, ua, va, ub, vb, uc, vc) => {
+          pos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+          uv.push(ua, va, ub, vb, uc, vc);
+        };
+        const top3 = topPts2D.map((p) => new THREE.Vector3(p.x, rh, p.y));
+        const slopeLen = Math.hypot(insetDist, rh);
+        // Steep mansard skirt faces
+        for (let i = 0; i < eaveRing.length; i++) {
+          const j = (i + 1) % eaveRing.length;
+          const a0 = new THREE.Vector3(eaveRing[i].x, 0, eaveRing[i].z);
+          const b0 = new THREE.Vector3(eaveRing[j].x, 0, eaveRing[j].z);
+          const a1 = top3[i];
+          const b1 = top3[j];
+          const edgeLen = Math.hypot(b0.x - a0.x, b0.z - a0.z) || 1;
+          pushTri(a0, b0, b1, 0, 0, edgeLen * uvScale, 0, edgeLen * uvScale, slopeLen * uvScale);
+          pushTri(a0, b1, a1, 0, 0, edgeLen * uvScale, slopeLen * uvScale, 0, slopeLen * uvScale);
+        }
+        // Flat top crown deck
+        const contour = topPts2D.map((p) => new THREE.Vector2(p.x, p.y));
+        if (THREE.ShapeUtils.isClockWise(contour)) contour.reverse();
+        const deckPts = contour.map((p) => new THREE.Vector3(p.x, rh, p.y));
+        try {
+          for (const [i0, i1, i2] of THREE.ShapeUtils.triangulateShape(contour, [])) {
+            const p0 = deckPts[i0], p1 = deckPts[i1], p2 = deckPts[i2];
+            pushTri(p0, p2, p1, p0.x * uvScale, p0.z * uvScale, p2.x * uvScale, p2.z * uvScale, p1.x * uvScale, p1.z * uvScale);
+          }
+        } catch {
+          // Ignore degenerate crown deck
+        }
+        roofGeo = new THREE.BufferGeometry();
+        roofGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        roofGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+        roofGeo.computeVertexNormals();
+      } else {
+        roofGeo = skeletonRoofGeometry(eaveRing, rh * 0.8, false) || new THREE.ShapeGeometry(shape).rotateX(Math.PI / 2);
+      }
+    } else if (safeShape === 'Shed') {
       // Single tilted plane over the real footprint (low at -b, high at +b),
       // plus vertical skirt faces so the raised sides are not left open.
       const span = Math.max(0.1, 2 * bHalf);
@@ -492,7 +615,9 @@ export const MASSING_MODE_MAP = {
 
 /**
  * Resolve a building's volumetric massing mode from explicit setting/property
- * or automatically from building typology (levels, footprint area, function).
+ * or realistic urban typology. Historic and standard urban blocks rise cleanly
+ * straight from their real footprint ('extrude+roof'); stepped/podium/penthouse
+ * setbacks are reserved strictly for genuine high-rises and rare top-floor terraces.
  */
 export function resolveBuildingMassing(requestedMode, opts = {}) {
   const raw = String(requestedMode || 'Auto Smart Massing').trim();
@@ -505,13 +630,15 @@ export function resolveBuildingMassing(requestedMode, opts = {}) {
   const hasHoles = Boolean(opts.hasHoles);
   const seed = Math.abs(Math.round(Number(opts.seed) || 0));
 
-  if (levels <= 1) return 'extrude+roof';
-  if (levels >= 9) return 'stepped';
-  if (footprintArea >= 520 && !hasHoles && levels >= 3 && levels <= 8) return 'courtyard';
-  const isCivicOrCommercial = /commercial|office|mixed|retail|civic|public|education|health|hotel/.test(fn);
-  if (levels >= 4 && (isCivicOrCommercial || footprintArea >= 360)) return 'podium';
-  if (levels >= 5) return (seed % 2 === 0) ? 'penthouse' : 'cantilever';
-  if (levels >= 3 && footprintArea >= 240 && (seed % 3 === 0)) return 'penthouse';
+  // Real OSM multipolygon courtyards already have true holes; never punch synthetic ones
+  if (hasHoles || levels <= 5) return 'extrude+roof';
+  // Only genuine high-rise towers (>= 13 stories) get stepped massing
+  if (levels >= 13 && footprintArea >= 350) return 'stepped';
+  // Tall modern commercial/office towers (>= 10 stories) may have a podium
+  const isModernTower = /commercial|office|hotel/.test(fn);
+  if (levels >= 10 && isModernTower && footprintArea >= 420) return 'podium';
+  // Rare Istanbul top-floor recessed terrace (teras kati) on ~8% of 6-9 story buildings
+  if (levels >= 6 && levels <= 9 && footprintArea >= 240 && (seed % 12 === 0)) return 'penthouse';
   return 'extrude+roof';
 }
 
@@ -1020,20 +1147,25 @@ export function buildBuildingBuckets(specs, looks) {
       }
     }
 
-    // Floor slabs: a thin ledge at every floor line, following the volume
-    // it belongs to (never across a terrace or a recessed ground floor).
+    // Architectural cornices: crisp stone belt course above ground floor + crown cornice
+    // beneath the roofline (instead of wrapping heavy concrete slabs around every floor).
     if (spec.ledges && spec.levels > 1 && L.slab) {
-      const slabGeoms = new Map();
-      for (let i = 1; i < spec.levels; i++) {
-        const y = i * spec.floorHeight;
-        const ti = tiers.findIndex((t) => y > t.from + 0.3 && y < t.to - 0.3);
-        if (ti < 0 || tiers[ti].recessed) continue;
-        if (!slabGeoms.has(ti)) {
-          const outline = insetShapeFromRings(tiers[ti].rings, -spec.ledges.projection);
-          slabGeoms.set(ti, outline ? extrudeUp(outline, SLAB_THICKNESS) : null);
+      const topTier = tiers.find((t) => t.top) || tiers[tiers.length - 1];
+      const baseTier = tiers[0];
+      const proj = Math.max(0.05, Math.min(0.18, Number(spec.ledges.projection) || 0.10));
+      // 1. Ground-floor stone string course / frieze
+      if (baseTier && !baseTier.recessed && spec.height > spec.floorHeight + 0.8) {
+        const beltOutline = insetShapeFromRings(baseTier.rings, -proj * 0.72);
+        if (beltOutline) {
+          addWhole(L.slab, extrudeUp(beltOutline, SLAB_THICKNESS * 1.1), baseY + spec.floorHeight - SLAB_THICKNESS * 0.5, spec, glow);
         }
-        const geom = slabGeoms.get(ti);
-        if (geom) addWhole(L.slab, geom, baseY + y - SLAB_THICKNESS / 2, spec, glow);
+      }
+      // 2. Roofline classical eaves cornice (anchors roof cleanly onto the walls)
+      if (topTier) {
+        const crownOutline = insetShapeFromRings(topTier.rings, -proj * 1.15);
+        if (crownOutline) {
+          addWhole(L.slab, extrudeUp(crownOutline, SLAB_THICKNESS * 1.45), baseY + topTier.to - SLAB_THICKNESS * 1.35, spec, glow);
+        }
       }
     }
 
@@ -1042,7 +1174,7 @@ export function buildBuildingBuckets(specs, looks) {
       // Parapets around terraces and flat roofs.
       for (const t of tiers) {
         if (!(t.terrace || (t.top && flatTop))) continue;
-        const parapet = parapetGeometry(t.rings[0], t.top ? 0.75 : 1.0);
+        const parapet = parapetGeometry(t.rings[0], t.top ? 0.85 : 1.0, 0.28);
         if (parapet) addWhole(L.trim, parapet, baseY + t.to, spec, glow);
       }
       // Rooftop plant on flat roofs: stair core, air handling, water tanks
@@ -1052,15 +1184,21 @@ export function buildBuildingBuckets(specs, looks) {
         for (const item of rooftopPlant(topTier.rings[0], spec)) addWhole(L.plant, item.geo, baseY + topTier.to, spec, glow, { color: item.color });
       }
     }
-    // Base course: a slightly proud stone plinth at street level.
-    if (L.plinth && !(tiers[0]?.recessed)) {
-      const plinthShape = insetShapeFromRings(spec.rings, -0.06);
-      if (plinthShape) addWhole(L.plinth, extrudeUp(plinthShape, Math.min(0.85, spec.height * 0.3)), baseY - 0.05, spec, glow);
+    // Base course & sloped-terrain foundation plinth: extends below the lowest
+    // footprint DEM corner so no downhill building corner ever floats on hills.
+    if (L.plinth) {
+      const fDepth = Math.max(0.15, Number(spec.foundationDepth) || 0.45);
+      const proudStreetPlinth = spec.showStreetPlinth !== false && !(tiers[0]?.recessed);
+      const aboveBase = proudStreetPlinth ? Math.min(0.85, spec.height * 0.3) : 0.06;
+      const plinthShape = insetShapeFromRings(spec.rings, proudStreetPlinth ? -0.06 : 0.0);
+      if (plinthShape && (proudStreetPlinth || fDepth > 0.35)) {
+        addWhole(L.plinth, extrudeUp(plinthShape, fDepth + aboveBase), baseY - fDepth, spec, glow);
+      }
     }
 
     if (mode !== 'extrude' && spec.roof) {
       const roofGeo = roofGeometryFor(topShape, topFootprint, spec.roof.shape, spec.roof.height);
-      addWhole(L.roof, roofGeo, topY + 0.04, spec, glow);
+      addWhole(L.roof, roofGeo, topY + 0.015, spec, glow);
     }
   }
 

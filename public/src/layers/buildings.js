@@ -19,7 +19,34 @@ import {
 import { textureFromSet, metersToLocal, buildingLevels, isRasterTextureMode } from '../core/data.js';
 import { clearGroup, isSceneBuildStale, layerBuildTimings } from '../core/scene_util.js';
 import { terrainLocalYAt } from '../terrain/terrain.js';
-import { buildArchitecturalDetails } from './architecture_detail.js';
+import { buildArchitecturalDetails, isGalataTowerFeature, isMosqueFeature } from './architecture_detail.js';
+
+// Authentic Istanbul / Beyoglu / Galata warm architectural facade palette
+const ISTANBUL_FACADE_PALETTE = [
+  '#e7dcc8', // Warm Kufeki limestone cream
+  '#dfd2bc', // Classic Beyoglu stone beige
+  '#d8b895', // Warm Levantine ochre
+  '#cfa48e', // Dusty Pera terracotta-rose
+  '#e3cfa8', // Karakoy sunlit mustard-sand
+  '#d2ccb9', // Weathered stone putty
+  '#c7ccb9', // Soft Mediterranean sage plaster
+  '#e8e1d3', // Aged ivory lime stucco
+  '#c6a892', // Muted antique peach-sienna
+  '#bac4c9', // Pale Bosphorus slate-blue plaster
+  '#d8c3a5', // Warm sandstone
+  '#c9b399', // Heritage taupe stone
+  '#dfb796', // Warm apricot stucco
+  '#b8927c'  // Aged Galata brick-rose
+];
+
+const ISTANBUL_CLAY_ROOF_TINTS = [
+  '#f0d6c2', // Sunlit warm terracotta
+  '#e3bfa6', // Classic Marseille clay
+  '#d2a88c', // Weathered burnt sienna
+  '#e8ccb0', // Ochre-blended clay tile
+  '#c89c84', // Aged deep terracotta-umber
+  '#dcb69a'  // Warm Anatolian clay
+];
 
 export function estimateBuildingFeatureMetrics(feature) {
   const props = feature?.properties || {};
@@ -63,6 +90,18 @@ export function buildingBaseYForOuterRing(outer) {
   const mid = valid[Math.floor(valid.length / 2)];
   const high = valid[Math.max(0, Math.ceil(valid.length * 0.72) - 1)];
   return Math.max(mid, high - 0.35) + groundOffset;
+}
+
+export function buildingFoundationDepthForOuterRing(outer, baseY) {
+  let minDem = Infinity;
+  for (const coord of outer || []) {
+    if (!coord || coord.length < 2) continue;
+    const [x, z] = metersToLocal(coord[0], coord[1]);
+    const y = terrainLocalYAt(x, z);
+    if (Number.isFinite(y) && y < minDem) minDem = y;
+  }
+  if (!Number.isFinite(minDem)) return 0.45;
+  return Math.max(0.45, Math.min(18.0, (baseY - minDem) + 0.85));
 }
 
 export function buildingHeightFromProps(props, levels, floorHeight = settings.floorHeight) {
@@ -149,7 +188,7 @@ export async function buildBuildingLayer(buildingsFc, buildToken = state.sceneBu
     const layout = facadeLayout(key, tex);
     return {
       id: lookFor(`wall|${texId(tex)}`, () => {
-        const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.72, side: THREE.DoubleSide });
+        const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.84, metalness: 0.03, side: THREE.DoubleSide });
         if (layout.grid) mat.userData.planxWindowGrid = layout.grid;
         return mat;
       }, { kind: 'wall', ...solid }),
@@ -158,20 +197,29 @@ export async function buildBuildingLayer(buildingsFc, buildToken = state.sceneBu
     };
   };
   const capLook = (tex, color) => ({
-    id: lookFor(`cap|${texId(tex)}`, () => new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, side: THREE.DoubleSide }), { kind: 'other', ...solid }),
+    id: lookFor(`cap|${texId(tex)}`, () => new THREE.MeshStandardMaterial({ map: tex, roughness: 0.86, side: THREE.DoubleSide }), { kind: 'other', ...solid }),
     color: linear(color),
     uv: uvTransform(tex)
   });
-  const roofLook = (tex, color) => ({
-    id: lookFor(`roof|${texId(tex)}`, () => new THREE.MeshStandardMaterial({
-      map: tex, roughness: 0.85, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
-    }), { kind: 'other', castShadow: true, receiveShadow: false, renderOrder: 36 }),
-    color: linear(color),
-    uv: uvTransform(tex)
-  });
+  const roofLook = (tex, color, roofKey = '') => {
+    const isMetallic = roofKey === 'Lead' || roofKey === 'Copper' || roofKey === 'MetalSeam';
+    return {
+      id: lookFor(`roof|${texId(tex)}|${isMetallic ? 'm' : 'd'}`, () => new THREE.MeshStandardMaterial({
+        map: tex,
+        roughness: isMetallic ? 0.44 : 0.78,
+        metalness: isMetallic ? 0.48 : 0.04,
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2
+      }), { kind: 'other', castShadow: true, receiveShadow: true, renderOrder: 36 }),
+      color: linear(color),
+      uv: uvTransform(tex)
+    };
+  };
   const slabLook = {
-    id: lookFor('slab', () => new THREE.MeshStandardMaterial({ roughness: 0.85, side: THREE.DoubleSide }), { kind: 'slab', ...solid }),
-    color: linear(0xe2e8f0),
+    id: lookFor('slab', () => new THREE.MeshStandardMaterial({ roughness: 0.84, metalness: 0.02, side: THREE.DoubleSide }), { kind: 'slab', ...solid }),
+    color: linear(0xdfd5c2),
     uv: null
   };
   // Untextured details: parapets in the wall colour, a stone plinth and
@@ -203,6 +251,7 @@ export async function buildBuildingLayer(buildingsFc, buildToken = state.sceneBu
   const globalBuildingMode = settings.buildingMode || 'Auto Smart Massing';
   const specs = [];
   const records = [];
+  const roofMetaByFeature = new Map();
   state.buildingFootprints = [];
 
   for (let fi = 0; fi < buildingsFc.features.length; fi++) {
@@ -246,6 +295,7 @@ export async function buildBuildingLayer(buildingsFc, buildToken = state.sceneBu
       cz /= rings[0].length;
 
       const baseY = buildingBaseYForOuterRing(outer);
+      const foundationDepth = buildingFoundationDepthForOuterRing(outer, baseY);
       const footprintArea = parseNumberProp(props, ['footprint_area', 'aream2'], polygonAreaGeo(outer));
       const floorArea = parseNumberProp(props, namesWithMapping('building_floor_area_field', ['floor_area', 'gross_area']), footprintArea * levels);
       const dwellings = parseNumberProp(props, namesWithMapping('building_dwelling_field', ['dwelling', 'dwellings']), Math.max(1, Math.round(floorArea / 115)));
@@ -271,12 +321,20 @@ export async function buildBuildingLayer(buildingsFc, buildToken = state.sceneBu
         planx_calc_vehicles: vehicles,
         planx_calc_massing: mode
       });
+
+      // Galata Tower is rendered by the bespoke 12-part composite 3D landmark builder in architecture_detail.js
+      if (isGalataTowerFeature(props)) {
+        continue;
+      }
+
       const spec = {
         rid,
         tile: `${Math.floor(cx / BUILDING_TILE_SIZE)}:${Math.floor(cz / BUILDING_TILE_SIZE)}`,
         centre: [cx, cz],
         rings,
         baseY,
+        foundationDepth,
+        showStreetPlinth: settings.showRoofDetails !== false,
         mode
       };
 
@@ -286,41 +344,108 @@ export async function buildBuildingLayer(buildingsFc, buildToken = state.sceneBu
         continue;
       }
 
-      const facadeTex = await facadeTexture(featureFacade);
+      const isMosque = isMosqueFeature(props);
+      const effectiveFacade = isMosque ? 'Civic' : featureFacade;
+      const facadeTex = await facadeTexture(effectiveFacade);
       if (isSceneBuildStale(buildToken)) return;
-      const dynamicStyle = DYNAMIC_FACADE_STYLES[dynamicStyleOfToken(textureSets.facade[featureFacade])];
-      if (!roofTextureCache[featureRoofTexture]) {
-        roofTextureCache[featureRoofTexture] = createRoofPresetTexture(featureRoofTexture);
+      const dynamicStyle = DYNAMIC_FACADE_STYLES[dynamicStyleOfToken(textureSets.facade[effectiveFacade])];
+
+      // Compute footprint short half-span so pitched roof heights follow natural 22-26 deg Istanbul pitch
+      let minLx = Infinity, maxLx = -Infinity, minLz = Infinity, maxLz = -Infinity;
+      for (const [rx, rz] of rings[0]) {
+        if (rx < minLx) minLx = rx;
+        if (rx > maxLx) maxLx = rx;
+        if (rz < minLz) minLz = rz;
+        if (rz > maxLz) maxLz = rz;
       }
-      const featureRoofTex = roofTextureCache[featureRoofTexture];
+      const shortHalf = Math.max(2.2, Math.min(maxLx - minLx, maxLz - minLz) * 0.5);
+      const hasCourtyard = rings.length > 1;
+      const explicitRoofShape = propFirst(props, ['planx_roof_shape', 'roof_shape']);
+      const explicitRoofTex = propFirst(props, ['planx_roof_texture', 'roof_texture']);
+
+      // Authentic Istanbul skyline mix: Ottoman Lead Domes on mosques, Pera/Bankalar Mansards,
+      // weathered Marseille ClayTile Hip & Gable roofs, and classic Istanbul Flat parapet rooftop terraces.
+      let resolvedRoofTexKey = featureRoofTexture;
+      let resolvedRoofShape = featureRoofShape;
+      let resolvedRoofHeight = featureRoofHeight;
+      if (isMosque) {
+        resolvedRoofTexKey = 'Lead';
+        resolvedRoofShape = 'Dome';
+        resolvedRoofHeight = Math.max(3.6, Math.min(6.2, shortHalf * 0.65));
+      } else if (!explicitRoofShape && settings.facadeMode !== 'Function styles') {
+        const rh = Math.abs(Math.sin(rid * 47.17 + 2.3) * 43758.5453) % 1;
+        if (hasCourtyard || levels >= 8 || footprintArea >= 700) {
+          // Complex courtyard blocks & tall modern buildings wear crisp Istanbul parapet terraces
+          resolvedRoofShape = 'Flat';
+          resolvedRoofTexKey = explicitRoofTex ? resolvedRoofTexKey : 'Gravel';
+          resolvedRoofHeight = 0.0;
+        } else if ((effectiveFacade === 'BankalarStone' || effectiveFacade === 'Civic' || effectiveFacade === 'BeyogluStone') && levels >= 4 && rh < 0.24) {
+          // 19th-century Pera / Bankalar Caddesi sloped lead or slate mansard attic
+          resolvedRoofShape = 'Mansard';
+          resolvedRoofTexKey = explicitRoofTex ? resolvedRoofTexKey : (rh < 0.13 ? 'Lead' : 'Slate');
+          resolvedRoofHeight = Math.max(1.9, Math.min(3.0, shortHalf * 0.44));
+        } else if (rh < 0.48) {
+          // Classic Istanbul weathered terracotta Marseille hip roof
+          resolvedRoofShape = 'Hip';
+          resolvedRoofTexKey = explicitRoofTex ? resolvedRoofTexKey : 'ClayTile';
+          resolvedRoofHeight = Math.max(1.15, Math.min(3.2, shortHalf * 0.40));
+        } else if (rh < 0.68) {
+          // Historic Galata terracotta gable roof
+          resolvedRoofShape = 'Gable';
+          resolvedRoofTexKey = explicitRoofTex ? resolvedRoofTexKey : 'ClayTile';
+          resolvedRoofHeight = Math.max(1.25, Math.min(3.3, shortHalf * 0.43));
+        } else if (rh < 0.92) {
+          // Iconic Istanbul flat rooftop terrace with perimeter plaster parapet
+          resolvedRoofShape = 'Flat';
+          resolvedRoofTexKey = explicitRoofTex ? resolvedRoofTexKey : 'Gravel';
+          resolvedRoofHeight = 0.0;
+        } else {
+          resolvedRoofShape = 'Hip';
+          resolvedRoofTexKey = explicitRoofTex ? resolvedRoofTexKey : 'Slate';
+          resolvedRoofHeight = Math.max(1.2, Math.min(2.8, shortHalf * 0.38));
+        }
+      } else if (resolvedRoofShape !== 'Flat' && resolvedRoofShape !== 'Dome') {
+        resolvedRoofHeight = Math.max(1.1, Math.min(3.4, shortHalf * 0.41));
+      }
+      roofMetaByFeature.set(fi, { shape: resolvedRoofShape, height: resolvedRoofHeight, texture: resolvedRoofTexKey });
+
+      if (!roofTextureCache[resolvedRoofTexKey]) {
+        roofTextureCache[resolvedRoofTexKey] = createRoofPresetTexture(resolvedRoofTexKey);
+      }
+      const featureRoofTex = roofTextureCache[resolvedRoofTexKey];
       const podiumHeight = (levels > 2 && featureSetback > 0) ? featureFloorHeight : 0;
       const hasRoof = mode !== 'extrude';
 
-      // Neighbours of one function are not painted from one bucket: vary the
-      // shade a little per building (unless its colour is given explicitly).
-      const wallColor = explicitColor ? featureColor : jitterColor(featureColor, rid);
+      // Rich Istanbul architectural palette variety per building (unless an explicit color is set)
+      const paletteSeed = Math.floor(Math.abs(Math.sin(rid * 19.31 + 5.7) * 43758.5453)) % ISTANBUL_FACADE_PALETTE.length;
+      const basePaletteColor = explicitColor
+        ? featureColor
+        : (isMosque ? '#e8e0cf' : mixHex(ISTANBUL_FACADE_PALETTE[paletteSeed], featureColor, 0.22));
+      const wallColor = explicitColor ? featureColor : jitterColor(basePaletteColor, rid);
+      const roofTint = resolvedRoofTexKey === 'ClayTile'
+        ? ISTANBUL_CLAY_ROOF_TINTS[rid % ISTANBUL_CLAY_ROOF_TINTS.length]
+        : (resolvedRoofTexKey === 'Lead' ? '#c5ced6' : (resolvedRoofTexKey === 'Gravel' ? '#d4cbb9' : featureRoofColor));
+
       spec.height = height;
       spec.levels = levels;
-      // Bay width: the style's, scaled by the facade scale setting.
-      spec.bay = (dynamicStyle?.bay || 3.1) * Math.max(0.6, Math.min(1.6, featureFacadeScale / FACADE_TEXTURE_SCALE_MULTIPLIER));
-      spec.solar = levels <= 10 && /resid|house|apart|dwell/i.test(fn);
+      spec.bay = (dynamicStyle?.bay || 2.9) * Math.max(0.6, Math.min(1.6, featureFacadeScale / FACADE_TEXTURE_SCALE_MULTIPLIER));
+      spec.solar = false; // Handled cleanly only for flat-roofed buildings in architecture_detail.js
       spec.floorHeight = featureFloorHeight;
       spec.podiumHeight = podiumHeight;
       spec.setback = featureSetback;
-      spec.ledges = settings.showLedges ? { projection: settings.ledgeProjection } : null;
-      spec.roof = hasRoof ? { shape: featureRoofShape, height: featureRoofHeight } : null;
+      spec.ledges = settings.showLedges ? { projection: Math.min(0.14, settings.ledgeProjection || 0.11) } : null;
+      spec.roof = hasRoof ? { shape: resolvedRoofShape, height: resolvedRoofHeight } : null;
       spec.looks = {
-        wall: wallLook(featureFacade, facadeTex, wallColor),
-        // Terraces and flat roof decks (caps) are gravel; the roof keeps its texture.
-        cap: (mode === 'extrude+roof' && podiumHeight === 0) ? null : capLook(terraceTex, '#a9a69d'),
-        roof: hasRoof ? roofLook(featureRoofTex, featureRoofColor) : null,
+        wall: wallLook(effectiveFacade, facadeTex, wallColor),
+        cap: (mode === 'extrude+roof' && podiumHeight === 0) ? null : capLook(terraceTex, '#b8b0a1'),
+        roof: hasRoof ? roofLook(featureRoofTex, roofTint, resolvedRoofTexKey) : null,
         slab: slabLook,
-        trim: settings.showRoofDetails !== false ? trimLook(mixHex(wallColor, '#e7e2d8', 0.35)) : null,
-        plinth: settings.showRoofDetails !== false ? plinthLook(mixHex(wallColor, '#4f4b46', 0.7)) : null,
-        plant: settings.showRoofDetails !== false ? plantLook : null
+        trim: settings.showRoofDetails !== false ? trimLook(mixHex(wallColor, '#eee7d8', 0.45)) : null,
+        plinth: plinthLook(mixHex(wallColor, '#5a534a', 0.65)),
+        plant: settings.showRoofDetails !== false && resolvedRoofShape === 'Flat' ? plantLook : null
       };
       if (podiumHeight > 0 || mode === 'podium' || mode === 'stepped' || mode === 'cantilever' || mode === 'penthouse') {
-        let podiumFacade = featureFacade;
+        let podiumFacade = effectiveFacade;
         if (settings.showStorefronts) podiumFacade = resolveFacadeForLevels(selectedFacade, 1);
         const podiumFacadeTex = (await facadeTexture(podiumFacade)) || facadeTex;
         spec.looks.podiumWall = wallLook(podiumFacade, podiumFacadeTex, wallColor);
@@ -339,7 +464,7 @@ export async function buildBuildingLayer(buildingsFc, buildToken = state.sceneBu
     state.hoveredBuilding = null;
     setHoveredBuildingId(-1);
     addBuildingBuckets(buildingGroup, buckets, looks, records, { isNight: (state.solar.elevationDeg ?? 30) < -3 });
-    buildArchitecturalDetails(buildingsFc, buildingGroup);
+    buildArchitecturalDetails(buildingsFc, buildingGroup, roofMetaByFeature);
   }
   // Templates were cloned into the shared materials; their textures stay.
   for (const look of looks) look.material.dispose();

@@ -45,6 +45,8 @@ import { initUrbanToolkit } from './cad/urban_toolkit_ui.js';
 import { initAiAgentsStudio } from './cad/ai_agents_ui.js';
 import { initGisImporter } from './cad/gis_import_ui.js';
 import { initProjectsAndExports } from './cad/projects_export_ui.js';
+import { initRoadGradeAnalyzer, renderRoadGradeAnalyzer } from './cad/road_grade_analyzer.js';
+import { initMeasureTool } from './cad/measure_tool.js';
 import { initCockpit } from './ui/cockpit.js';
 
 let _pendingPixelRatio = null;
@@ -705,6 +707,7 @@ setSceneBuildHooks({
     renderFunctionStyleDock();
     renderMosqueCustomizationsList();
     renderTumulusCustomizationsList();
+    renderRoadGradeAnalyzer();
   },
   applyInitialView: () => applyView(viewFromHash(location.hash))
 });
@@ -836,4 +839,6 @@ initUrbanToolkit();
 initAiAgentsStudio();
 initGisImporter();
 initProjectsAndExports();
+initRoadGradeAnalyzer();
+initMeasureTool();
 initCockpit();

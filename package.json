@@ -8,7 +8,7 @@
     "dev": "node server.js",
     "build": "node sample-generator.js",
     "start": "node server.js",
-    "lint": "node --check server.js && node --check sample-generator.js && node --check server/agents.js && node --check server/gis.js && node --check server/projects.js"
+    "lint": "node --check server.js && node --check sample-generator.js && node --check server/agents.js && node --check server/dem.js && node --check server/gis.js && node --check server/projects.js"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",

@@ -4,7 +4,7 @@
 // recipes. Plain data, shared by the viewer's layers and its style panels.
 import { FACADES, ROOFS, ROOF_LABELS, surfacesFor } from './material_catalogue.js';
 
-export const ROOF_SHAPE_OPTIONS = ['Flat', 'Pyramid', 'Hip', 'Gable', 'Shed'];
+export const ROOF_SHAPE_OPTIONS = ['Flat', 'Pyramid', 'Hip', 'Gable', 'Mansard', 'Shed', 'Dome'];
 
 export const BUILDING_MODE_OPTIONS = [
   'Auto Smart Massing',
@@ -56,8 +56,8 @@ export const assetThemePresets = {
     benches: ['Wood Plank', 'Concrete Slab', 'Curved Metal', 'Slim Urban'],
     bins: ['Square Box', 'Dual Recycle', 'Cylinder', 'Compact'],
     busstops: ['Glass Shelter', 'Minimal Canopy', 'Steel Canopy'],
-    facades: ['ApartmentTextureA', 'ApartmentTextureB', 'ApartmentTextureC', 'ApartmentTextureD', 'ApartmentTextureE', 'ApartmentTextureF', 'Brick', 'Modern'],
-    roofs: ['ClayTile', 'MetalSeam'],
+    facades: ['BeyogluStone', 'GalataPlaster', 'BankalarStone', 'OttomanTimber', 'Heritage', 'Brick'],
+    roofs: ['ClayTile', 'Lead', 'Slate'],
     paving: ['Asphalt', 'GraniteSlab', 'ConcreteSlab']
   },
   Mediterranean: {

@@ -382,99 +382,142 @@ export function createSoftNoiseTexture() {
 export function createRoofPresetTexture(roofName) {
   // Catalogue name (or a legacy one) -> recipe.
   const name = catalogueName('roof', roofName) || 'ClayTile';
+  const size = 512;
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
+  c.width = size;
+  c.height = size;
   const ctx = c.getContext('2d');
   const bg = {
-    ClayTile: '#a8442a', Slate: '#3d4a5c', Shingle: '#2d3340', MetalSeam: '#506070', Green: '#587642',
-    Solar: '#26364c', Copper: '#437c6c', Gravel: '#8b8982', Lead: '#4a525d'
-  }[name] || '#a8442a';
+    ClayTile: '#9e472c', Slate: '#3d4754', Shingle: '#2f3540', MetalSeam: '#52606e', Green: '#587642',
+    Solar: '#26364c', Copper: '#457a6b', Gravel: '#8b8982', Lead: '#57606b'
+  }[name] || '#9e472c';
   ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillRect(0, 0, size, size);
 
   if (name === 'ClayTile') {
-    // Clay barrel tiles: warm red-orange rows with vertical channels
-    ctx.fillStyle = '#a8442a';
-    ctx.fillRect(0, 0, 256, 256);
-    const colW = 24, rowH = 22;
-    for (let row = 0; row * rowH < 280; row++) {
-      for (let col = 0; col * colW < 280; col++) {
-        const x = col * colW + (row % 2) * 3;
+    // Authentic weathered Istanbul Marseille / Alaturka terracotta clay barrel tiles
+    ctx.fillStyle = '#6f2e1b';
+    ctx.fillRect(0, 0, size, size);
+    const colW = 28;
+    const rowH = 30;
+    let seed = 1337;
+    const rnd = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    for (let row = -1; row * rowH < size + rowH; row++) {
+      for (let col = -1; col * colW < size + colW; col++) {
+        const x = col * colW + (row % 2) * 2;
         const y = row * rowH;
+        const t = rnd();
+        const darkTile = rnd() > 0.80;
+        const rBase = Math.round(154 + t * 50 - (darkTile ? 28 : 0));
+        const gBase = Math.round(68 + t * 32 - (darkTile ? 16 : 0));
+        const bBase = Math.round(40 + t * 20 - (darkTile ? 10 : 0));
+        const rHi = Math.min(240, rBase + 34);
+        const gHi = Math.min(182, gBase + 26);
+        const bHi = Math.min(132, bBase + 18);
+        const rLo = Math.max(44, rBase - 46);
+        const gLo = Math.max(22, gBase - 26);
+        const bLo = Math.max(14, bBase - 18);
+
         const grad = ctx.createLinearGradient(x, y, x + colW, y);
-        grad.addColorStop(0, '#7d2f1a');
-        grad.addColorStop(0.35, '#c45535');
-        grad.addColorStop(0.65, '#d46543');
-        grad.addColorStop(1, '#6e2816');
+        grad.addColorStop(0.0, `rgb(${rLo},${gLo},${bLo})`);
+        grad.addColorStop(0.28, `rgb(${rBase},${gBase},${bBase})`);
+        grad.addColorStop(0.55, `rgb(${rHi},${gHi},${bHi})`);
+        grad.addColorStop(0.84, `rgb(${rBase},${gBase},${bBase})`);
+        grad.addColorStop(1.0, `rgb(${rLo},${gLo},${bLo})`);
         ctx.fillStyle = grad;
         ctx.fillRect(x + 1, y + 1, colW - 2, rowH - 2);
-        ctx.strokeStyle = 'rgba(55,18,8,0.55)';
-        ctx.lineWidth = 1.2;
+
+        const lipGrad = ctx.createLinearGradient(x, y + rowH - 7, x, y + rowH + 2);
+        lipGrad.addColorStop(0, 'rgba(38,14,6,0)');
+        lipGrad.addColorStop(1, 'rgba(32,11,5,0.68)');
+        ctx.fillStyle = lipGrad;
+        ctx.fillRect(x, y + rowH - 7, colW, 9);
+
+        ctx.strokeStyle = 'rgba(42,14,6,0.58)';
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.arc(x + colW / 2, y + rowH - 1, colW / 2 - 2, 0.15 * Math.PI, 0.85 * Math.PI);
+        ctx.arc(x + colW * 0.5, y + rowH - 3, colW * 0.44, 0.12 * Math.PI, 0.88 * Math.PI);
         ctx.stroke();
       }
     }
-  } else if (name === 'Copper') {
-    ctx.fillStyle = '#437c6c';
-    ctx.fillRect(0, 0, 256, 256);
-    for (let x = 0; x < 256; x += 20) {
-      const grad = ctx.createLinearGradient(x, 0, x + 18, 0);
-      grad.addColorStop(0, 'rgba(30,68,58,0.55)');
-      grad.addColorStop(0.5, 'rgba(110,185,162,0.32)');
-      grad.addColorStop(1, 'rgba(24,54,46,0.55)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(x, 0, 18, 256);
-      ctx.strokeStyle = 'rgba(180,235,215,0.38)';
-      ctx.beginPath(); ctx.moveTo(x + 18, 0); ctx.lineTo(x + 18, 256); ctx.stroke();
+    for (let i = 0; i < 2400; i++) {
+      const px = rnd() * size;
+      const py = rnd() * size;
+      ctx.fillStyle = rnd() < 0.62 ? 'rgba(34,24,18,0.12)' : 'rgba(225,195,155,0.08)';
+      ctx.fillRect(px, py, 2.5, 2.5);
     }
-    for (let y = 32; y < 256; y += 64) {
-      ctx.strokeStyle = 'rgba(24,54,46,0.35)';
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke();
+  } else if (name === 'Copper') {
+    ctx.fillStyle = '#457a6b';
+    ctx.fillRect(0, 0, size, size);
+    for (let x = 0; x < size; x += 32) {
+      const grad = ctx.createLinearGradient(x, 0, x + 30, 0);
+      grad.addColorStop(0, 'rgba(26,58,50,0.58)');
+      grad.addColorStop(0.5, 'rgba(116,188,166,0.34)');
+      grad.addColorStop(1, 'rgba(22,50,42,0.58)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x, 0, 30, size);
+      ctx.strokeStyle = 'rgba(180,235,215,0.42)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(x + 30, 0); ctx.lineTo(x + 30, size); ctx.stroke();
+    }
+    for (let y = 48; y < size; y += 96) {
+      ctx.strokeStyle = 'rgba(24,54,46,0.38)';
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(size, y); ctx.stroke();
     }
   } else if (name === 'Gravel') {
     ctx.fillStyle = '#8b8982';
-    ctx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 2200; i++) {
-      const x = Math.random() * 256;
-      const y = Math.random() * 256;
-      const v = 95 + Math.floor(Math.random() * 85);
+    ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 4200; i++) {
+      const x = Math.random() * size;
+      const y = Math.random() * size;
+      const v = 98 + Math.floor(Math.random() * 82);
       ctx.fillStyle = `rgba(${v},${v - 2},${v - 6},0.55)`;
-      ctx.fillRect(x, y, 2.2, 2.2);
+      ctx.fillRect(x, y, 2.5, 2.5);
     }
   } else if (name === 'Lead') {
-    ctx.fillStyle = '#4a525d';
-    ctx.fillRect(0, 0, 256, 256);
-    const bw = 28, bh = 36;
-    for (let row = 0; row * bh < 260; row++) {
-      for (let col = 0; col * bw < 260; col++) {
-        const x = col * bw + (row % 2) * (bw * 0.5);
-        const y = row * bh;
-        ctx.strokeStyle = 'rgba(25,30,36,0.65)';
-        ctx.lineWidth = 1.4;
-        ctx.strokeRect(x, y, bw, bh);
-        ctx.strokeStyle = 'rgba(185,198,215,0.28)';
-        ctx.beginPath(); ctx.moveTo(x + 2, y + 2); ctx.lineTo(x + bw - 2, y + 2); ctx.stroke();
-      }
+    // Authentic Ottoman standing-seam weathered lead sheet (domes, historic hans, mansards)
+    ctx.fillStyle = '#5c6570';
+    ctx.fillRect(0, 0, size, size);
+    const bw = 32;
+    const bh = 64;
+    for (let col = 0; col * bw < size + bw; col++) {
+      const x = col * bw;
+      const grad = ctx.createLinearGradient(x, 0, x + bw, 0);
+      grad.addColorStop(0.0, '#444c56');
+      grad.addColorStop(0.25, '#68727d');
+      grad.addColorStop(0.65, '#76808c');
+      grad.addColorStop(1.0, '#3d454e');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x, 0, bw, size);
+      ctx.fillStyle = '#89939e';
+      ctx.fillRect(x + bw - 3, 0, 2, size);
+      ctx.fillStyle = '#2d333a';
+      ctx.fillRect(x + bw - 1, 0, 1.5, size);
+    }
+    for (let y = 0; y < size; y += bh) {
+      ctx.strokeStyle = 'rgba(32,38,44,0.42)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(size, y); ctx.stroke();
     }
   } else if (name === 'Slate') {
-    // Dark slate, staggered rectangular tiles with shadow lines
-    ctx.fillStyle = '#3d4a5c';
-    ctx.fillRect(0, 0, 256, 256);
-    const tw = 32, th = 20;
-    for (let row = 0; row * th < 256; row++) {
-      const offset = (row % 2) * (tw / 2);
-      for (let col = -1; col * tw < 256; col++) {
-        const x = col * tw + offset, y = row * th;
-        ctx.fillStyle = `rgba(${50 + (row * 7 + col * 3) % 20},${60 + (row * 5 + col * 7) % 20},${80 + (row * 3) % 15},1)`;
-        ctx.fillRect(x + 1, y + 1, tw - 2, th - 2);
-        ctx.strokeStyle = 'rgba(20,28,40,0.7)';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(x + 1, y + 1, tw - 2, th - 2);
-        // highlight top edge
-        ctx.strokeStyle = 'rgba(100,120,150,0.3)';
-        ctx.beginPath(); ctx.moveTo(x + 1, y + 1); ctx.lineTo(x + tw - 1, y + 1); ctx.stroke();
+    ctx.fillStyle = '#3b4450';
+    ctx.fillRect(0, 0, size, size);
+    const sw = 32;
+    const sh = 24;
+    for (let r = 0; r * sh < size + sh; r++) {
+      for (let col = -1; col * sw < size + sw; col++) {
+        const x = col * sw + (r % 2) * (sw * 0.5);
+        const y = r * sh;
+        const v = 52 + ((r * 19 + col * 37) & 31);
+        ctx.fillStyle = `rgb(${v},${v + 7},${v + 16})`;
+        ctx.fillRect(x + 1, y + 1, sw - 2, sh - 2);
+        ctx.strokeStyle = 'rgba(18,22,28,0.55)';
+        ctx.strokeRect(x + 1, y + 1, sw - 2, sh - 2);
+        ctx.strokeStyle = 'rgba(130,148,170,0.22)';
+        ctx.beginPath(); ctx.moveTo(x + 1, y + 1); ctx.lineTo(x + sw - 1, y + 1); ctx.stroke();
       }
     }
   } else if (name === 'Shingle') {
@@ -559,7 +602,13 @@ export function createRoofPresetTexture(roofName) {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = THREE.RepeatWrapping;
   t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(2.8, 2.8);
+  // Pitched/Mansard roofs emit UVs at 1/4.2m; Flat ShapeGeometry emits raw meters
+  if (name === 'Gravel') {
+    t.repeat.set(0.24, 0.24);
+  } else {
+    t.repeat.set(1.0, 1.0);
+  }
+  t.anisotropy = rendererMaxAnisotropy();
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }

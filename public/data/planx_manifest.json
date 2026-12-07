@@ -1,0 +1,543 @@
+{
+  "schema": "planx-3d-city-manifest/v1",
+  "plugin": "planx_3d_city",
+  "generator": "planx-3d-city-osm-dem 1.0",
+  "version": "1.0.0",
+  "mode": "vector",
+  "flexibleInputs": true,
+  "exportedAt": "2026-12-07T15:58:15.660Z",
+  "project": {
+    "title": "Galata – Karakoy & Golden Horn Basin, Istanbul (22.5 ha OSM Core · 180 ha Real DEM)",
+    "fileName": "galata_karakoy_180ha_dem.osm",
+    "areaHa": 22.5,
+    "demAreaHa": 180,
+    "centerLat": 41.0248,
+    "centerLon": 28.9744,
+    "demSource": "AWS Mapzen Terrarium DEM (z15)",
+    "elevationMinM": -0.82,
+    "elevationMaxM": 79.36
+  },
+  "requiredInputs": [],
+  "optionalInputs": [
+    "dem",
+    "plan_texture",
+    "roi",
+    "roads",
+    "buildings",
+    "blocks",
+    "parcels",
+    "trees",
+    "hardscape",
+    "sidewalks",
+    "pedestrian_paths",
+    "bike_lanes",
+    "lights",
+    "benches",
+    "trashbins",
+    "busstops",
+    "fences",
+    "waterlines",
+    "mosques",
+    "tumulus"
+  ],
+  "terrainTexture": {
+    "key": "plan_texture",
+    "target": "texture/siteplan.tif",
+    "label": "Architectural Hillshade Siteplan GeoTIFF",
+    "sourceLayer": "galata_hillshade_siteplan",
+    "bounds": {
+      "minX": 665250,
+      "maxX": 666750,
+      "minY": 4542900,
+      "maxY": 4544100
+    }
+  },
+  "baseMapTexture": null,
+  "roadAccess": null,
+  "fieldMappings": {
+    "road_hierarchy_field": "hierarchy",
+    "road_width_field": "width",
+    "building_population_field": null,
+    "building_dwelling_field": null,
+    "building_vehicle_field": null,
+    "building_floors_field": "floors",
+    "building_floor_area_field": "floor_area",
+    "landuse_function_field": "function",
+    "odor_source_field": null,
+    "tree_height_field": "height",
+    "light_angle_field": "angle",
+    "bench_angle_field": "angle",
+    "trashbin_angle_field": "angle",
+    "busstop_angle_field": "angle",
+    "block_category_field": "planx_category",
+    "waterline_width_field": "width"
+  },
+  "analysisDefaults": {
+    "roadColorMode": "Default",
+    "windDirectionDeg": 45,
+    "windPlumeDistance": 180,
+    "screeningLabel": "Galata–Karakoy 22.5 ha Real OSM + DEM Model"
+  },
+  "viewerDefaults": {
+    "atmospherePreset": "Midday Sunlight Clean",
+    "buildingMode": "Auto Smart Massing",
+    "terrainAnalysisMode": "Texture",
+    "topoContours": "Auto",
+    "showTerrainTexture": true,
+    "showTerrainSides": true,
+    "terrainSideDrop": 12,
+    "terrainSideColor": "#dce6e1",
+    "demMeshQuality": 220,
+    "terrainEdgeFeatherMeters": 6,
+    "demZScale": 1,
+    "rasterAlphaBlending": true,
+    "showOutsideRoiTerrain": true,
+    "terrainOutsideColor": "#edf2ef",
+    "terrainSmoothingPasses": 1,
+    "terrainSmoothingStrength": 0.35,
+    "terrainMaxSlope": 1.2,
+    "facadeTextureScale": 4.85,
+    "showXyzTiles": false,
+    "assetTheme": "Modern Turkish",
+    "flattenIslands": false,
+    "islandPlateauTransition": 5,
+    "showIslands": true,
+    "islandTransparency": 0.42,
+    "latitude": 41.0248,
+    "dayOfYear": 172,
+    "treeRenderMode": "Stylized",
+    "treeRandomize": true,
+    "treeVariantCount": 8,
+    "treeHeightRandomExpr": "",
+    "showRoadMarkings": true,
+    "showFurniture": true,
+    "showLights": true,
+    "showTrafficSignals": true,
+    "showStreetSigns": true,
+    "showBenches": true,
+    "showBins": true,
+    "showBusStops": true,
+    "showTrees": true,
+    "showCars": true,
+    "showPedestrians": true,
+    "showPedestrianPaths": true,
+    "showLedges": true,
+    "showStorefronts": true,
+    "showBalconies": true,
+    "showRooftopSolar": true,
+    "showRoofDetails": true,
+    "nightWindowGlow": true,
+    "levelRoadPlatform": true,
+    "gradeRoadTerrain": true,
+    "autoRoadBridges": true,
+    "showTransitLine": true,
+    "transitMode": "tram",
+    "transitFleetCount": 4,
+    "buildingSetback": 0,
+    "ledgeProjection": 0.16,
+    "showZoningEnvelopes": false,
+    "highlightViolations": true,
+    "zoningSetback": 3,
+    "zoningMaxHeight": 28
+  },
+  "assetLibraryVersion": "2026.05-procedural-v2",
+  "assetTheme": "Modern Turkish",
+  "assetPools": {
+    "pedestrians": {
+      "count": 4,
+      "variants": [
+        "Commuter",
+        "Urban Casual",
+        "Office",
+        "Student"
+      ]
+    },
+    "cars": {
+      "count": 4,
+      "variants": [
+        "Graphite",
+        "Slate",
+        "Teal",
+        "White"
+      ]
+    },
+    "trees": {
+      "count": 8,
+      "variants": [
+        "Street Linden",
+        "Plane",
+        "Compact Maple",
+        "Columnar",
+        "Broadleaf",
+        "Pine",
+        "Olive",
+        "Cypress"
+      ]
+    },
+    "lights": {
+      "count": 4,
+      "variants": [
+        "Modern Arc",
+        "Dual Head",
+        "Slim Post",
+        "Bollard Path"
+      ]
+    },
+    "benches": {
+      "count": 4,
+      "variants": [
+        "Wood Plank",
+        "Concrete Slab",
+        "Curved Metal",
+        "Slim Urban"
+      ]
+    },
+    "bins": {
+      "count": 4,
+      "variants": [
+        "Square Box",
+        "Dual Recycle",
+        "Cylinder",
+        "Compact"
+      ]
+    },
+    "busstops": {
+      "count": 4,
+      "variants": [
+        "Glass Shelter",
+        "Minimal Canopy",
+        "Steel Canopy",
+        "Wood Cabin"
+      ]
+    },
+    "facades": {
+      "count": 4,
+      "variants": [
+        "ApartmentTextureA",
+        "ApartmentTextureB",
+        "ApartmentTextureC",
+        "ApartmentTextureD"
+      ]
+    },
+    "roofs": {
+      "count": 4,
+      "variants": [
+        "ClayTile",
+        "Slate",
+        "Shingle",
+        "MetalSeam"
+      ]
+    },
+    "paving": {
+      "count": 4,
+      "variants": [
+        "Asphalt",
+        "GraniteSlab",
+        "Cobblestone",
+        "ConcreteSlab"
+      ]
+    }
+  },
+  "pedestrianStyle": {
+    "model": "procedural-low-poly",
+    "limbs": true,
+    "walkCycle": true,
+    "palette": [
+      "Commuter",
+      "Urban Casual",
+      "Office",
+      "Student"
+    ]
+  },
+  "inputs": [
+    {
+      "key": "dem",
+      "label": "DEM",
+      "target": "dem/mydem.tif",
+      "required": false,
+      "optional": true,
+      "empty": false,
+      "sourceLayer": "AWS Mapzen Terrarium DEM (z15)",
+      "crs": "EPSG:32635",
+      "width": 300,
+      "height": 240,
+      "source": "AWS Mapzen Terrarium DEM (z15)"
+    },
+    {
+      "key": "plan_texture",
+      "label": "Plan texture GeoTIFF",
+      "target": "texture/siteplan.tif",
+      "required": false,
+      "optional": true,
+      "empty": false,
+      "sourceLayer": "galata_hillshade_siteplan",
+      "crs": "EPSG:32635",
+      "width": 1500,
+      "height": 1200
+    },
+    {
+      "key": "roi",
+      "label": "ROI",
+      "target": "vector/roi.geojson",
+      "required": false,
+      "optional": true,
+      "empty": false,
+      "sourceLayer": "osm_roi",
+      "crs": "EPSG:32635",
+      "featureCount": 1,
+      "geometryType": "Polygon",
+      "wkbType": 3
+    },
+    {
+      "key": "roads",
+      "label": "Roads",
+      "target": "vector/myroads.geojson",
+      "required": false,
+      "optional": true,
+      "empty": false,
+      "sourceLayer": "osm_roads",
+      "crs": "EPSG:32635",
+      "featureCount": 149,
+      "geometryType": "LineString",
+      "wkbType": 2
+    },
+    {
+      "key": "buildings",
+      "label": "Buildings",
+      "target": "vector/mybuildings.geojson",
+      "required": false,
+      "optional": true,
+      "empty": false,
+      "sourceLayer": "osm_buildings",
+      "crs": "EPSG:32635",
+      "featureCount": 615,
+      "geometryType": "Polygon",
+      "wkbType": 3
+    },
+    {
+      "key": "blocks",
+      "label": "Blocks",
+      "target": "vector/myblocks.geojson",
+      "required": false,
+      "optional": true,
+      "empty": false,
+      "sourceLayer": "osm_blocks",
+      "crs": "EPSG:32635",
+      "featureCount": 2,
+      "geometryType": "Polygon",
+      "wkbType": 3
+    },
+    {
+      "key": "parcels",
+      "label": "Parcels",
+      "target": "vector/myparcels.geojson",
+      "required": false,
+      "optional": true,
+      "empty": true,
+      "sourceLayer": null,
+      "crs": null
+    },
+    {
+      "key": "trees",
+      "label": "Trees",
+      "target": "vector/mytrees.geojson",
+      "required": false,
+      "optional": true,
+      "empty": false,
+      "sourceLayer": "osm_trees",
+      "crs": "EPSG:32635",
+      "featureCount": 14,
+      "geometryType": "Point",
+      "wkbType": 1
+    },
+    {
+      "key": "hardscape",
+      "label": "Hardscape",
+      "target": "vector/myhardscape.geojson",
+      "required": false,
+      "optional": true,
+      "empty": true,
+      "sourceLayer": null,
+      "crs": null
+    },
+    {
+      "key": "sidewalks",
+      "label": "Sidewalks",
+      "target": "vector/mysidewalks.geojson",
+      "required": false,
+      "optional": true,
+      "empty": true,
+      "sourceLayer": null,
+      "crs": null
+    },
+    {
+      "key": "pedestrian_paths",
+      "label": "Pedestrian paths",
+      "target": "vector/mypedestrian_paths.geojson",
+      "required": false,
+      "optional": true,
+      "empty": false,
+      "sourceLayer": "osm_pedestrian_paths",
+      "crs": "EPSG:32635",
+      "featureCount": 63,
+      "geometryType": "LineString",
+      "wkbType": 2
+    },
+    {
+      "key": "bike_lanes",
+      "label": "Bike lanes",
+      "target": "vector/mybikelanes.geojson",
+      "required": false,
+      "optional": true,
+      "empty": true,
+      "sourceLayer": null,
+      "crs": null
+    },
+    {
+      "key": "lights",
+      "label": "Lights",
+      "target": "vector/mylights.geojson",
+      "required": false,
+      "optional": true,
+      "empty": false,
+      "sourceLayer": "osm_lights",
+      "crs": "EPSG:32635",
+      "featureCount": 1,
+      "geometryType": "Point",
+      "wkbType": 1
+    },
+    {
+      "key": "benches",
+      "label": "Benches",
+      "target": "vector/mybenches.geojson",
+      "required": false,
+      "optional": true,
+      "empty": false,
+      "sourceLayer": "osm_benches",
+      "crs": "EPSG:32635",
+      "featureCount": 2,
+      "geometryType": "Point",
+      "wkbType": 1
+    },
+    {
+      "key": "trashbins",
+      "label": "Trash bins",
+      "target": "vector/mytrashbins.geojson",
+      "required": false,
+      "optional": true,
+      "empty": true,
+      "sourceLayer": null,
+      "crs": null
+    },
+    {
+      "key": "busstops",
+      "label": "Bus stops",
+      "target": "vector/mybusstops.geojson",
+      "required": false,
+      "optional": true,
+      "empty": false,
+      "sourceLayer": "osm_busstops",
+      "crs": "EPSG:32635",
+      "featureCount": 1,
+      "geometryType": "Point",
+      "wkbType": 1
+    },
+    {
+      "key": "fences",
+      "label": "Fences / Borders",
+      "target": "vector/myfences.geojson",
+      "required": false,
+      "optional": true,
+      "empty": true,
+      "sourceLayer": null,
+      "crs": null
+    },
+    {
+      "key": "waterlines",
+      "label": "Water lines / Streams",
+      "target": "vector/mywaterlines.geojson",
+      "required": false,
+      "optional": true,
+      "empty": true,
+      "sourceLayer": null,
+      "crs": null
+    },
+    {
+      "key": "mosques",
+      "label": "Mosques",
+      "target": "vector/mymosques.geojson",
+      "required": false,
+      "optional": true,
+      "empty": true,
+      "sourceLayer": null,
+      "crs": null
+    },
+    {
+      "key": "tumulus",
+      "label": "Tumulus",
+      "target": "vector/mytumulus.geojson",
+      "required": false,
+      "optional": true,
+      "empty": true,
+      "sourceLayer": null,
+      "crs": null
+    }
+  ],
+  "georeference": {
+    "crs": "EPSG:32635",
+    "controlPoints": [
+      {
+        "xy": [
+          666000,
+          4543500
+        ],
+        "lonLat": [
+          28.9744,
+          41.0248
+        ]
+      },
+      {
+        "xy": [
+          666750,
+          4543500
+        ],
+        "lonLat": [
+          28.983330457,
+          41.0248
+        ]
+      },
+      {
+        "xy": [
+          666000,
+          4544100
+        ],
+        "lonLat": [
+          28.9744,
+          41.030189892
+        ]
+      }
+    ]
+  },
+  "sceneBounds": {
+    "minX": 665250,
+    "maxX": 666750,
+    "minY": 4542900,
+    "maxY": 4544100
+  },
+  "summary": {
+    "emptyOptionalInputs": [
+      "parcels",
+      "hardscape",
+      "sidewalks",
+      "bike_lanes",
+      "trashbins",
+      "fences",
+      "waterlines",
+      "mosques",
+      "tumulus"
+    ],
+    "crs": [
+      "EPSG:32635"
+    ]
+  }
+}

@@ -1,0 +1,215 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_t_5663528915",
+        "species": "urban_tree",
+        "height": 6.5
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          666130.47,
+          4543304.16
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_t_5663534134",
+        "species": "urban_tree",
+        "height": 7.4
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          666045.6,
+          4543360.43
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_t_5663534515",
+        "species": "urban_tree",
+        "height": 8.3
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          666085.65,
+          4543292.62
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_t_5663539601",
+        "species": "urban_tree",
+        "height": 9.2
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          666047.66,
+          4543370.26
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_t_5663539603",
+        "species": "urban_tree",
+        "height": 10.1
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          666054.55,
+          4543377.04
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_t_8331000634",
+        "species": "broadleaved",
+        "height": 6.5
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          666163.3,
+          4543522.55
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_t_8331000635",
+        "species": "broadleaved",
+        "height": 7.4
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          666156.45,
+          4543531.77
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_t_8331000636",
+        "species": "broadleaved",
+        "height": 8.3
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          666201.61,
+          4543566.61
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_pt_1067285409_0",
+        "species": "park_canopy",
+        "height": 7.2
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          666002.78,
+          4543582.39
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_pt_1222593971_0",
+        "species": "park_canopy",
+        "height": 7.2
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          665945.19,
+          4543683.45
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_pt_1222593971_1",
+        "species": "park_canopy",
+        "height": 8.3
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          665945.65,
+          4543691.69
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_pt_1222593971_2",
+        "species": "park_canopy",
+        "height": 9.4
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          665953.43,
+          4543678.97
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_pt_1222593971_3",
+        "species": "park_canopy",
+        "height": 10.5
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          665957.02,
+          4543692.92
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_pt_1222593971_4",
+        "species": "park_canopy",
+        "height": 7.2
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          665968.57,
+          4543683.5
+        ]
+      }
+    }
+  ]
+}

@@ -3630,6 +3630,274 @@ body.presentation-mode .design-subbar {
     background: var(--cad-border);
 }
 
+/* --- Civil Road Grade Profile Analyzer & Live Mobility LOS Telemetry --- */
+.grade-analyzer-card {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--cad-border);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.grade-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--cad-ink-sec);
+}
+.los-badge {
+    color: #ffffff;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 4px;
+    letter-spacing: 0.04em;
+}
+.grade-mini-btn {
+    padding: 3px 8px;
+    border-radius: 4px;
+    border: 1px solid var(--cad-border-strong);
+    background: var(--cad-surface-subtle);
+    color: var(--cad-ink);
+    font-size: 10px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.grade-mini-btn:hover,
+.grade-mini-btn.active {
+    background: var(--cad-accent);
+    border-color: var(--cad-accent);
+    color: #ffffff;
+}
+.grade-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+}
+.grade-kpi {
+    background: var(--cad-surface-subtle);
+    border: 1px solid var(--cad-border);
+    border-radius: 5px;
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.grade-kpi-val {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--cad-ink);
+}
+.grade-kpi-val small {
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--cad-ink-muted);
+}
+.grade-kpi-lbl {
+    font-size: 9.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--cad-ink-muted);
+}
+.grade-select-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 11px;
+    color: var(--cad-ink-sec);
+}
+.grade-select-row select {
+    width: 100%;
+    padding: 5px 7px;
+    border-radius: 5px;
+    border: 1px solid var(--cad-border-strong);
+    background: var(--cad-surface);
+    color: var(--cad-ink);
+    font-size: 11px;
+}
+.grade-profile-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    border-radius: 5px;
+    background: #ffffff;
+    border: 1px solid var(--cad-border);
+}
+.grade-svg-axis {
+    font-family: var(--font-mono);
+    font-size: 8.5px;
+    fill: #64748b;
+}
+.grade-svg-legend {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 10px;
+    color: var(--cad-ink-sec);
+}
+.grade-svg-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+.grade-svg-legend .lg-road {
+    width: 14px;
+    height: 2px;
+    background: #0f766e;
+    display: inline-block;
+}
+.grade-svg-legend .lg-terrain {
+    width: 14px;
+    height: 0;
+    border-top: 2px dashed #94a3b8;
+    display: inline-block;
+}
+.grade-meta-strip {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 10.5px;
+    color: var(--cad-ink-sec);
+    font-family: var(--font-mono);
+    background: var(--cad-surface-subtle);
+    border: 1px solid var(--cad-border);
+    border-radius: 5px;
+    padding: 5px 8px;
+}
+.grade-pass {
+    color: #059669;
+    font-weight: 700;
+}
+.grade-warn {
+    color: #dc2626;
+    font-weight: 700;
+}
+.grade-empty {
+    font-size: 11px;
+    color: var(--cad-ink-muted);
+    padding: 8px;
+    text-align: center;
+    background: var(--cad-surface-subtle);
+    border: 1px dashed var(--cad-border-strong);
+    border-radius: 5px;
+}
+
+/* --- 3D Precision Measure & Elevation/Slope Probe Floating HUD --- */
+.measure-hud {
+    position: fixed;
+    top: 58px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 420;
+    width: 348px;
+    background: var(--cad-surface);
+    border: 1px solid var(--cad-border-strong);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--cad-ink);
+}
+.measure-hud.hidden {
+    display: none;
+}
+.measure-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.measure-title {
+    font-family: var(--font-display);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--cad-ink);
+}
+.measure-head-actions {
+    display: flex;
+    gap: 5px;
+}
+.measure-mini-btn {
+    padding: 2px 8px;
+    border-radius: 4px;
+    border: 1px solid var(--cad-border-strong);
+    background: var(--cad-surface-subtle);
+    color: var(--cad-ink);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.measure-mini-btn:hover {
+    border-color: var(--cad-accent);
+    color: var(--cad-accent);
+}
+.measure-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+}
+.measure-tab {
+    padding: 5px 6px;
+    border-radius: 5px;
+    border: 1px solid var(--cad-border);
+    background: var(--cad-surface-subtle);
+    color: var(--cad-ink-sec);
+    font-size: 10.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.measure-tab.active {
+    background: var(--cad-accent);
+    border-color: var(--cad-accent);
+    color: #ffffff;
+}
+.measure-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+}
+.measure-grid > div {
+    background: var(--cad-surface-subtle);
+    border: 1px solid var(--cad-border);
+    border-radius: 5px;
+    padding: 5px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.measure-grid span {
+    font-size: 9.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--cad-ink-muted);
+}
+.measure-grid strong {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--cad-ink);
+}
+.measure-coords,
+.measure-hint {
+    font-size: 10.5px;
+    color: var(--cad-ink-sec);
+    font-family: var(--font-mono);
+    margin-top: 4px;
+}
+body.presentation-mode .measure-hud {
+    display: none;
+}
+
 
 
 

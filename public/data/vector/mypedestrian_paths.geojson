@@ -1,0 +1,1675 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_24830082_0",
+        "highway": "pedestrian",
+        "name": "Bereketzade Medresesi Sokağı",
+        "width": 4.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665943.71,
+            4543398.53
+          ],
+          [
+            665927.25,
+            4543361.27
+          ],
+          [
+            665921.11,
+            4543307.46
+          ],
+          [
+            665919.41,
+            4543291.74
+          ],
+          [
+            665917.19,
+            4543272.83
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_24830088_0",
+        "highway": "pedestrian",
+        "name": "Billur Sokağı",
+        "width": 4.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665951.53,
+            4543270.23
+          ],
+          [
+            665953.31,
+            4543288.3
+          ],
+          [
+            665957.04,
+            4543325.44
+          ],
+          [
+            665961.04,
+            4543353.65
+          ],
+          [
+            665966.15,
+            4543387.6
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_25543091_0",
+        "highway": "pedestrian",
+        "name": "Çelebiler Sokağı",
+        "width": 4.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666243.93,
+            4543377.74
+          ],
+          [
+            666246.14,
+            4543379.46
+          ],
+          [
+            666264,
+            4543393.44
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_52090097_0",
+        "highway": "pedestrian",
+        "name": "Mumhane Caddesi",
+        "width": 4.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666262.13,
+            4543356.16
+          ],
+          [
+            666264,
+            4543358.2
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_132148721_0",
+        "highway": "steps",
+        "name": "Horoz Sokağı",
+        "width": 2.8
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666044.13,
+            4543469.26
+          ],
+          [
+            666020.07,
+            4543468.5
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_132270029_0",
+        "highway": "steps",
+        "name": "Stone Steps",
+        "width": 2.8
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665845.62,
+            4543444.66
+          ],
+          [
+            665860.07,
+            4543459.27
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_132270037_0",
+        "highway": "pedestrian",
+        "name": "Erguvan Sokağı",
+        "width": 4.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665927.25,
+            4543361.27
+          ],
+          [
+            665961.04,
+            4543353.65
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_226119167_0",
+        "highway": "steps",
+        "name": "Stone Steps",
+        "width": 2.8
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666073.74,
+            4543288.59
+          ],
+          [
+            666078.27,
+            4543293.16
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_265093783_0",
+        "highway": "steps",
+        "name": "Stone Steps",
+        "width": 2.8
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666022.52,
+            4543288.14
+          ],
+          [
+            666026.3,
+            4543292.32
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_265093784_0",
+        "highway": "steps",
+        "name": "Stone Steps",
+        "width": 2.8
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666015.63,
+            4543280.76
+          ],
+          [
+            666018.92,
+            4543284.27
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_304100722_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666204.25,
+            4543323.48
+          ],
+          [
+            666214.15,
+            4543344.25
+          ],
+          [
+            666222.49,
+            4543360.47
+          ],
+          [
+            666238.18,
+            4543376.36
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_304100726_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666163.5,
+            4543381.04
+          ],
+          [
+            666154.34,
+            4543375.13
+          ],
+          [
+            666124.44,
+            4543356.78
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_304100727_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666165.28,
+            4543418.59
+          ],
+          [
+            666157.84,
+            4543411.16
+          ],
+          [
+            666151.76,
+            4543397.42
+          ],
+          [
+            666145.42,
+            4543389.72
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_304103126_0",
+        "highway": "pedestrian",
+        "name": "Kardeşim Sokak",
+        "width": 4.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665881.43,
+            4543325.84
+          ],
+          [
+            665888.88,
+            4543336.59
+          ],
+          [
+            665903.97,
+            4543353.88
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_304103129_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665974.37,
+            4543587.21
+          ],
+          [
+            665972.3,
+            4543593.34
+          ],
+          [
+            665974.26,
+            4543599.61
+          ],
+          [
+            665979.26,
+            4543603.24
+          ],
+          [
+            665986.54,
+            4543606.83
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_304103133_0",
+        "highway": "steps",
+        "name": "Stone Steps",
+        "width": 2.8
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666033.45,
+            4543420.34
+          ],
+          [
+            666037.1,
+            4543406.2
+          ],
+          [
+            666042.96,
+            4543381.26
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_304103139_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665988.31,
+            4543580.68
+          ],
+          [
+            665993.31,
+            4543585.68
+          ],
+          [
+            665995.21,
+            4543591.09
+          ],
+          [
+            665994.94,
+            4543597.54
+          ],
+          [
+            665990.41,
+            4543604.4
+          ],
+          [
+            665986.54,
+            4543606.83
+          ],
+          [
+            665988.17,
+            4543616.58
+          ],
+          [
+            665984.31,
+            4543621.16
+          ],
+          [
+            665975.14,
+            4543632.05
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_313537889_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666018.92,
+            4543284.27
+          ],
+          [
+            666020.63,
+            4543286.04
+          ],
+          [
+            666022.52,
+            4543288.14
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_313537897_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666026.3,
+            4543292.32
+          ],
+          [
+            666033.4,
+            4543301.43
+          ],
+          [
+            666040.76,
+            4543317.64
+          ],
+          [
+            666041.7,
+            4543329.34
+          ],
+          [
+            666042.64,
+            4543347.92
+          ],
+          [
+            666041.76,
+            4543372.22
+          ],
+          [
+            666042.96,
+            4543381.26
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_313537899_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666015.63,
+            4543280.76
+          ],
+          [
+            666007.94,
+            4543279.15
+          ],
+          [
+            665982.51,
+            4543274.41
+          ],
+          [
+            665981.47,
+            4543274.44
+          ],
+          [
+            665980.91,
+            4543279.98
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_319029239_0",
+        "highway": "steps",
+        "name": "Kamondo Merdivenleri",
+        "width": 2.8
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665951.84,
+            4543416.01
+          ],
+          [
+            665948.14,
+            4543408.06
+          ],
+          [
+            665943.71,
+            4543398.53
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_338144496_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666073.29,
+            4543261
+          ],
+          [
+            666073.34,
+            4543261.15
+          ],
+          [
+            666076.01,
+            4543268.52
+          ],
+          [
+            666087.04,
+            4543277.84
+          ],
+          [
+            666090.11,
+            4543285
+          ],
+          [
+            666089.24,
+            4543286.07
+          ],
+          [
+            666082.12,
+            4543291.1
+          ],
+          [
+            666078.27,
+            4543293.16
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_338144511_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665983.43,
+            4543261
+          ],
+          [
+            665983.52,
+            4543263.31
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_338478906_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666007.94,
+            4543279.15
+          ],
+          [
+            666010.75,
+            4543286.71
+          ],
+          [
+            666015.79,
+            4543293.06
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_338484365_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666015.79,
+            4543293.06
+          ],
+          [
+            666021.36,
+            4543299.97
+          ],
+          [
+            666029.32,
+            4543302.54
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_338484367_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666029.32,
+            4543302.54
+          ],
+          [
+            666033.4,
+            4543301.43
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_378382472_0",
+        "highway": "pedestrian",
+        "name": "Fırçacı Sokağı",
+        "width": 4.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666028.71,
+            4543590.55
+          ],
+          [
+            666016.8,
+            4543618.81
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_674950105_0",
+        "highway": "pedestrian",
+        "name": "Şahkulu Sokağı",
+        "width": 4.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665946.47,
+            4543722.68
+          ],
+          [
+            665945.67,
+            4543720.97
+          ],
+          [
+            665923.51,
+            4543683.97
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_833855404_0",
+        "highway": "steps",
+        "name": "Saint Benoit Kamondo Merdivenleri",
+        "width": 2.8
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666169.03,
+            4543570.92
+          ],
+          [
+            666149.87,
+            4543590.67
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_937000797_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665736,
+            4543693.14
+          ],
+          [
+            665751.81,
+            4543720.56
+          ],
+          [
+            665773.71,
+            4543734.13
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_971072147_0",
+        "highway": "steps",
+        "name": "Stone Steps",
+        "width": 2.8
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665901.83,
+            4543634.99
+          ],
+          [
+            665908.99,
+            4543640.16
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_971072148_0",
+        "highway": "pedestrian",
+        "name": "Portakal Sk.",
+        "width": 4.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665908.99,
+            4543640.16
+          ],
+          [
+            665926.41,
+            4543653.63
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_1030723340_0",
+        "highway": "steps",
+        "name": "Fırçacı Sokağı",
+        "width": 2.8
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666016.8,
+            4543618.81
+          ],
+          [
+            666009.27,
+            4543626.37
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_1041068561_0",
+        "highway": "steps",
+        "name": "Zürafa Sokağı",
+        "width": 2.8
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666091.4,
+            4543401.05
+          ],
+          [
+            666085.24,
+            4543411.46
+          ],
+          [
+            666083.23,
+            4543421.86
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_1067285411_0",
+        "highway": "steps",
+        "name": "Stone Steps",
+        "width": 2.8
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665979.85,
+            4543585.43
+          ],
+          [
+            665976.85,
+            4543587.59
+          ],
+          [
+            665975.51,
+            4543589.87
+          ],
+          [
+            665972.3,
+            4543593.34
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_1114977989_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665984.14,
+            4543268.23
+          ],
+          [
+            665983.52,
+            4543263.31
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_1114977990_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665875.06,
+            4543276.78
+          ],
+          [
+            665874.31,
+            4543270.05
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_1117670641_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666264,
+            4543358.36
+          ],
+          [
+            666246.14,
+            4543379.46
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_1117670642_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666246.14,
+            4543379.46
+          ],
+          [
+            666225.6,
+            4543401.97
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_1117670643_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666225.6,
+            4543401.97
+          ],
+          [
+            666173.23,
+            4543459.06
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_1117671940_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666173.23,
+            4543459.06
+          ],
+          [
+            666190.37,
+            4543475.63
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_1117671941_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666190.37,
+            4543475.63
+          ],
+          [
+            666217.92,
+            4543501.51
+          ],
+          [
+            666251.55,
+            4543535.69
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_1117671942_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666251.55,
+            4543535.69
+          ],
+          [
+            666264,
+            4543547.93
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_1120738121_0",
+        "highway": "steps",
+        "name": "Tenha Sokağı",
+        "width": 2.8
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665771.77,
+            4543604.16
+          ],
+          [
+            665783.34,
+            4543606.25
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_1123170118_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666160.62,
+            4543470.34
+          ],
+          [
+            666125.43,
+            4543433.03
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_1123170119_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666125.43,
+            4543433.03
+          ],
+          [
+            666091.4,
+            4543401.05
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_1123170120_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666091.4,
+            4543401.05
+          ],
+          [
+            666088.11,
+            4543398.05
+          ],
+          [
+            666067.11,
+            4543387.16
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_1138136402_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665969.71,
+            4543284.54
+          ],
+          [
+            665968.26,
+            4543284.92
+          ],
+          [
+            665966.53,
+            4543290.31
+          ],
+          [
+            665957.83,
+            4543290.14
+          ],
+          [
+            665955.8,
+            4543290.31
+          ],
+          [
+            665954.25,
+            4543270.07
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_1138136403_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665980.91,
+            4543279.98
+          ],
+          [
+            665976.86,
+            4543288.76
+          ],
+          [
+            665975.05,
+            4543289.85
+          ],
+          [
+            665972.87,
+            4543289.85
+          ],
+          [
+            665971.15,
+            4543284.62
+          ],
+          [
+            665969.71,
+            4543284.54
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_1149850116_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665755.3,
+            4543471.99
+          ],
+          [
+            665744.17,
+            4543481.39
+          ],
+          [
+            665736,
+            4543475.25
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_1190904084_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666253.74,
+            4543261
+          ],
+          [
+            666249.3,
+            4543267.22
+          ],
+          [
+            666264,
+            4543280.26
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_1204026748_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665738.97,
+            4543422.63
+          ],
+          [
+            665756.67,
+            4543440.3
+          ],
+          [
+            665736,
+            4543462.09
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_1204750625_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666264,
+            4543566.37
+          ],
+          [
+            666260.61,
+            4543563.22
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_1204750626_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666260.61,
+            4543563.22
+          ],
+          [
+            666238.81,
+            4543542.76
+          ],
+          [
+            666212.27,
+            4543518.49
+          ],
+          [
+            666174.02,
+            4543482.37
+          ],
+          [
+            666162.12,
+            4543471.69
+          ],
+          [
+            666160.62,
+            4543470.34
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_1204750627_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666091.4,
+            4543401.05
+          ],
+          [
+            666092.79,
+            4543398.69
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_1204750628_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666092.79,
+            4543398.69
+          ],
+          [
+            666078.36,
+            4543384.49
+          ],
+          [
+            666061.6,
+            4543362.1
+          ],
+          [
+            666055.97,
+            4543348.67
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_1204750629_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666055.97,
+            4543348.67
+          ],
+          [
+            666040.76,
+            4543317.64
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_1204972158_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666173.23,
+            4543459.06
+          ],
+          [
+            666171.58,
+            4543460.94
+          ],
+          [
+            666169.38,
+            4543463.43
+          ],
+          [
+            666167.65,
+            4543465.41
+          ],
+          [
+            666165.94,
+            4543467.35
+          ],
+          [
+            666162.12,
+            4543471.69
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_1224796870_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665887.94,
+            4543739
+          ],
+          [
+            665895.53,
+            4543732.35
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_1226123024_0",
+        "highway": "steps",
+        "name": "Yeni Merdiven Sokağı",
+        "width": 2.8
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            665768.28,
+            4543650.78
+          ],
+          [
+            665774.22,
+            4543650.98
+          ],
+          [
+            665780.16,
+            4543651.18
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_1244961939_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666088.86,
+            4543261
+          ],
+          [
+            666094.82,
+            4543262.19
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_1312476858_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666242.36,
+            4543261
+          ],
+          [
+            666249.3,
+            4543267.22
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm_ped_1335178740_0",
+        "highway": "footway",
+        "name": "Pedestrian Path",
+        "width": 2.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            666020.63,
+            4543286.04
+          ],
+          [
+            666023.73,
+            4543282.9
+          ]
+        ]
+      }
+    }
+  ]
+}

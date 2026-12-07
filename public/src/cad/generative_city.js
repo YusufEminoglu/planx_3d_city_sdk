@@ -544,28 +544,28 @@ export function roadCorridorHalfWidth(roadWidth, roadClass = 'collector') {
 export const URBAN_TYPOLOGIES = {
   mixed: {
     id: 'mixed',
-    label: 'Mixed Urban',
+    label: 'Karma Kentsel Doku',
     parkRatio: 0.14,
     setbackScale: 1.0,
     shapeMix: ['rect', 'rect', 'L']
   },
   courtyard: {
     id: 'courtyard',
-    label: 'Courtyard Blocks (L/U)',
+    label: 'Avlulu Bloklar (L/U)',
     parkRatio: 0.12,
     setbackScale: 0.85,
     shapeMix: ['U', 'L', 'U', 'rect']
   },
   highrise: {
     id: 'highrise',
-    label: 'High-Rise & Plaza',
+    label: 'Yüksek Yapı & Meydan',
     parkRatio: 0.20,
     setbackScale: 1.25,
     shapeMix: ['tower', 'rect', 'L']
   },
   garden: {
     id: 'garden',
-    label: 'Garden Villas',
+    label: 'Bahçeli Konutlar',
     parkRatio: 0.22,
     setbackScale: 1.35,
     shapeMix: ['rect']

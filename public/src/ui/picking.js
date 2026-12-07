@@ -138,24 +138,24 @@ window.addEventListener('click', (e) => {
   const calcDwellings = parseNumberProp(p, ['planx_calc_dwellings', 'dwellings'], null);
   const calcVehicles = parseNumberProp(p, ['planx_calc_vehicles', 'vehicle', 'cars'], null);
   const styleRows = [
-    ['Color', p.planx_color || p.color],
-    ['Facade', p.planx_facade],
-    ['Roof', p.planx_roof_shape],
-    ['Roof texture', p.planx_roof_texture],
+    ['Renk', p.planx_color || p.color],
+    ['Cephe', p.planx_facade],
+    ['Çatı', p.planx_roof_shape],
+    ['Çatı dokusu', p.planx_roof_texture],
   ].filter(([, value]) => value);
   if (detailTip) {
     detailTip.innerHTML = `
       <div class="tooltip-title">${icon} ${t('buildingInfo')} <span class="tip-close" onclick="this.closest('#bldg-detail-tip').style.display='none'">✕</span></div>
       <div class="tooltip-row"><span>${t('buildingFunction')}</span><span>${String(buildingFunctionValue(p)).slice(0, 24)}</span></div>
       <div class="tooltip-row"><span>${t('buildingFloors')}</span><span>${buildingLevelsRaw(p) ?? '-'}</span></div>
-      ${siteCoverage != null ? `<div class="tooltip-row"><span>Site coverage</span><span>${siteCoverage}</span></div>` : ''}
-      ${floorAreaRatio != null ? `<div class="tooltip-row"><span>FAR</span><span>${floorAreaRatio}</span></div>` : ''}
-      <div class="tooltip-row"><span>Footprint area</span><span>${areaStr}</span></div>
-      ${calcFootprintArea ? `<div class="tooltip-row"><span>Calculated footprint</span><span>${calcFootprintArea.toFixed(0)} m²</span></div>` : ''}
-      ${calcFloorArea ? `<div class="tooltip-row"><span>Gross floor area</span><span>${calcFloorArea.toFixed(0)} m²</span></div>` : ''}
-      ${calcPopulation !== null ? `<div class="tooltip-row"><span>Estimated population</span><span>${calcPopulation.toFixed(0)}</span></div>` : ''}
-      ${calcDwellings !== null ? `<div class="tooltip-row"><span>Estimated dwellings</span><span>${calcDwellings.toFixed(0)}</span></div>` : ''}
-      ${calcVehicles !== null ? `<div class="tooltip-row"><span>Estimated vehicles</span><span>${calcVehicles.toFixed(0)}</span></div>` : ''}
+      ${siteCoverage != null ? `<div class="tooltip-row"><span>TAKS</span><span>${siteCoverage}</span></div>` : ''}
+      ${floorAreaRatio != null ? `<div class="tooltip-row"><span>KAKS / Emsal</span><span>${floorAreaRatio}</span></div>` : ''}
+      <div class="tooltip-row"><span>Taban alanı</span><span>${areaStr}</span></div>
+      ${calcFootprintArea ? `<div class="tooltip-row"><span>Hesaplanan taban</span><span>${calcFootprintArea.toFixed(0)} m²</span></div>` : ''}
+      ${calcFloorArea ? `<div class="tooltip-row"><span>Brüt inşaat alanı</span><span>${calcFloorArea.toFixed(0)} m²</span></div>` : ''}
+      ${calcPopulation !== null ? `<div class="tooltip-row"><span>Tahmini nüfus</span><span>${calcPopulation.toFixed(0)}</span></div>` : ''}
+      ${calcDwellings !== null ? `<div class="tooltip-row"><span>Tahmini konut</span><span>${calcDwellings.toFixed(0)}</span></div>` : ''}
+      ${calcVehicles !== null ? `<div class="tooltip-row"><span>Tahmini araç</span><span>${calcVehicles.toFixed(0)}</span></div>` : ''}
       ${styleRows.map(([label, value]) => `<div class="tooltip-row"><span>${label}</span><span>${value}</span></div>`).join('')}
     `;
     detailTip.style.display = 'block';

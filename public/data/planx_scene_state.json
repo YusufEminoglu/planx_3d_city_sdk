@@ -1,7 +1,7 @@
 {
   "schema": "planx-3d-city-scene-state/v1",
   "plugin": "planx_3d_city",
-  "savedAt": "2026-12-07T18:25:18.858Z",
+  "savedAt": "2026-12-07T20:39:32.055Z",
   "settings": {
     "islandColor": "#e5e7eb",
     "islandTexture": "None",
@@ -80,7 +80,8 @@
     "stopStyle": "Glass Shelter",
     "showIslands": true,
     "showParcels": false,
-    "showHardscape": false,
+    "showHardscape": true,
+    "showHeritage": true,
     "showBuildings": true,
     "showTrees": true,
     "showFurniture": true,
@@ -187,10 +188,10 @@
     "activeMosqueModel": "default",
     "activeTumulusModel": "default",
     "treeModelPool": [],
-    "_schemaVersion": 16
+    "_schemaVersion": 18
   },
   "functionStyles": {
-    "MIXED": {
+    "Ticaret+Konut": {
       "color": "#f1f5f9",
       "facade": "BeyogluStone",
       "massing": "Auto Smart Massing",
@@ -202,8 +203,8 @@
       "roofColor": "#ffffff",
       "setbackEnabled": true
     },
-    "EDUCATION": {
-      "color": "#bfdbfe",
+    "Eğitim": {
+      "color": "#f1f5f9",
       "facade": "GalataPlaster",
       "massing": "Auto Smart Massing",
       "facadeScale": 4.85,
@@ -214,8 +215,8 @@
       "roofColor": "#ffffff",
       "setbackEnabled": true
     },
-    "CIVIC": {
-      "color": "#ede9fe",
+    "Ticaret": {
+      "color": "#f1f5f9",
       "facade": "BankalarStone",
       "massing": "Auto Smart Massing",
       "facadeScale": 4.85,
@@ -226,8 +227,8 @@
       "roofColor": "#ffffff",
       "setbackEnabled": true
     },
-    "COMMERCIAL": {
-      "color": "#fed7aa",
+    "Dini Tesis": {
+      "color": "#f1f5f9",
       "facade": "OttomanTimber",
       "massing": "Auto Smart Massing",
       "facadeScale": 4.85,
@@ -238,8 +239,8 @@
       "roofColor": "#ffffff",
       "setbackEnabled": true
     },
-    "RESIDENTIAL": {
-      "color": "#f5e4c2",
+    "Sosyal/Kültürel": {
+      "color": "#f1f5f9",
       "facade": "Apartment",
       "massing": "Auto Smart Massing",
       "facadeScale": 4.85,
@@ -250,8 +251,8 @@
       "roofColor": "#ffffff",
       "setbackEnabled": true
     },
-    "Commercial": {
-      "color": "#fed7aa",
+    "Konut": {
+      "color": "#f1f5f9",
       "facade": "MixedUse",
       "massing": "Auto Smart Massing",
       "facadeScale": 4.85,

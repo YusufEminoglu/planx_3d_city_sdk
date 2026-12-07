@@ -24,7 +24,7 @@ import { checkTimeChange, updateWeather } from '../layers/environment.js';
 import { updateArchitecturalNightGlow } from '../layers/architecture_detail.js';
 import { cameraBookmarks, loadCameraBookmarks, addCameraBookmark, renderCameraBookmarks } from './bookmarks.js';
 import {
-  updateBlockStyleModeUi, populateDockSelects, updateDockControls, reflectDockSettings
+  updateBlockStyleModeUi, populateDockSelects, updateDockControls, reflectDockSettings, trOptionLabel
 } from './dock_controls.js';
 import { rebuildScene } from '../core/scene_build.js';
 import {
@@ -40,7 +40,7 @@ export function renderBlockCategoryStyleDock() {
   const keys = Object.keys(blockCategoryColorState).sort();
   updateBlockStyleModeUi();
   if (!keys.length) {
-    host.innerHTML = `<p class="dock-note">Block categories appear after data is loaded.</p>`;
+    host.innerHTML = `<p class="dock-note">Veriler yüklendikten sonra ada kategorileri burada görünür.</p>`;
     return;
   }
   host.innerHTML = '';
@@ -50,7 +50,7 @@ export function renderBlockCategoryStyleDock() {
     options.forEach((item) => {
       const opt = document.createElement('option');
       opt.value = item;
-      opt.textContent = item;
+      opt.textContent = trOptionLabel(item);
       select.appendChild(opt);
     });
     select.value = value;
@@ -72,12 +72,12 @@ export function renderBlockCategoryStyleDock() {
     const header = document.createElement('div');
     header.className = 'function-style-header';
     const name = document.createElement('strong');
-    name.textContent = key;
-    name.title = key;
+    name.textContent = trOptionLabel(key);
+    name.title = trOptionLabel(key);
     const color = document.createElement('input');
     color.type = 'color';
     color.value = style.color;
-    color.title = 'Block color';
+    color.title = 'Ada rengi';
     color.addEventListener('input', () => {
       style.color = color.value;
       blockCategoryColorState[key] = color.value;
@@ -97,7 +97,7 @@ export function renderBlockCategoryStyleDock() {
       rebuildScene();
     });
 
-    grid.append(makeField('Texture', islandTex));
+    grid.append(makeField('Doku', islandTex));
     card.append(header, grid);
     host.append(card);
   });
@@ -162,12 +162,12 @@ export function renderFunctionStyleDock() {
     const header = document.createElement('div');
     header.className = 'function-style-header';
     const name = document.createElement('strong');
-    name.textContent = key;
-    name.title = key;
+    name.textContent = trOptionLabel(key);
+    name.title = trOptionLabel(key);
     const color = document.createElement('input');
     color.type = 'color';
     color.value = style.color;
-    color.title = 'Facade color';
+    color.title = 'Cephe rengi';
     color.addEventListener('input', () => {
       style.color = color.value;
       functionColorState[key] = color.value;
@@ -179,7 +179,7 @@ export function renderFunctionStyleDock() {
     const grid = document.createElement('div');
     grid.className = 'function-style-grid';
 
-    const facade = makeSelect(facadeOptions, style.facade);
+    const facade = makeSelect(facadeOptions, style.facade, trOptionLabel);
     facade.addEventListener('change', () => {
       style.facade = normalizeFacadeKey(facade.value);
       functionFacadeState[key] = style.facade;
@@ -187,21 +187,21 @@ export function renderFunctionStyleDock() {
       rebuildScene();
     });
 
-    const massing = makeSelect(BUILDING_MODE_OPTIONS, style.massing || 'Auto Smart Massing');
+    const massing = makeSelect(BUILDING_MODE_OPTIONS, style.massing || 'Auto Smart Massing', trOptionLabel);
     massing.addEventListener('change', () => {
       style.massing = BUILDING_MODE_OPTIONS.includes(massing.value) ? massing.value : 'Auto Smart Massing';
       saveFunctionBuildingStyles();
       rebuildScene();
     });
 
-    const roofShape = makeSelect(ROOF_SHAPE_OPTIONS, style.roofShape);
+    const roofShape = makeSelect(ROOF_SHAPE_OPTIONS, style.roofShape, trOptionLabel);
     roofShape.addEventListener('change', () => {
       style.roofShape = roofShapeValue(roofShape.value, 'Pyramid');
       saveFunctionBuildingStyles();
       rebuildScene();
     });
 
-    const roofTexture = makeSelect(roofOptions, style.roofTexture, roofTextureLabel);
+    const roofTexture = makeSelect(roofOptions, style.roofTexture, (v) => trOptionLabel(v) || roofTextureLabel(v));
     roofTexture.addEventListener('change', () => {
       style.roofTexture = presetValue(roofTexture.value, textureSets.roof, 'ClayTile');
       saveFunctionBuildingStyles();
@@ -211,7 +211,7 @@ export function renderFunctionStyleDock() {
     const roofColor = document.createElement('input');
     roofColor.type = 'color';
     roofColor.value = style.roofColor;
-    roofColor.title = t('lblRoofColor') || 'Roof color';
+    roofColor.title = t('lblRoofColor') || 'Çatı rengi';
     roofColor.addEventListener('input', () => {
       style.roofColor = roofColor.value;
       saveFunctionBuildingStyles();
@@ -245,7 +245,7 @@ export function renderFunctionStyleDock() {
     const setbackEnabled = document.createElement('input');
     setbackEnabled.type = 'checkbox';
     setbackEnabled.checked = style.setbackEnabled !== false;
-    setbackEnabled.title = 'Use procedural setback for this function';
+    setbackEnabled.title = 'Bu fonksiyon için çekme mesafesi uygula';
     setbackEnabled.addEventListener('change', () => {
       style.setbackEnabled = setbackEnabled.checked;
       saveFunctionBuildingStyles();
@@ -253,15 +253,15 @@ export function renderFunctionStyleDock() {
     });
 
     grid.append(
-      makeField('Facade', facade),
-      makeField('Massing', massing),
-      makeField('Roof shape', roofShape),
-      makeField('Roof texture', roofTexture),
-      makeField(t('lblRoofColor') || 'Roof color', roofColor),
-      makeField('Roof height', roofHeight.wrap),
-      makeField('Facade scale', facadeScale.wrap),
-      makeField('Floor height', floorHeight.wrap),
-      makeField('Setback', setbackEnabled)
+      makeField('Cephe', facade),
+      makeField('Kütle Tipi', massing),
+      makeField('Çatı Biçimi', roofShape),
+      makeField('Çatı Dokusu', roofTexture),
+      makeField(t('lblRoofColor') || 'Çatı Rengi', roofColor),
+      makeField('Çatı Yüksekliği', roofHeight.wrap),
+      makeField('Cephe Ölçeği', facadeScale.wrap),
+      makeField('Kat Yüksekliği', floorHeight.wrap),
+      makeField('Çekme', setbackEnabled)
     );
     card.append(header, grid);
     host.appendChild(card);
@@ -338,11 +338,65 @@ function applyDockSetting(key, value, inputType) {
 
 let dockUiInitialized = false;
 
+export function refreshLayerCounts() {
+  const dock = document.getElementById('layer-dock');
+  if (!dock) return;
+  const cache = state.layerDataCache || {};
+  const counts = {
+    showXyzTiles: state.projectManifest?.baseMapTexture?.target ? 1 : 0,
+    showTerrainTexture: state.projectManifest?.planTexture?.target ? 1 : 0,
+    showOutsideRoiTerrain: 1,
+    showIslands: state.zoningPlanSummary?.zoneCount || state.urbanBlocks?.length || cache.blocksFc?.features?.length || 0,
+    showFences: cache.fencesFc?.features?.length || 0,
+    showWaterlines: cache.waterlinesFc?.features?.length || 0,
+    showRoads: cache.roadsFc?.features?.length || 0,
+    showBikeLanes: cache.bikeLanesFc?.features?.length || 0,
+    showSidewalks: cache.sidewalksFc?.features?.length || cache.roadsFc?.features?.length || 0,
+    showPedestrianPaths: cache.pedestrianPaths?.features?.length || 0,
+    showCrosswalks: cache.roadsFc?.features?.length ? Math.min(cache.roadsFc.features.length, 48) : 0,
+    showParcels: cache.parcelsFc?.features?.length || 0,
+    showHardscape: cache.hardscapeFc?.features?.length || 0,
+    showBuildings: cache.buildingsFc?.features?.length || 0,
+    showTrees: cache.treesFc?.features?.length || 0,
+    showMosques: cache.mosquesFc?.features?.length || 0,
+    showTumulus: cache.tumulusFc?.features?.length || 0,
+    showFurniture: (cache.lightsFc?.features?.length || 0) + (cache.benchesFc?.features?.length || 0) + (cache.binsFc?.features?.length || 0) + (cache.busStopsFc?.features?.length || 0),
+    showCars: state.cars?.length || 0,
+    showBikes: state.bikes?.length || 0,
+    showPedestrians: state.pedestrians?.length || 0
+  };
+  const hideWhenZero = new Set([
+    'showXyzTiles', 'showTerrainTexture', 'showFences', 'showWaterlines',
+    'showBikeLanes', 'showBikes', 'showParcels', 'showHardscape', 'showMosques', 'showTumulus', 'showFurniture'
+  ]);
+  dock.querySelectorAll('label').forEach((lbl) => {
+    const input = lbl.querySelector('input[data-setting]');
+    if (!input) return;
+    const key = input.dataset.setting;
+    const count = counts[key];
+    if (count === undefined) return;
+    const shouldHide = hideWhenZero.has(key) && count === 0;
+    lbl.classList.toggle('layer-empty-hidden', shouldHide);
+    let badge = lbl.querySelector('.layer-count');
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.className = 'layer-count';
+      lbl.appendChild(badge);
+    }
+    if (key === 'showOutsideRoiTerrain') {
+      badge.textContent = '180 ha';
+    } else {
+      badge.textContent = Number(count).toLocaleString('tr-TR');
+    }
+  });
+}
+
 export function initDockUi() {
   if (dockUiInitialized) return;
   dockUiInitialized = true;
   populateDockSelects();
   updateDockControls();
+  refreshLayerCounts();
   document.addEventListener('click', (event) => {
     const btn = event.target.closest('[data-dock-target]');
     if (!btn) return;
@@ -357,6 +411,10 @@ export function initDockUi() {
       document.getElementById('main-panel')?.classList.add('collapsed');
     }
     target.classList.toggle('hidden');
+    if (target.id === 'layer-dock' && !target.classList.contains('hidden')) {
+      refreshLayerCounts();
+    }
+    window.dispatchEvent(new CustomEvent('planx-panel-layout'));
     
     // Refresh Model Studio lists if opened
     if (target.id === 'model-studio-dock' && !target.classList.contains('hidden')) {
@@ -375,7 +433,10 @@ export function initDockUi() {
     globalGui.domElement.style.display = globalGui.domElement.style.display === 'none' ? '' : 'none';
   });
   document.querySelectorAll('.dock-close').forEach((btn) => {
-    btn.addEventListener('click', () => document.getElementById(btn.dataset.close)?.classList.add('hidden'));
+    btn.addEventListener('click', () => {
+      document.getElementById(btn.dataset.close)?.classList.add('hidden');
+      window.dispatchEvent(new CustomEvent('planx-panel-layout'));
+    });
   });
   document.querySelectorAll('.dock-panel [data-setting]').forEach((el) => {
     const handler = () => applyDockSetting(el.dataset.setting, el.type === 'checkbox' ? el.checked : el.value, el.type);

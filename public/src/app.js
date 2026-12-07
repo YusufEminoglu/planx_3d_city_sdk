@@ -33,11 +33,11 @@ import {
   tourState, loadTourState, renderTourList, pauseTour, applyTourPlayback, renderTourVideo, initTourUi
 } from './ui/tour.js';
 import { functionGuiRefs, addGui } from './ui/gui.js';
-import { renderBlockCategoryStyleDock, renderFunctionStyleDock, initDockUi } from './ui/docks.js';
+import { renderBlockCategoryStyleDock, renderFunctionStyleDock, initDockUi, refreshLayerCounts } from './ui/docks.js';
 import { stopRecording } from './ui/recording.js';
 import { applyView } from './ui/views.js';
 import { takeScreenshot } from './ui/exports.js';
-import { updateTraffic, hitPedestrian, hasActiveTransit } from './layers/mobility.js';
+import { updateTraffic, hitPedestrian, hasActiveTransit, inspectVehiclesElevation } from './layers/mobility.js';
 import { updateStreetscape } from './streetscape.js';
 import { initCadStudio } from './cad/cad_studio.js';
 import { initUrbanPlanner } from './cad/urban_planner_ui.js';
@@ -47,8 +47,10 @@ import { initGisImporter } from './cad/gis_import_ui.js';
 import { initProjectsAndExports } from './cad/projects_export_ui.js';
 import { initRoadGradeAnalyzer, renderRoadGradeAnalyzer } from './cad/road_grade_analyzer.js';
 import { initMeasureTool } from './cad/measure_tool.js';
-import { initZoningPlanStudio } from './cad/zoning_plan_ui.js';
+import { initZoningPlanStudio, getZoningDebugState } from './cad/zoning_plan_ui.js';
 import { initCockpit } from './ui/cockpit.js';
+import { computeCityTotals } from './core/urban_metrics.js';
+import { countBoundaryCrossingBuildings } from './cad/zoning_plan_engine.js';
 
 let _pendingPixelRatio = null;
 
@@ -96,13 +98,74 @@ if (isPortableMode) {
 
 addGui();
 
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
+// Panel-aware camera framing (Item 26): shift viewport projection center rightwards
+// so the city is centered inside the unobstructed viewport area whenever a left panel is open.
+const LEFT_PANEL_SELECTORS = [
+  '#zoning-plan-dock',
+  '#cad-dock',
+  '#urban-planner-dock',
+  '#urban-toolkit-dock',
+  '#ai-agents-dock',
+  '#gis-import-dock',
+  '#projects-dock',
+  '#road-grade-dock',
+  '.dock-panel'
+];
+
+function computeActiveLeftPanelWidth() {
+  let maxRight = 0;
+  for (const sel of LEFT_PANEL_SELECTORS) {
+    document.querySelectorAll(sel).forEach((el) => {
+      if (el.classList.contains('hidden')) return;
+      const style = window.getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') return;
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 40 || rect.height < 40) return;
+      // Only count panels anchored on the left side of the viewport
+      if (rect.left < window.innerWidth * 0.45 && rect.right < window.innerWidth * 0.85) {
+        if (rect.right > maxRight) maxRight = rect.right;
+      }
+    });
+  }
+  return Math.min(Math.round(window.innerWidth * 0.55), Math.round(maxRight));
+}
+
+export function updateCameraPanelOffset() {
+  const w = Math.max(1, window.innerWidth);
+  const h = Math.max(1, window.innerHeight);
+  const leftPx = computeActiveLeftPanelWidth();
+  state.leftPanelOffsetPx = leftPx;
+  camera.aspect = w / h;
+  if (leftPx > 60) {
+    // Negative X offset in Three.js setViewOffset shifts the rendered NDC origin to the RIGHT of the left panel
+    camera.setViewOffset(w, h, -Math.round(leftPx * 0.5), 0, w, h);
+  } else {
+    camera.clearViewOffset();
+  }
   camera.updateProjectionMatrix();
+  requestRender();
+}
+
+window.addEventListener('planx-panel-layout', () => {
+  requestAnimationFrame(updateCameraPanelOffset);
+});
+
+window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
   composer.setSize(window.innerWidth, window.innerHeight);
   labelRenderer.setSize(window.innerWidth, window.innerHeight);
+  updateCameraPanelOffset();
 });
+
+// Observe class/style visibility changes on left docks so camera framing always stays synchronized
+const _panelObserver = new MutationObserver(() => {
+  requestAnimationFrame(updateCameraPanelOffset);
+});
+for (const sel of LEFT_PANEL_SELECTORS) {
+  document.querySelectorAll(sel).forEach((el) => {
+    _panelObserver.observe(el, { attributes: true, attributeFilter: ['class', 'style'] });
+  });
+}
 
 const walkBtn = document.getElementById('walk-toggle');
 if (walkBtn) {
@@ -461,7 +524,7 @@ function animate() {
     return;
   }
 
-  // Compass
+  // Compass (LOCAL_X_SIGN = -1 => +Z is North, -X is East, +X is West, -Z is South)
   const compassCanvas = document.getElementById('compass-canvas');
   if (compassCanvas) {
     const ctx = compassCanvas.getContext('2d');
@@ -471,24 +534,22 @@ function animate() {
     ctx.clearRect(0, 0, 48, 48);
     ctx.save();
     ctx.translate(24, 24);
-    ctx.rotate(-ang);
+    ctx.rotate(ang);
     ctx.fillStyle = '#ef4444';
     ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(4, 2); ctx.lineTo(-4, 2); ctx.closePath(); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,0.45)';
     ctx.beginPath(); ctx.moveTo(0, 15); ctx.lineTo(4, -2); ctx.lineTo(-4, -2); ctx.closePath(); ctx.fill();
     ctx.restore();
-    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
     ctx.font = 'bold 9px Montserrat, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('N', 24, 10);
+    ctx.fillText('K', 24, 10);
 
     // Sun azimuth indicator on the compass ring
     if (state.solar.elevationDeg > -3) {
       const sunAzRad = THREE.MathUtils.degToRad(state.solar.azimuthDeg);
       const ringR = 19;
-      // Compass already rotated by camera angle (-ang). We want sun's true bearing,
-      // so add the camera angle back so the sun marker shows world-space azimuth.
-      const drawAng = sunAzRad - ang;
+      const drawAng = sunAzRad + ang;
       const sx = Math.sin(drawAng) * ringR + 24;
       const sy = -Math.cos(drawAng) * ringR + 24;
       const elevNorm = Math.max(0, Math.min(1, state.solar.elevationDeg / 75));
@@ -673,8 +734,84 @@ if (new URLSearchParams(location.search).get('perf') === '1') {
   }, 500);
 }
 
+// Deterministic QA inspection hook for live verification across all panels & 3D scene layers
+window.__planxInspect = {
+  cityTotals() {
+    return computeCityTotals(state.layerDataCache?.buildingsFc, state.urbanBlocks);
+  },
+  zoningSummary() {
+    return state.zoningPlanSummary || null;
+  },
+  zoningDebug() {
+    return typeof getZoningDebugState === 'function' ? getZoningDebugState() : null;
+  },
+  sanitizeReport() {
+    return state.sanitizeReport || null;
+  },
+  boundaryCrossings() {
+    const toLocalFn = (x, y) => [(x - state.centerX) * -1, y - state.centerY];
+    return countBoundaryCrossingBuildings(state.urbanBlocks || [], state.layerDataCache?.buildingsFc, toLocalFn);
+  },
+  vehicles(sampleCount = 50) {
+    return inspectVehiclesElevation(sampleCount);
+  },
+  roofStats() {
+    return state.roofStats || null;
+  },
+  contextBuildingCount() {
+    return state.contextBuildingCount || 0;
+  },
+  heritageStats() {
+    return state.heritageStats || null;
+  },
+  silhouetteReport() {
+    return state.silhouetteReport || null;
+  },
+  cameraState() {
+    const cDir = new THREE.Vector3();
+    camera.getWorldDirection(cDir);
+    return {
+      pos: [Number(camera.position.x.toFixed(1)), Number(camera.position.y.toFixed(1)), Number(camera.position.z.toFixed(1))],
+      target: [Number(controls.target.x.toFixed(1)), Number(controls.target.y.toFixed(1)), Number(controls.target.z.toFixed(1))],
+      dir: [Number(cDir.x.toFixed(3)), Number(cDir.y.toFixed(3)), Number(cDir.z.toFixed(3))],
+      headingDeg: Number((THREE.MathUtils.radToDeg(Math.atan2(cDir.x, cDir.z))).toFixed(1)),
+      viewOffset: camera.view ? { ...camera.view } : null,
+      leftPanelOffsetPx: state.leftPanelOffsetPx || 0
+    };
+  },
+  focusPoint(x, y, z, tx, ty, tz) {
+    camera.position.set(x, y, z);
+    controls.target.set(tx, ty, tz);
+    controls.update();
+    requestRender();
+  },
+  focusGalataClose() {
+    // Focus directly on Galata Tower & adjacent busy street at close zoom so cars and tower proportions are clearly visible
+    let gx = 0, gz = 0;
+    for (const f of state.layerDataCache?.buildingsFc?.features || []) {
+      const nm = String(f?.properties?.name || '').toLowerCase();
+      if (nm.includes('galata kulesi') || nm.includes('galata tower')) {
+        const ring = f.geometry?.coordinates?.[0] || [];
+        if (ring.length) {
+          let sx = 0, sy = 0;
+          for (const c of ring) { sx += c[0]; sy += c[1]; }
+          gx = ((sx / ring.length) - state.centerX) * -1;
+          gz = (sy / ring.length) - state.centerY;
+        }
+        break;
+      }
+    }
+    const gy = terrainLocalYAt(gx, gz);
+    camera.position.set(gx + 52, gy + 44, gz - 72);
+    controls.target.set(gx, gy + 16, gz);
+    controls.update();
+    requestRender();
+    return { gx, gy, gz };
+  }
+};
+
 function updateHtmlLang() {
-  document.documentElement.lang = 'en';
+  document.documentElement.lang = 'tr';
   document.querySelectorAll('[data-i18n]').forEach(el => {
     const key = el.getAttribute('data-i18n');
     const value = t(key);
@@ -726,6 +863,7 @@ window.addEventListener('unhandledrejection', (event) => {
 setSceneBuildHooks({
   refreshUi() {
     updateDockControls();
+    refreshLayerCounts();
     renderBlockCategoryStyleDock();
     renderFunctionStyleDock();
     renderMosqueCustomizationsList();

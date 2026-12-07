@@ -112,14 +112,14 @@ function disposeGroupChildren(group) {
 }
 
 function fmtInt(n) {
-  return Math.round(Number(n || 0)).toLocaleString('en-US');
+  return Math.round(Number(n || 0)).toLocaleString('tr-TR');
 }
 
-function fmtUsd(n) {
+function fmtTry(n) {
   const v = Number(n || 0);
-  if (Math.abs(v) >= 1e6) return `$${(v / 1e6).toFixed(2)}M`;
-  if (Math.abs(v) >= 1e3) return `$${(v / 1e3).toFixed(0)}K`;
-  return `$${Math.round(v)}`;
+  if (Math.abs(v) >= 1e6) return `₺${(v / 1e6).toFixed(2).replace('.', ',')} Mn`;
+  if (Math.abs(v) >= 1e3) return `₺${Math.round(v / 1e3).toLocaleString('tr-TR')} Bin`;
+  return `₺${Math.round(v).toLocaleString('tr-TR')}`;
 }
 
 function setToolkitHud(text, visible = true) {
@@ -717,15 +717,15 @@ function runActiveTool() {
     const out = dockEl?.querySelector('#tk-parking-stats');
     if (out) {
       out.innerHTML =
-        `<span>Total Stalls <b>${fmtInt(m.totalStalls)}</b> (${fmtInt(m.stallsPerLevel)}/fl)</span>` +
+        `<span>Toplam Park <b>${fmtInt(m.totalStalls)}</b> (${fmtInt(m.stallsPerLevel)}/kat)</span>` +
         `<span class="pl-sep">·</span>` +
-        `<span>ADA <b>${fmtInt(m.adaStalls)}</b></span>` +
+        `<span>Engelli (Otopark Yön.) <b>${fmtInt(m.adaStalls)}</b></span>` +
         `<span class="pl-sep">·</span>` +
-        `<span>EV <b>${fmtInt(m.evStalls)}</b></span>` +
+        `<span>EV Şarj <b>${fmtInt(m.evStalls)}</b></span>` +
         `<span class="pl-sep">·</span>` +
-        `<span>Efficiency <b>${m.m2PerStall} m²/stall</b></span>` +
+        `<span>Verimlilik <b>${m.m2PerStall} m²/araç</b></span>` +
         `<span class="pl-sep">·</span>` +
-        `<span>Est. Cost <b>${fmtUsd(m.estimatedCostUsd)}</b></span>`;
+        `<span>Tahmini Maliyet <b>${fmtTry(m.estimatedCostTry)}</b></span>`;
     }
   } else if (tkState.activeTab === 'parcels') {
     const poly = ensureTargetPolygon();
@@ -736,13 +736,13 @@ function runActiveTool() {
     const out = dockEl?.querySelector('#tk-parcel-stats');
     if (out) {
       out.innerHTML =
-        `<span>Parcels <b>${fmtInt(m.parcelCount)}</b></span>` +
+        `<span>Parsel Sayısı <b>${fmtInt(m.parcelCount)}</b></span>` +
         `<span class="pl-sep">·</span>` +
-        `<span>Avg Lot <b>${fmtInt(m.avgParcelM2)} m²</b></span>` +
+        `<span>Ort. Parsel <b>${fmtInt(m.avgParcelM2)} m²</b></span>` +
         `<span class="pl-sep">·</span>` +
-        `<span>Buildable Footprint <b>${fmtInt(m.buildableAreaM2)} m²</b></span>` +
+        `<span>Yapılaşabilir Taban <b>${fmtInt(m.buildableAreaM2)} m²</b></span>` +
         `<span class="pl-sep">·</span>` +
-        `<span>Allowed Max GFA <b>${fmtInt(m.maxGfaM2)} m²</b></span>`;
+        `<span>İzinli Azami İnşaat <b>${fmtInt(m.maxGfaM2)} m²</b></span>`;
     }
   } else if (tkState.activeTab === 'isochrone') {
     const res = computeWalkabilityIsochrone({
@@ -758,16 +758,17 @@ function runActiveTool() {
     const m = res.metrics;
     const out = dockEl?.querySelector('#tk-iso-stats');
     if (out) {
+      const modeTr = tkState.isoMode === 'bike' ? 'Bisiklet' : 'Yaya';
       out.innerHTML =
-        `<span>Origin <b>${tkState.isoFacility}</b> (${tkState.isoMode})</span>` +
+        `<span>Merkez <b>${tkState.isoFacility}</b> (${modeTr})</span>` +
         `<span class="pl-sep">·</span>` +
-        `<span>5-min Pop <b>${fmtInt(m.pop5)}</b></span>` +
+        `<span>5 dk Nüfus <b>${fmtInt(m.pop5)}</b></span>` +
         `<span class="pl-sep">·</span>` +
-        `<span>10-min Pop <b>${fmtInt(m.pop10)}</b></span>` +
+        `<span>10 dk Nüfus <b>${fmtInt(m.pop10)}</b></span>` +
         `<span class="pl-sep">·</span>` +
-        `<span class="${m.pop15Pct >= 80 ? 'is-pos' : ''}">15-min Reach <b>${m.pop15Pct}%</b> (${fmtInt(m.reach15)}/${fmtInt(m.totalBuildings)} bldgs)</span>` +
+        `<span class="${m.pop15Pct >= 80 ? 'is-pos' : ''}">15 dk Erişim <b>%${m.pop15Pct}</b> (${fmtInt(m.reach15)}/${fmtInt(m.totalBuildings)} bina)</span>` +
         `<span class="pl-sep">·</span>` +
-        `<span class="${m.underserved > 0 ? 'is-neg' : 'is-pos'}">Gaps (&gt;15m) <b>${fmtInt(m.underserved)}</b></span>`;
+        `<span class="${m.underserved > 0 ? 'is-neg' : 'is-pos'}">Erişim Dışı (&gt;15 dk) <b>${fmtInt(m.underserved)}</b></span>`;
     }
   } else if (tkState.activeTab === 'microclimate') {
     const poly = ensureTargetPolygon();
@@ -783,13 +784,13 @@ function runActiveTool() {
     const out = dockEl?.querySelector('#tk-micro-stats');
     if (out) {
       out.innerHTML =
-        `<span>Avg Solar Envelope <b>${m.avgAllowedHeightM} m</b> (Max ${m.maxAllowedHeightM} m)</span>` +
+        `<span>Ort. Güneş Zarfı <b>${m.avgAllowedHeightM} m</b> (Azami ${m.maxAllowedHeightM} m)</span>` +
         `<span class="pl-sep">·</span>` +
-        `<span>Envelope GFA <b>${fmtInt(m.maxEnvelopeGfaM2)} m²</b></span>` +
+        `<span>Zarf İnşaat Alanı <b>${fmtInt(m.maxEnvelopeGfaM2)} m²</b></span>` +
         `<span class="pl-sep">·</span>` +
-        `<span>Irradiance <b>${fmtInt(m.avgSolarKwhM2Yr)} kWh/m²/yr</b></span>` +
+        `<span>Işınım <b>${fmtInt(m.avgSolarKwhM2Yr)} kWh/m²/yıl</b></span>` +
         `<span class="pl-sep">·</span>` +
-        `<span>Venturi Factor <b>${m.peakVenturiFactor}×</b> (${m.comfortRating})</span>`;
+        `<span>Venturi Çarpanı <b>${m.peakVenturiFactor}×</b> (${m.comfortRating})</span>`;
     }
   } else if (tkState.activeTab === 'stormwater') {
     const res = computeBlueGreenStormwater({
@@ -807,15 +808,15 @@ function runActiveTool() {
     const out = dockEl?.querySelector('#tk-storm-stats');
     if (out) {
       out.innerHTML =
-        `<span>Impervious <b>${m.imperviousPct}%</b> (C=${m.avgRunoffCoeff})</span>` +
+        `<span>Geçirimsiz Yüzey <b>%${m.imperviousPct}</b> (C=${m.avgRunoffCoeff})</span>` +
         `<span class="pl-sep">·</span>` +
-        `<span>Peak Flow <b>${fmtInt(m.baselinePeakLs)} → ${fmtInt(m.mitigatedPeakLs)} L/s</b></span>` +
+        `<span>Pik Debi <b>${fmtInt(m.baselinePeakLs)} → ${fmtInt(m.mitigatedPeakLs)} L/sn</b></span>` +
         `<span class="pl-sep">·</span>` +
-        `<span class="is-pos">Runoff Cut <b>−${m.runoffReductionPct}%</b> (${fmtInt(m.retainedM3Hr)} m³/hr)</span>` +
+        `<span class="is-pos">Akış Azaltımı <b>−%${m.runoffReductionPct}</b> (${fmtInt(m.retainedM3Hr)} m³/sa)</span>` +
         `<span class="pl-sep">·</span>` +
-        `<span>Bioswales <b>${m.bioswaleCount}</b> · Basins <b>${m.basinCount}</b></span>` +
+        `<span>Biyohendek <b>${m.bioswaleCount}</b> · Havza <b>${m.basinCount}</b></span>` +
         `<span class="pl-sep">·</span>` +
-        `<span class="is-pos">UHI Cooling <b>−${m.uhiCoolingC}°C</b></span>`;
+        `<span class="is-pos">Isı Adası Serinletme <b>−${m.uhiCoolingC}°C</b></span>`;
     }
   } else if (tkState.activeTab === 'park') {
     const poly = ensureTargetPolygon();
@@ -826,13 +827,13 @@ function runActiveTool() {
     const out = dockEl?.querySelector('#tk-park-stats');
     if (out) {
       out.innerHTML =
-        `<span>Park Area <b>${fmtInt(m.areaM2)} m²</b></span>` +
+        `<span>Park Alanı <b>${fmtInt(m.areaM2)} m²</b></span>` +
         `<span class="pl-sep">·</span>` +
-        `<span>Trees <b>${fmtInt(m.treeCount)}</b> (${m.canopyPct}% canopy)</span>` +
+        `<span>Ağaç <b>${fmtInt(m.treeCount)}</b> (%${m.canopyPct} gölge)</span>` +
         `<span class="pl-sep">·</span>` +
-        `<span>Loop Path <b>${fmtInt(m.pathMeters)} m</b></span>` +
+        `<span>Yürüyüş Parkuru <b>${fmtInt(m.pathMeters)} m</b></span>` +
         `<span class="pl-sep">·</span>` +
-        `<span>Benches <b>${m.benchCount}</b> · Lamps <b>${m.lampCount}</b></span>`;
+        `<span>Bank <b>${m.benchCount}</b> · Aydınlatma <b>${m.lampCount}</b></span>`;
     }
   } else if (tkState.activeTab === 'streetmix') {
     disposeGroupChildren(vizGroup);
@@ -865,13 +866,13 @@ function renderStreetmixSvg(spec) {
   if (stats) {
     const c = spec.capacity;
     stats.innerHTML =
-      `<span>Total ROW <b>${spec.totalRowM} m</b> (Carriageway ${spec.carriagewayM} m)</span>` +
+      `<span>Toplam Yol Enkesiti <b>${spec.totalRowM} m</b> (Taşıt Yolu ${spec.carriagewayM} m)</span>` +
       `<span class="pl-sep">·</span>` +
-      `<span>Profile <b>${spec.roadProfileName}</b></span>` +
+      `<span>Profil <b>${spec.roadProfileName}</b></span>` +
       `<span class="pl-sep">·</span>` +
-      `<span>Multimodal Capacity <b>${fmtInt(c.totalPeopleHr)} ppl/hr</b></span>` +
+      `<span>Çok Modlu Kapasite <b>${fmtInt(c.totalPeopleHr)} kişi/sa</b></span>` +
       `<span class="pl-sep">·</span>` +
-      `<span class="is-pos">Active + Transit Share <b>${c.activeModeSharePct}%</b></span>`;
+      `<span class="is-pos">Aktif + Toplu Taşıma Payı <b>%${c.activeModeSharePct}</b></span>`;
   }
   if (!wrap) return;
   const totalW = Math.max(1, spec.totalRowM);
@@ -887,12 +888,12 @@ function renderStreetmixSvg(spec) {
     return `
       <g>
         <rect x="${rx.toFixed(1)}" y="10" width="${Math.max(2, w - 1).toFixed(1)}" height="42" rx="3" fill="${seg.color}" />
-        ${showTxt ? `<text x="${(rx + w * 0.5).toFixed(1)}" y="29" text-anchor="middle" fill="${textCol}" font-size="10" font-weight="700" font-family="Montserrat,sans-serif">${seg.label}</text>` : ''}
+        ${showTxt ? `<text x="${(rx + w * 0.5).toFixed(1)}" y="29" text-anchor="middle" fill="${textCol}" font-size="10" font-weight="700" font-family="Public Sans,sans-serif">${seg.label}</text>` : ''}
         ${showTxt ? `<text x="${(rx + w * 0.5).toFixed(1)}" y="44" text-anchor="middle" fill="${textCol}" font-size="9.5" opacity="0.9" font-family="monospace">${seg.width}m</text>` : ''}
       </g>
     `;
   }).join('');
-  wrap.innerHTML = `<svg viewBox="0 0 ${svgW} ${svgH}" width="100%" height="${svgH}" role="img" aria-label="Street Cross-Section Diagram">${rects}<text x="${svgW / 2}" y="68" text-anchor="middle" fill="#475569" font-size="10.5" font-family="Public Sans,sans-serif">Total Right-of-Way: ${spec.totalRowM} m  |  Car ${fmtInt(spec.capacity.carPeopleHr)} · Bike ${fmtInt(spec.capacity.bikePeopleHr)} · Transit ${fmtInt(spec.capacity.transitPeopleHr)} · Walk ${fmtInt(spec.capacity.pedPeopleHr)} ppl/hr</text></svg>`;
+  wrap.innerHTML = `<svg viewBox="0 0 ${svgW} ${svgH}" width="100%" height="${svgH}" role="img" aria-label="Yol Enkesit Şeması">${rects}<text x="${svgW / 2}" y="68" text-anchor="middle" fill="#475569" font-size="10.5" font-family="Public Sans,sans-serif">Toplam Kamulaştırma Genişliği: ${spec.totalRowM} m  |  Otomobil ${fmtInt(spec.capacity.carPeopleHr)} · Bisiklet ${fmtInt(spec.capacity.bikePeopleHr)} · Toplu Taşıma ${fmtInt(spec.capacity.transitPeopleHr)} · Yaya ${fmtInt(spec.capacity.pedPeopleHr)} kişi/sa</text></svg>`;
 }
 
 function renderCivicAuditTable(audit) {
@@ -900,26 +901,26 @@ function renderCivicAuditTable(audit) {
   const wrap = dockEl?.querySelector('#tk-civic-table');
   if (stats) {
     stats.innerHTML =
-      `<span>Est. Dwellings <b>${fmtInt(audit.dwellings)}</b></span>` +
+      `<span>Tahmini Konut <b>${fmtInt(audit.dwellings)}</b></span>` +
       `<span class="pl-sep">·</span>` +
-      `<span>Est. Population <b>~${fmtInt(audit.population)}</b></span>` +
+      `<span>Tahmini Nüfus <b>${fmtInt(audit.population)}</b></span>` +
       `<span class="pl-sep">·</span>` +
-      `<span>Parking Demand <b>${fmtInt(audit.requiredParkingStalls)} stalls</b></span>` +
+      `<span>Otopark İhtiyacı (Yön.) <b>${fmtInt(audit.requiredParkingStalls)} araç</b></span>` +
       `<span class="pl-sep">·</span>` +
-      `<span class="${audit.livabilityScore >= 75 ? 'is-pos' : 'is-neg'}">Livability Score <b>${audit.livabilityScore}/100</b> (${audit.adequateCount}/${audit.totalChecks} met)</span>`;
+      `<span class="${audit.livabilityScore >= 75 ? 'is-pos' : 'is-neg'}">Donatı Yeterlilik Puanı <b>${audit.livabilityScore}/100</b> (${audit.adequateCount}/${audit.totalChecks} uygun)</span>`;
   }
   if (!wrap) return;
   wrap.innerHTML = `
     <table class="planner-compare-table">
       <thead>
         <tr>
-          <th>Social Infrastructure</th>
-          <th>Actual (m²)</th>
-          <th>Required (m²)</th>
-          <th>Surplus / Deficit</th>
-          <th>Per Capita</th>
-          <th>Status</th>
-          <th>Action</th>
+          <th>Sosyal Donatı (MPYY)</th>
+          <th>Mevcut (m²)</th>
+          <th>Gerekli (m²)</th>
+          <th>Fazla / Eksik</th>
+          <th>Kişi Başı</th>
+          <th>Durum</th>
+          <th>Öneri</th>
         </tr>
       </thead>
       <tbody>
@@ -930,7 +931,7 @@ function renderCivicAuditTable(audit) {
             <td>${fmtInt(r.requiredM2)}</td>
             <td class="${r.adequate ? 'is-pos' : 'is-neg'}">${r.deltaM2 >= 0 ? '+' : ''}${fmtInt(r.deltaM2)} m²</td>
             <td>${r.perCapita} / ${r.standardPerCapita} m²</td>
-            <td><span class="tk-status ${r.adequate ? 'is-ok' : 'is-deficit'}">${r.adequate ? 'Adequate' : 'Deficit'}</span></td>
+            <td><span class="tk-status ${r.adequate ? 'is-ok' : 'is-deficit'}">${r.adequate ? 'Yeterli' : 'Eksik'}</span></td>
             <td style="text-align:left;color:var(--cad-ink-sec);">${r.recommendation}</td>
           </tr>
         `).join('')}
@@ -1114,10 +1115,10 @@ function setInteractionMode(mode) {
   });
   const hints = {
     orbit: '',
-    pick_block: 'Pick Block: Click any urban block in the 3D scene to run the active tool on it',
-    draw_poly: 'Draw Custom Lot: Click 3+ corners on the ground · Double-click or press Enter to generate',
-    pick_origin: '15-Minute City: Click anywhere in the 3D city to place the transit/school/park origin and compute real walkability isochrones',
-    pick_road: 'Streetmix: Click any road in the 3D scene to target it for your custom street cross-section'
+    pick_block: 'Ada Seç: Aktif aracı uygulamak için haritada bir imar adasına tıklayın',
+    draw_poly: 'Özel Parsel Çiz: Zeminde en az 3 köşe işaretleyin · Bitirmek için çift tıklayın veya Enter',
+    pick_origin: '15 Dakikalık Kent: Yaya/bisiklet erişim izokronunu hesaplamak için haritada merkez seçin',
+    pick_road: 'Yol Enkesiti: Enkesit uygulamak istediğiniz yola tıklayın'
   };
   setToolkitHud(hints[mode] || '', Boolean(hints[mode]));
   requestRender();
@@ -1168,6 +1169,8 @@ export function setToolkitOpen(open) {
     };
     document.body.classList.remove('cad-drawing');
   }
+  window.dispatchEvent(new CustomEvent('planx-toolkit-state', { detail: { open: tkState.open } }));
+  window.dispatchEvent(new CustomEvent('planx-panel-layout'));
   requestRender();
 }
 
@@ -1446,7 +1449,7 @@ export function initUrbanToolkit() {
     collapseBtn?.addEventListener('click', () => {
       tkState.collapsed = !tkState.collapsed;
       dockEl.classList.toggle('is-collapsed', tkState.collapsed);
-      collapseBtn.textContent = tkState.collapsed ? 'Expand' : 'Hide';
+      collapseBtn.textContent = tkState.collapsed ? 'Genişlet' : 'Gizle';
     });
     dockEl.querySelector('#tk-close')?.addEventListener('click', () => setToolkitOpen(false));
   }

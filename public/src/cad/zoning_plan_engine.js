@@ -16,161 +16,26 @@ import {
   roadCorridorHalfWidth
 } from './generative_city.js';
 
-/**
- * Standard 1/1000 Schematic Zoning Plan (Imar Plani) color codes & default TAKS / KAKS envelopes.
- */
-export const ZONING_CLASSES = {
-  R1: {
-    code: 'R1',
-    name: 'Low-Density Residential',
-    short: 'Low Res',
-    color: '#F3D34A',
-    roofColor: '#FCE98D',
-    padColor: '#F7DF74',
-    defaultTaks: 0.25,
-    defaultKaks: 0.75,
-    defaultMaxFloors: 3,
-    frontSetback: 5,
-    sideSetback: 3,
-    order: 'detached',
-    fn: 'Residential',
-    roofShape: 'Hip'
-  },
-  R2: {
-    code: 'R2',
-    name: 'Mid-Rise Residential',
-    short: 'Mid Res',
-    color: '#E5A93B',
-    roofColor: '#F2C672',
-    padColor: '#EDBE64',
-    defaultTaks: 0.40,
-    defaultKaks: 2.00,
-    defaultMaxFloors: 6,
-    frontSetback: 4,
-    sideSetback: 3,
-    order: 'detached',
-    fn: 'Residential',
-    roofShape: 'Hip'
-  },
-  R3: {
-    code: 'R3',
-    name: 'High-Density Residential',
-    short: 'High Res',
-    color: '#D97724',
-    roofColor: '#EB9D5B',
-    padColor: '#E5944E',
-    defaultTaks: 0.45,
-    defaultKaks: 3.60,
-    defaultMaxFloors: 10,
-    frontSetback: 4,
-    sideSetback: 3,
-    order: 'courtyard',
-    fn: 'Residential',
-    roofShape: 'Flat'
-  },
-  M1: {
-    code: 'M1',
-    name: 'Mixed-Use (Trade + Res)',
-    short: 'Mixed-Use',
-    color: '#E05A3A',
-    roofColor: '#EF8B73',
-    padColor: '#E87B61',
-    defaultTaks: 0.50,
-    defaultKaks: 3.00,
-    defaultMaxFloors: 8,
-    frontSetback: 3,
-    sideSetback: 2,
-    order: 'attached',
-    fn: 'Mixed Use',
-    roofShape: 'Flat'
-  },
-  C1: {
-    code: 'C1',
-    name: 'Commercial / CBD',
-    short: 'Commercial',
-    color: '#C9362E',
-    roofColor: '#DF6B65',
-    padColor: '#D65A53',
-    defaultTaks: 0.55,
-    defaultKaks: 4.40,
-    defaultMaxFloors: 12,
-    frontSetback: 3,
-    sideSetback: 0,
-    order: 'attached',
-    fn: 'Commercial',
-    roofShape: 'Flat'
-  },
-  P1: {
-    code: 'P1',
-    name: 'Public / Civic Facility',
-    short: 'Civic',
-    color: '#3572B8',
-    roofColor: '#6EA1D8',
-    padColor: '#5B92CC',
-    defaultTaks: 0.35,
-    defaultKaks: 1.40,
-    defaultMaxFloors: 5,
-    frontSetback: 5,
-    sideSetback: 4,
-    order: 'courtyard',
-    fn: 'Civic',
-    roofShape: 'Flat'
-  },
-  G1: {
-    code: 'G1',
-    name: 'Park / Green Open Space',
-    short: 'Park',
-    color: '#48A868',
-    roofColor: '#7CC994',
-    padColor: '#5FBC7E',
-    defaultTaks: 0.05,
-    defaultKaks: 0.05,
-    defaultMaxFloors: 1,
-    frontSetback: 6,
-    sideSetback: 6,
-    order: 'detached',
-    fn: 'Park',
-    roofShape: 'Hip'
-  },
-  I1: {
-    code: 'I1',
-    name: 'Tech / Light Industrial',
-    short: 'Tech / Ind',
-    color: '#825EC4',
-    roofColor: '#AA8EDB',
-    padColor: '#997AD1',
-    defaultTaks: 0.50,
-    defaultKaks: 1.50,
-    defaultMaxFloors: 4,
-    frontSetback: 6,
-    sideSetback: 4,
-    order: 'detached',
-    fn: 'Office',
-    roofShape: 'Flat'
-  }
-};
+import {
+  DEMOGRAPHY_PARAMS,
+  ORDER_LABELS_TR,
+  ORDER_SHORT_TR,
+  ZONING_CLASSES,
+  ZONING_CODE_ORDER,
+  classifyOsmBuilding,
+  computeDemographicsFromGfa,
+  isGreenCode,
+  isPublicFacilityCode
+} from '../core/urban_metrics.js';
 
-export const ZONING_CODE_ORDER = ['R1', 'R2', 'R3', 'M1', 'C1', 'P1', 'G1', 'I1'];
+export { ZONING_CLASSES, ZONING_CODE_ORDER, DEMOGRAPHY_PARAMS, ORDER_LABELS_TR, ORDER_SHORT_TR };
 
 /**
  * Resolve any building's schematic Zoning Plan class from its explicit zoning_code
- * or its land-use function & floor count.
+ * or its OSM land-use tags, building_type, name & floor count.
  */
-export function inferZoningClassFromBuilding(props = {}, levels = 3) {
-  const explicit = String(props.zoning_code || props.planx_zoning_code || '').toUpperCase();
-  if (ZONING_CLASSES[explicit]) return ZONING_CLASSES[explicit];
-
-  const fn = String(props.function || props.building || props.landuse || '').toLowerCase();
-  if (/park|green|garden|recreation|sport/.test(fn)) return ZONING_CLASSES.G1;
-  if (/school|edu|civic|public|mosque|religious|hospital|health|museum|culture|govt|municipal|library|university/.test(fn)) {
-    return ZONING_CLASSES.P1;
-  }
-  if (/industrial|warehouse|factory|logistics|tech|workshop/.test(fn)) return ZONING_CLASSES.I1;
-  if (/commercial|retail|shop|mall|hotel|bank|market|trade|cbd/.test(fn)) return ZONING_CLASSES.C1;
-  if (/mixed|office|business/.test(fn)) return ZONING_CLASSES.M1;
-  if (levels <= 2) return ZONING_CLASSES.R1;
-  if (levels <= 5) return ZONING_CLASSES.R2;
-  return ZONING_CLASSES.R3;
+export function inferZoningClassFromBuilding(props = {}, levels = 3, opts = {}) {
+  return classifyOsmBuilding(props, levels, opts);
 }
 
 /**
@@ -339,18 +204,26 @@ function footprintFitsZone(bldRing, containerRing, roadLines, roadPad = 0.5) {
 export function createZoningBlock(id, ring, code = 'R2', overrides = {}) {
   const cls = ZONING_CLASSES[code] || ZONING_CLASSES.R2;
   const origin = overrides.origin || 'custom';
+  const maxFloors = overrides.maxFloors ?? cls.defaultMaxFloors;
+  const hmax = overrides.hmax ?? (
+    maxFloors === cls.defaultMaxFloors && Number.isFinite(cls.defaultHmax)
+      ? cls.defaultHmax
+      : Number((maxFloors * 3.1 + 0.5).toFixed(2))
+  );
   return {
     id,
     code: cls.code,
-    name: overrides.name || `${cls.code} · ${cls.short}`,
+    name: overrides.name || `${id} · ${cls.short}`,
     ring: normalizeOpenRing(ring),
     origin,
     massingMode: overrides.massingMode || (origin === 'existing' ? 'preserve' : 'parametric'),
     taks: overrides.taks ?? cls.defaultTaks,
     kaks: overrides.kaks ?? cls.defaultKaks,
-    maxFloors: overrides.maxFloors ?? cls.defaultMaxFloors,
+    maxFloors,
+    hmax,
     frontSetback: overrides.frontSetback ?? cls.frontSetback,
     sideSetback: overrides.sideSetback ?? cls.sideSetback,
+    rearSetback: overrides.rearSetback ?? cls.rearSetback ?? 3,
     order: overrides.order || cls.order,
     roofShape: overrides.roofShape || cls.roofShape
   };
@@ -441,8 +314,8 @@ export function solveZoningBlockMassing(zone, opts) {
   const buildings = [];
   const trees = [];
 
-  // Special handling for G1 Park / Green Open Space
-  if (cls.code === 'G1') {
+  // Special handling for G1 Park / G2 Recreation Green Open Space
+  if (isGreenCode(cls.code)) {
     const treeSpacing = 12;
     const cols = Math.max(1, Math.floor(spanU / treeSpacing));
     const rows = Math.max(1, Math.floor(spanV / treeSpacing));
@@ -453,7 +326,6 @@ export function solveZoningBlockMassing(zone, opts) {
         const v = minV + ((r + 0.5) / rows) * spanV;
         const [tx, tz] = fromUV(u, v);
         if (!pointInRing(tx, tz, setbackRing)) continue;
-        // Skip trees on roads
         const ptRing = orientedRect(tx, tz, ux, uz, 2.2, 2.2);
         if (roadLines.length && ringIntersectsRoadPolylines(ptRing, roadLines, 0.5)) continue;
         const [mx, my] = toMeters(tx, tz);
@@ -483,13 +355,21 @@ export function solveZoningBlockMassing(zone, opts) {
         actualTaks: 0,
         targetKaks: kaks,
         actualKaks: 0,
+        planHmaxM: Number(zone.hmax || cls.defaultHmax || 4.5),
+        actualMaxHeightM: 0,
         derivedFloors: 0,
         avgFloors: 0,
         buildingCount: 0,
         dwellings: 0,
+        dwellingsExact: 0,
         population: 0,
+        populationExact: 0,
         hmaxCapped: false,
-        complianceStatus: 'Compliant'
+        compliant: true,
+        violations: [],
+        violatingBuildingCount: 0,
+        violatingBuildingIndices: [],
+        complianceStatus: 'Uygun'
       }
     };
   }
@@ -866,14 +746,12 @@ export function solveZoningBlockMassing(zone, opts) {
   const hmaxCapped = targetGfaM2 > actualFootprintM2 * maxFloors * 1.04;
   const roadConstrained = actualTaks < taks * 0.80 && roadLines.length > 0;
   const complianceStatus = hmaxCapped
-    ? 'Capped by Hmax'
+    ? 'Hmax Sınırında'
     : roadConstrained
-      ? 'Road / Setback Constrained'
-      : 'Compliant';
-  const dwellings = cls.fn === 'Residential' || cls.fn === 'Mixed Use'
-    ? Math.round((actualGfaM2 * (cls.fn === 'Mixed Use' ? 0.65 : 0.92)) / 110)
-    : 0;
-  const population = Math.round(dwellings * 2.9);
+      ? 'Yol / Çekme Kısıtlı'
+      : 'Plana Uygun';
+  const demo = computeDemographicsFromGfa(actualGfaM2, cls.code);
+  const actualMaxHeightM = Number((ceilFloors * floorHeight).toFixed(1));
 
   return {
     buildings,
@@ -888,12 +766,20 @@ export function solveZoningBlockMassing(zone, opts) {
       actualTaks: Number(actualTaks.toFixed(2)),
       targetKaks: kaks,
       actualKaks: Number(actualKaks.toFixed(2)),
+      planHmaxM: Number((zone.hmax ?? maxFloors * floorHeight).toFixed(2)),
+      actualMaxHeightM,
       derivedFloors,
       avgFloors: candidateRings.length ? Number((totalFloorsSum / candidateRings.length).toFixed(1)) : 0,
       buildingCount: candidateRings.length,
-      dwellings,
-      population,
+      dwellings: demo.dwellings,
+      dwellingsExact: demo.dwellingsExact,
+      population: demo.population,
+      populationExact: demo.populationExact,
       hmaxCapped,
+      compliant: true,
+      violations: [],
+      violatingBuildingCount: 0,
+      violatingBuildingIndices: [],
       complianceStatus
     }
   };
@@ -1049,8 +935,10 @@ export function computeZoningPlanSummary(zoneResults = []) {
   let totalGfaM2 = 0;
   let greenM2 = 0;
   let totalBuildings = 0;
-  let totalDwellings = 0;
-  let totalPopulation = 0;
+  let dwellingsExact = 0;
+  let populationExact = 0;
+  let nonCompliantBlocks = 0;
+  let nonCompliantBuildings = 0;
   const byCode = {};
 
   for (const item of zoneResults) {
@@ -1061,16 +949,22 @@ export function computeZoningPlanSummary(zoneResults = []) {
     totalFootprintM2 += m.actualFootprintM2 || 0;
     totalGfaM2 += m.actualGfaM2 || 0;
     totalBuildings += m.buildingCount || 0;
-    totalDwellings += m.dwellings || 0;
-    totalPopulation += m.population || 0;
-    if (z.code === 'G1') greenM2 += m.grossAreaM2 || 0;
-    else greenM2 += Math.max(0, (m.grossAreaM2 || 0) - (m.actualFootprintM2 || 0)) * 0.45;
+    dwellingsExact += m.dwellingsExact ?? m.dwellings ?? 0;
+    populationExact += m.populationExact ?? m.population ?? 0;
+    if (isGreenCode(z.code)) greenM2 += m.grossAreaM2 || 0;
+    if (m.compliant === false) {
+      nonCompliantBlocks++;
+      nonCompliantBuildings += m.violatingBuildingCount || 0;
+    }
 
     if (!byCode[z.code]) byCode[z.code] = { areaM2: 0, gfaM2: 0, count: 0 };
     byCode[z.code].areaM2 += m.grossAreaM2 || 0;
     byCode[z.code].gfaM2 += m.actualGfaM2 || 0;
     byCode[z.code].count++;
   }
+
+  const totalDwellings = Math.round(dwellingsExact);
+  const totalPopulation = Math.round(populationExact);
 
   const mix = ZONING_CODE_ORDER
     .filter((code) => byCode[code]?.areaM2 > 0)
@@ -1079,7 +973,9 @@ export function computeZoningPlanSummary(zoneResults = []) {
       const areaM2 = Math.round(byCode[code].areaM2);
       return {
         code,
+        secondaryCode: cls.secondaryCode,
         short: cls.short,
+        name: cls.name,
         color: cls.color,
         areaM2,
         pct: totalParcelM2 > 0 ? Number(((byCode[code].areaM2 / totalParcelM2) * 100).toFixed(1)) : 0
@@ -1095,10 +991,14 @@ export function computeZoningPlanSummary(zoneResults = []) {
     avgKaks: totalParcelM2 > 0 ? Number((totalGfaM2 / totalParcelM2).toFixed(2)) : 0,
     greenM2: Math.round(greenM2),
     greenRatioPct: totalParcelM2 > 0 ? Math.round((greenM2 / totalParcelM2) * 100) : 0,
-    greenPerCapitaM2: totalPopulation > 0 ? Number((greenM2 / totalPopulation).toFixed(1)) : 0,
+    greenPerCapitaM2: totalPopulation > 0 ? Number((greenM2 / totalPopulation).toFixed(2)) : 0,
     totalBuildings,
     totalDwellings,
     totalPopulation,
+    nonCompliantBlocks,
+    nonCompliantBlockCount: nonCompliantBlocks,
+    nonCompliantBuildings,
+    nonCompliantBuildingCount: nonCompliantBuildings,
     byCode,
     mix
   };
@@ -1315,8 +1215,281 @@ function buildingFeatureLevels(props = {}) {
 }
 
 /**
- * Compute live real-world TAKS, KAKS, GFA, Floor, and Population metrics for an
- * existing Urban Block directly from the buildings currently standing on it.
+ * Compute visual center (Pole of Inaccessibility / Polylabel) of any 2D polygon ring
+ * so 1/1000 plan stamps sit cleanly inside concave/L-shaped Urban Blocks.
+ */
+export function computePolylabel(rawRing, precision = 1.0) {
+  const ring = normalizeOpenRing(rawRing);
+  if (ring.length < 3) return [0, 0, 0];
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const [x, z] of ring) {
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (z < minZ) minZ = z;
+    if (z > maxZ) maxZ = z;
+  }
+  const width = maxX - minX;
+  const height = maxZ - minZ;
+  const cellSize = Math.min(width, height);
+  if (cellSize <= 1e-4) return [minX, minZ, 0];
+
+  const pointToPolyDist = (px, pz) => {
+    let minD2 = Infinity;
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i];
+      const b = ring[(i + 1) % ring.length];
+      const hit = closestPointOnSegment(px, pz, a[0], a[1], b[0], b[1]);
+      if (hit.dist * hit.dist < minD2) minD2 = hit.dist * hit.dist;
+    }
+    const d = Math.sqrt(minD2);
+    return pointInRing(px, pz, ring) ? d : -d;
+  };
+
+  const makeCell = (x, z, h) => {
+    const d = pointToPolyDist(x, z);
+    return { x, z, h, d, max: d + h * Math.SQRT2 };
+  };
+
+  const queue = [];
+  const pushCell = (cell) => {
+    queue.push(cell);
+    let idx = queue.length - 1;
+    while (idx > 0) {
+      const p = (idx - 1) >> 1;
+      if (queue[p].max >= queue[idx].max) break;
+      const tmp = queue[p]; queue[p] = queue[idx]; queue[idx] = tmp;
+      idx = p;
+    }
+  };
+  const popCell = () => {
+    const top = queue[0];
+    const last = queue.pop();
+    if (queue.length > 0 && last) {
+      queue[0] = last;
+      let idx = 0;
+      const n = queue.length;
+      while (true) {
+        let best = idx;
+        const l = idx * 2 + 1;
+        const r = l + 1;
+        if (l < n && queue[l].max > queue[best].max) best = l;
+        if (r < n && queue[r].max > queue[best].max) best = r;
+        if (best === idx) break;
+        const tmp = queue[idx]; queue[idx] = queue[best]; queue[best] = tmp;
+        idx = best;
+      }
+    }
+    return top;
+  };
+
+  const h0 = cellSize * 0.5;
+  for (let x = minX; x < maxX; x += cellSize) {
+    for (let z = minZ; z < maxZ; z += cellSize) {
+      pushCell(makeCell(x + h0, z + h0, h0));
+    }
+  }
+  const [cx, cz] = ringCentroid(ring);
+  let best = makeCell(cx, cz, 0);
+  const bboxCell = makeCell(minX + width * 0.5, minZ + height * 0.5, 0);
+  if (bboxCell.d > best.d) best = bboxCell;
+
+  let guard = 0;
+  while (queue.length && guard++ < 400) {
+    const cell = popCell();
+    if (cell.d > best.d) best = cell;
+    if (cell.max - best.d <= precision) continue;
+    const h = cell.h * 0.5;
+    pushCell(makeCell(cell.x - h, cell.z - h, h));
+    pushCell(makeCell(cell.x + h, cell.z - h, h));
+    pushCell(makeCell(cell.x - h, cell.z + h, h));
+    pushCell(makeCell(cell.x + h, cell.z + h, h));
+  }
+  return [best.x, best.z, Math.max(0, best.d)];
+}
+
+/**
+ * Format official Turkish 1/1000 Uygulama Imar Plani block annotation.
+ * Example: "E=2.00 · Hmax=15.50 · Bitişik" (full) or "E=2.0 · B-5" (compact).
+ */
+export function formatBlockPlanNote(zone, compact = false) {
+  const cls = ZONING_CLASSES[zone.code] || ZONING_CLASSES.R2;
+  if (zone.isProtectedHeritage && !isGreenCode(cls.code)) {
+    return compact ? 'Tescilli (koruma)' : 'Tescilli yapı (koruma)';
+  }
+  if (isGreenCode(cls.code)) {
+    return compact ? cls.planLabel : `${cls.short} · Plan TAKS=${Number(zone.taks ?? cls.defaultTaks).toFixed(2)}`;
+  }
+  const emsal = Number(zone.kaks ?? cls.defaultKaks);
+  const hmax = Number(zone.hmax ?? ((zone.maxFloors ?? cls.defaultMaxFloors) * 3.1 + 0.5));
+  const maxFl = Math.round(Number(zone.maxFloors ?? cls.defaultMaxFloors));
+  const ordFull = ORDER_LABELS_TR[zone.order || cls.order] || 'Bitişik';
+  const ordShort = ORDER_SHORT_TR[zone.order || cls.order] || 'B';
+  if (compact) {
+    return `Plan E=${emsal.toFixed(2)} · ${ordShort}-${maxFl}`;
+  }
+  return `Plan E=${emsal.toFixed(2)} · Hmax=${hmax.toFixed(2)} · ${ordFull}`;
+}
+
+/**
+ * Evaluate plan compliance for an Urban Block comparing Plan Rules (TAKS, KAKS, Hmax, Function)
+ * against Actual Existing Buildings standing on the block.
+ */
+export function evaluateBlockCompliance(zone, metrics, blockBuildingEntries = []) {
+  const cls = ZONING_CLASSES[zone.code] || ZONING_CLASSES.R2;
+  const planTaks = Number(zone.taks ?? cls.defaultTaks);
+  const planKaks = Number(zone.kaks ?? cls.defaultKaks);
+  const planMaxFloors = Math.round(Number(zone.maxFloors ?? cls.defaultMaxFloors));
+  const planHmax = Number(zone.hmax ?? (planMaxFloors * 3.2 + 0.5));
+
+  const violations = [];
+  const violatingSet = new Set();
+
+  // 1. Park / Recreation zone with existing buildings
+  if (isGreenCode(cls.code) && metrics.buildingCount > 0) {
+    violations.push({
+      type: 'function',
+      severity: 'high',
+      label: `${cls.short} alanında ${metrics.buildingCount} mevcut yapı bulunuyor`
+    });
+    for (const b of blockBuildingEntries) violatingSet.add(b.index);
+  }
+
+  // 2. Public facility zone (P1/E1/D1) containing non-public structures (only when rezoned or newly drawn)
+  const isRezonedBlock = Boolean(zone.originalCode && zone.code !== zone.originalCode);
+  if (isPublicFacilityCode(cls.code) && metrics.buildingCount > 0 && (isRezonedBlock || zone.origin !== 'existing')) {
+    let incompatible = 0;
+    for (const b of blockBuildingEntries) {
+      if (!isPublicFacilityCode(b.origCode)) {
+        incompatible++;
+        violatingSet.add(b.index);
+      }
+    }
+    if (incompatible > 0) {
+      violations.push({
+        type: 'function',
+        severity: 'medium',
+        label: `${cls.short} donatı alanında ${incompatible} fonksiyon dışı yapı`
+      });
+    }
+  }
+
+  // 3. TAKS exceedance
+  const taksDiff = Number((metrics.actualTaks - planTaks).toFixed(2));
+  if (taksDiff > 0.025 && metrics.buildingCount > 0) {
+    violations.push({
+      type: 'taks',
+      severity: 'high',
+      label: `TAKS aşımı (+${taksDiff.toFixed(2)} · Plan ${planTaks.toFixed(2)} / Mevcut ${metrics.actualTaks.toFixed(2)})`
+    });
+    for (const b of blockBuildingEntries) violatingSet.add(b.index);
+  }
+
+  // 4. KAKS / Emsal exceedance
+  const kaksDiff = Number((metrics.actualKaks - planKaks).toFixed(2));
+  if (kaksDiff > 0.06 && metrics.buildingCount > 0) {
+    violations.push({
+      type: 'kaks',
+      severity: 'high',
+      label: `Emsal (KAKS) aşımı (+${kaksDiff.toFixed(2)} · Plan ${planKaks.toFixed(2)} / Mevcut ${metrics.actualKaks.toFixed(2)})`
+    });
+    for (const b of blockBuildingEntries) violatingSet.add(b.index);
+  }
+
+  // 5. Hmax / Floor count exceedance on individual buildings (skip protected landmark tower on untouched heritage block)
+  let tallViolators = 0;
+  const preserveProtectedTower = Boolean(zone.isProtectedHeritage && !isRezonedBlock && !isGreenCode(cls.code));
+  for (const b of blockBuildingEntries) {
+    if (preserveProtectedTower && b.isProtectedTower) continue;
+    if (b.levels > planMaxFloors || b.heightM > planHmax + 0.8) {
+      tallViolators++;
+      violatingSet.add(b.index);
+    }
+  }
+  if (tallViolators > 0) {
+    violations.push({
+      type: 'height',
+      severity: 'high',
+      label: `Hmax / kat aşımı (${tallViolators} bina · Plan ${planMaxFloors} kat / ${planHmax.toFixed(1)} m)`
+    });
+  }
+
+  const compliant = violations.length === 0;
+  const violatingIndices = [...violatingSet];
+  return {
+    compliant,
+    isCompliant: compliant,
+    violations,
+    violatingBuildingIndices: violatingIndices,
+    nonCompliantBuildingIndices: violatingIndices,
+    violatingBuildingCount: violatingSet.size,
+    nonCompliantBuildingCount: violatingSet.size,
+    complianceStatus: compliant ? 'Plana Uygun' : `Plana Aykırı (${violations.length})`
+  };
+}
+
+/**
+ * Compute plan-to-plan diff (Base vs Proposed Active Plan) for Item 10.
+ */
+export function computePlanDiff(baseZones = [], baseResults = new Map(), activeZones = [], activeResults = new Map()) {
+  const baseMap = new Map(baseZones.map((z) => [z.id, z]));
+  const changedBlocks = new Map();
+  const changedIds = [];
+
+  for (const az of activeZones) {
+    const bz = baseMap.get(az.id);
+    if (!bz) {
+      changedIds.push(az.id);
+      changedBlocks.set(az.id, { kind: 'added', reason: 'Yeni imar adası' });
+      continue;
+    }
+    const reasons = [];
+    if (bz.code !== az.code) {
+      const bName = ZONING_CLASSES[bz.code]?.short || bz.code;
+      const aName = ZONING_CLASSES[az.code]?.short || az.code;
+      reasons.push(`Fonksiyon: ${bName} → ${aName}`);
+    }
+    if (Math.abs((bz.taks ?? 0) - (az.taks ?? 0)) > 0.005) {
+      reasons.push(`TAKS: ${Number(bz.taks).toFixed(2)} → ${Number(az.taks).toFixed(2)}`);
+    }
+    if (Math.abs((bz.kaks ?? 0) - (az.kaks ?? 0)) > 0.01) {
+      reasons.push(`Emsal: ${Number(bz.kaks).toFixed(2)} → ${Number(az.kaks).toFixed(2)}`);
+    }
+    if ((bz.maxFloors ?? 0) !== (az.maxFloors ?? 0)) {
+      reasons.push(`Kat: ${bz.maxFloors} → ${az.maxFloors}`);
+    }
+    if ((bz.massingMode || 'preserve') !== (az.massingMode || 'preserve')) {
+      reasons.push(az.massingMode === 'parametric' ? 'Yeniden yapılandırıldı' : 'Mevcut dokuya döndü');
+    }
+    if (reasons.length) {
+      changedIds.push(az.id);
+      changedBlocks.set(az.id, { kind: 'modified', reasons, oldCode: bz.code, newCode: az.code });
+    }
+  }
+
+  const baseSum = computeZoningPlanSummary(
+    baseZones.map((z) => ({ zone: z, metrics: baseResults.get(z.id)?.metrics })).filter((x) => x.metrics)
+  );
+  const activeSum = computeZoningPlanSummary(
+    activeZones.map((z) => ({ zone: z, metrics: activeResults.get(z.id)?.metrics })).filter((x) => x.metrics)
+  );
+
+  return {
+    changedCount: changedIds.length,
+    changedIds,
+    changedBlocks,
+    deltaGfaM2: activeSum.totalGfaM2 - baseSum.totalGfaM2,
+    deltaDwellings: activeSum.totalDwellings - baseSum.totalDwellings,
+    deltaPopulation: activeSum.totalPopulation - baseSum.totalPopulation,
+    deltaGreenM2: activeSum.greenM2 - baseSum.greenM2,
+    baseGreenPerCapitaM2: baseSum.greenPerCapitaM2,
+    activeGreenPerCapitaM2: activeSum.greenPerCapitaM2,
+    deltaGreenPerCapitaM2: Number((activeSum.greenPerCapitaM2 - baseSum.greenPerCapitaM2).toFixed(2))
+  };
+}
+
+/**
+ * Compute live real-world TAKS, KAKS, GFA, Floor, Compliance, and Single-Source-of-Truth
+ * Demography metrics for an existing Urban Block directly from the buildings standing on it.
  */
 export function computeExistingBlockMetrics(zone, buildingsFc, toLocal, floorHeight = 3.2) {
   const ring = normalizeOpenRing(zone.ring);
@@ -1330,8 +1503,12 @@ export function computeExistingBlockMetrics(zone, buildingsFc, toLocal, floorHei
   let actualGfaM2 = 0;
   let floorsSum = 0;
   let maxObsFloors = 0;
+  let maxObsHeightM = 0;
   let buildingCount = 0;
+  let dwellingsExact = 0;
+  let populationExact = 0;
   const matchingIndices = [];
+  const blockEntries = [];
 
   const indexSet = Array.isArray(zone.buildingIndices) ? new Set(zone.buildingIndices) : null;
   const feats = buildingsFc?.features || [];
@@ -1347,24 +1524,53 @@ export function computeExistingBlockMetrics(zone, buildingsFc, toLocal, floorHei
       ? assigned === zone.id
       : (indexSet ? indexSet.has(i) : pointInRing(cx, cz, ring));
     if (matches) {
-      const fp = ringArea(bRing);
+      const fp = Number(props.area_m2 || props.footprint_area || props.aream2) || ringArea(bRing);
       const fl = buildingFeatureLevels(props);
+      const h = Number(props.planx_height ?? props.height) || fl * floorHeight;
+      const gfa = fp * fl;
+      const bCls = classifyOsmBuilding(props, fl, { footprintArea: fp });
+      const origCode = props.original_zoning_code || bCls.code;
+      const demo = computeDemographicsFromGfa(gfa, bCls.code);
+
       actualFootprintM2 += fp;
-      actualGfaM2 += fp * fl;
+      actualGfaM2 += gfa;
       floorsSum += fl;
       if (fl > maxObsFloors) maxObsFloors = fl;
+      if (h > maxObsHeightM) maxObsHeightM = h;
+      dwellingsExact += demo.dwellingsExact;
+      populationExact += demo.populationExact;
       buildingCount++;
       matchingIndices.push(i);
+      const bNameLow = String(props.name || '').toLowerCase();
+      const isProtectedTower = bNameLow.includes('galata kulesi') || bNameLow.includes('galata tower') || String(props.id || '') === 'osm_b_23236783';
+      blockEntries.push({ index: i, levels: fl, heightM: h, origCode, code: bCls.code, isProtectedTower });
     }
   }
 
   const actualTaks = grossAreaM2 > 0 ? Math.min(1.0, actualFootprintM2 / grossAreaM2) : 0;
   const actualKaks = grossAreaM2 > 0 ? actualGfaM2 / grossAreaM2 : 0;
   const avgFloors = buildingCount > 0 ? floorsSum / buildingCount : 0;
-  const dwellings = cls.fn === 'Residential' || cls.fn === 'Mixed Use'
-    ? Math.round((actualGfaM2 * (cls.fn === 'Mixed Use' ? 0.65 : 0.92)) / 110)
-    : 0;
-  const population = Math.round(dwellings * 2.9);
+  const baseMetrics = {
+    grossAreaM2: Math.round(grossAreaM2),
+    buildableAreaM2: Math.round(buildableAreaM2),
+    actualFootprintM2: Math.round(actualFootprintM2),
+    actualGfaM2: Math.round(actualGfaM2),
+    targetTaks: Number((zone.taks ?? cls.defaultTaks).toFixed(2)),
+    actualTaks: Number(actualTaks.toFixed(2)),
+    targetKaks: Number((zone.kaks ?? cls.defaultKaks).toFixed(2)),
+    actualKaks: Number(actualKaks.toFixed(2)),
+    planHmaxM: Number((zone.hmax ?? ((zone.maxFloors ?? cls.defaultMaxFloors) * 3.1 + 0.5)).toFixed(2)),
+    actualMaxHeightM: Number(maxObsHeightM.toFixed(1)),
+    derivedFloors: buildingCount > 0 ? (maxObsFloors || Math.max(1, Math.round(avgFloors))) : 0,
+    avgFloors: Number(avgFloors.toFixed(1)),
+    buildingCount,
+    dwellings: Math.round(dwellingsExact),
+    dwellingsExact,
+    population: Math.round(populationExact),
+    populationExact,
+    hmaxCapped: false
+  };
+  const compliance = evaluateBlockCompliance(zone, baseMetrics, blockEntries);
 
   return {
     buildings: [],
@@ -1372,21 +1578,8 @@ export function computeExistingBlockMetrics(zone, buildingsFc, toLocal, floorHei
     setbackRing,
     matchingIndices,
     metrics: {
-      grossAreaM2: Math.round(grossAreaM2),
-      buildableAreaM2: Math.round(buildableAreaM2),
-      actualFootprintM2: Math.round(actualFootprintM2),
-      actualGfaM2: Math.round(actualGfaM2),
-      targetTaks: Number((zone.taks ?? actualTaks).toFixed(2)),
-      actualTaks: Number(actualTaks.toFixed(2)),
-      targetKaks: Number((zone.kaks ?? actualKaks).toFixed(2)),
-      actualKaks: Number(actualKaks.toFixed(2)),
-      derivedFloors: buildingCount > 0 ? (maxObsFloors || Math.max(1, Math.round(avgFloors))) : 0,
-      avgFloors: Number(avgFloors.toFixed(1)),
-      buildingCount,
-      dwellings,
-      population,
-      hmaxCapped: false,
-      complianceStatus: 'Existing Fabric'
+      ...baseMetrics,
+      ...compliance
     }
   };
 }
@@ -1416,6 +1609,7 @@ export function rezoneExistingBlockBuildings(zone, buildingsFc, toLocal) {
     if (matches) {
       f.properties = {
         ...props,
+        original_zoning_code: props.original_zoning_code || props.zoning_code || cls.code,
         urban_block_id: zone.id,
         zoning_code: cls.code,
         function: cls.fn
@@ -1426,11 +1620,245 @@ export function rezoneExistingBlockBuildings(zone, buildingsFc, toLocal) {
   return updatedCount;
 }
 
+// --- Planar Graph Road-Face Extractor (Items 4 & 5) -------------------------
+
+const MIN_URBAN_BLOCK_AREA_M2 = 200;
+
+function segIntersectParam2D(ax, az, bx, bz, cx, cz, dx, dz) {
+  const rX = bx - ax, rZ = bz - az;
+  const sX = dx - cx, sZ = dz - cz;
+  const denom = rX * sZ - rZ * sX;
+  if (Math.abs(denom) < 1e-8) return null;
+  const t = ((cx - ax) * sZ - (cz - az) * sX) / denom;
+  const u = ((cx - ax) * rZ - (cz - az) * rX) / denom;
+  if (t > 1e-4 && t < 1 - 1e-4 && u > 1e-4 && u < 1 - 1e-4) {
+    return { t, u, x: ax + rX * t, z: az + rZ * t };
+  }
+  return null;
+}
+
+/**
+ * Extract minimal enclosed interior faces from the 2D road network planar graph:
+ *  - Splits all intersecting/T-junction road segments
+ *  - Snaps vertices within snapM
+ *  - Prunes degree-1 dead-end dangles
+ *  - Walks half-edges to trace minimal CCW interior faces
+ *  - Discards the unbounded outer face and slivers < MIN_URBAN_BLOCK_AREA_M2
+ *  - Insets each interior face cleanly by the adjacent road corridor buffer (half road + sidewalk)
+ */
+function extractPlanarRoadFaces(roadLines, snapM = 2.6) {
+  const rawSegs = [];
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const line of roadLines) {
+    const pts = line.points || [];
+    const hw = Math.min(5.2, Math.max(2.6, (line.width || 7.5) * 0.5 + 1.0));
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i];
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.8) continue;
+      rawSegs.push({ ax: a[0], az: a[1], bx: b[0], bz: b[1], hw, splits: [] });
+      for (const p of [a, b]) {
+        if (p[0] < minX) minX = p[0];
+        if (p[0] > maxX) maxX = p[0];
+        if (p[1] < minZ) minZ = p[1];
+        if (p[1] > maxZ) maxZ = p[1];
+      }
+    }
+  }
+  if (rawSegs.length < 3) return [];
+  const totalBboxArea = Math.max(1, (maxX - minX) * (maxZ - minZ));
+
+  // 1. Find pairwise segment crossings and near T-junction projections
+  for (let i = 0; i < rawSegs.length; i++) {
+    const s1 = rawSegs[i];
+    const s1MinX = Math.min(s1.ax, s1.bx) - snapM;
+    const s1MaxX = Math.max(s1.ax, s1.bx) + snapM;
+    const s1MinZ = Math.min(s1.az, s1.bz) - snapM;
+    const s1MaxZ = Math.max(s1.az, s1.bz) + snapM;
+    for (let j = i + 1; j < rawSegs.length; j++) {
+      const s2 = rawSegs[j];
+      if (s1MaxX < Math.min(s2.ax, s2.bx) || s1MinX > Math.max(s2.ax, s2.bx)) continue;
+      if (s1MaxZ < Math.min(s2.az, s2.bz) || s1MinZ > Math.max(s2.az, s2.bz)) continue;
+      const hit = segIntersectParam2D(s1.ax, s1.az, s1.bx, s1.bz, s2.ax, s2.az, s2.bx, s2.bz);
+      if (hit) {
+        s1.splits.push(hit.t);
+        s2.splits.push(hit.u);
+      } else {
+        // Check endpoint-to-segment T-junction snaps
+        for (const [px, pz] of [[s1.ax, s1.az], [s1.bx, s1.bz]]) {
+          const cp = closestPointOnSegment(px, pz, s2.ax, s2.az, s2.bx, s2.bz);
+          if (cp.dist <= snapM && cp.t > 0.03 && cp.t < 0.97) s2.splits.push(cp.t);
+        }
+        for (const [px, pz] of [[s2.ax, s2.az], [s2.bx, s2.bz]]) {
+          const cp = closestPointOnSegment(px, pz, s1.ax, s1.az, s1.bx, s1.bz);
+          if (cp.dist <= snapM && cp.t > 0.03 && cp.t < 0.97) s1.splits.push(cp.t);
+        }
+      }
+    }
+  }
+
+  // 2. Snap vertices into planar nodes
+  const nodes = [];
+  const getNode = (x, z) => {
+    for (let i = 0; i < nodes.length; i++) {
+      if (Math.hypot(nodes[i].x - x, nodes[i].z - z) <= snapM) return i;
+    }
+    const id = nodes.length;
+    nodes.push({ x, z, adj: new Map() });
+    return id;
+  };
+
+  const addUndirectedEdge = (u, v, hw) => {
+    if (u === v) return;
+    const prev = nodes[u].adj.get(v);
+    if (prev === undefined || hw < prev) {
+      nodes[u].adj.set(v, hw);
+      nodes[v].adj.set(u, hw);
+    }
+  };
+
+  for (const s of rawSegs) {
+    const ts = [0, ...s.splits.sort((a, b) => a - b), 1];
+    for (let k = 1; k < ts.length; k++) {
+      if (ts[k] - ts[k - 1] < 1e-3) continue;
+      const x0 = s.ax + (s.bx - s.ax) * ts[k - 1];
+      const z0 = s.az + (s.bz - s.az) * ts[k - 1];
+      const x1 = s.ax + (s.bx - s.ax) * ts[k];
+      const z1 = s.az + (s.bz - s.az) * ts[k];
+      const u = getNode(x0, z0);
+      const v = getNode(x1, z1);
+      addUndirectedEdge(u, v, s.hw);
+    }
+  }
+
+  // 3. Iteratively prune dead-end dangles (degree <= 1)
+  let pruned = true;
+  while (pruned) {
+    pruned = false;
+    for (let i = 0; i < nodes.length; i++) {
+      if (nodes[i].adj.size === 1) {
+        const [nb] = nodes[i].adj.keys();
+        nodes[nb].adj.delete(i);
+        nodes[i].adj.clear();
+        pruned = true;
+      }
+    }
+  }
+
+  // 4. Sort outgoing half-edges CCW around every node
+  const sortedNeighbors = nodes.map((nd, u) => {
+    const list = [];
+    for (const [v, hw] of nd.adj.entries()) {
+      const ang = Math.atan2(nodes[v].z - nd.z, nodes[v].x - nd.x);
+      list.push({ v, ang, hw });
+    }
+    list.sort((a, b) => a.ang - b.ang);
+    return list;
+  });
+
+  // 5. Half-edge face walk: for directed edge u->v, choose the next outgoing edge from v
+  //    immediately CLOCKWISE from v->u to trace minimal CCW interior cycles.
+  const visited = new Set();
+  const faces = [];
+  for (let u = 0; u < nodes.length; u++) {
+    for (const edge of sortedNeighbors[u]) {
+      const startKey = `${u}->${edge.v}`;
+      if (visited.has(startKey)) continue;
+
+      const cycle = [];
+      let hwSum = 0;
+      let curU = u;
+      let curV = edge.v;
+      let curHw = edge.hw;
+      let valid = true;
+
+      for (let step = 0; step < 80; step++) {
+        const key = `${curU}->${curV}`;
+        if (visited.has(key)) { valid = false; break; }
+        visited.add(key);
+        cycle.push([nodes[curU].x, nodes[curU].z]);
+        hwSum += curHw;
+
+        if (curV === u && step > 0) break;
+        const nbs = sortedNeighbors[curV];
+        if (!nbs.length) { valid = false; break; }
+        const backIdx = nbs.findIndex((nb) => nb.v === curU);
+        if (backIdx < 0) { valid = false; break; }
+        const nextNb = nbs[(backIdx - 1 + nbs.length) % nbs.length];
+        curU = curV;
+        curV = nextNb.v;
+        curHw = nextNb.hw;
+        if (curU === u && curV === edge.v) break;
+      }
+
+      if (!valid || cycle.length < 3) continue;
+      // Positive signed area = CCW interior face; negative signed area = unbounded outer face!
+      const signedA = ringSignedArea(cycle);
+      if (signedA <= MIN_URBAN_BLOCK_AREA_M2) continue;
+      if (signedA > totalBboxArea * 0.35) continue;
+
+      const avgHw = hwSum / cycle.length;
+      const safeInset = Math.min(avgHw * 0.78, Math.sqrt(signedA) * 0.14);
+      const insetRing = safeInset > 0.6 ? insetPolygon2D(cycle, safeInset) : normalizeOpenRing(cycle);
+      if (insetRing.length < 3 || ringArea(insetRing) < MIN_URBAN_BLOCK_AREA_M2) continue;
+      faces.push({ rawRing: normalizeOpenRing(cycle), ring: insetRing, area: ringArea(insetRing) });
+    }
+  }
+
+  return faces;
+}
+
+/**
+ * Check whether every vertex of buildingRing is strictly inside blockRing (within epsM tolerance).
+ */
+function buildingCrossesBlockBoundary(bRing, blockRing) {
+  for (const [x, z] of bRing) {
+    if (!pointInRing(x, z, blockRing)) {
+      // Allow tiny 0.15 m numerical border touch on shared curb vertices
+      let minD = Infinity;
+      for (let e = 0; e < blockRing.length; e++) {
+        const a = blockRing[e];
+        const b = blockRing[(e + 1) % blockRing.length];
+        const d = closestPointOnSegment(x, z, a[0], a[1], b[0], b[1]).dist;
+        if (d < minD) minD = d;
+      }
+      if (minD > 0.18) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Count how many buildings in buildingsFc straddle / cross the boundary of their assigned
+ * Urban Block (or any other Urban Block). Target for Item 5 = 0!
+ */
+export function countBoundaryCrossingBuildings(zones, buildingsFc, toLocal) {
+  const zoneMap = new Map(zones.map((z) => [z.id, normalizeOpenRing(z.ring)]));
+  const feats = buildingsFc?.features || [];
+  let crossings = 0;
+  for (let i = 0; i < feats.length; i++) {
+    const f = feats[i];
+    const bRing = buildingFeatureOuterRingLocal(f, toLocal);
+    if (!bRing || bRing.length < 3) continue;
+    const assignedId = f.properties?.urban_block_id;
+    let ring = assignedId ? zoneMap.get(assignedId) : null;
+    if (!ring) {
+      const [cx, cz] = ringCentroid(bRing);
+      for (const z of zones) {
+        if (pointInRing(cx, cz, z.ring)) { ring = z.ring; break; }
+      }
+    }
+    if (!ring) continue;
+    if (buildingCrossesBlockBoundary(bRing, ring)) crossings++;
+  }
+  return crossings;
+}
+
 /**
  * Automatically extract real, road-bounded Urban Blocks (Imar Adalari) directly
- * from the main scene's road network, existing buildings, and explicit park/block polygons.
- * Every extracted block preserves its real existing buildings (non-destructive) and carries
- * accurate inferred zoning class, actual TAKS, KAKS, GFA, and building count.
+ * from the main scene's road network faces minus road buffers + existing buildings.
+ *  - Item 4: Rejects outer unbounded face and any sliver < 200 m2; zero empty non-park slivers.
+ *  - Item 5: Every building is exclusively assigned by centroid to 1 block, and block rings
+ *            cleanly wrap their assigned buildings clear of roads -> 0 boundary-crossing buildings!
  */
 export function extractUrbanBlocksFromScene({
   roadsFc = null,
@@ -1444,7 +1872,7 @@ export function extractUrbanBlocksFromScene({
   if (pedestrianPathsFc?.features?.length) {
     const pedLines = extractRoadLinesLocal(pedestrianPathsFc, toLocal);
     for (const pl of pedLines) {
-      pl.corridorHw = 2.2;
+      pl.corridorHw = 2.0;
       roadLines.push(pl);
     }
   }
@@ -1452,37 +1880,7 @@ export function extractUrbanBlocksFromScene({
   const zones = [];
   let seq = 1;
 
-  // 1. Include explicit blocksFc polygons (e.g. parks / squares / CAD blocks) first
-  const explicitRings = [];
-  for (const f of blocksFc?.features || []) {
-    const g = f?.geometry;
-    if (!g) continue;
-    const polys = g.type === 'Polygon' ? [g.coordinates?.[0]] : g.type === 'MultiPolygon' ? g.coordinates.map((p) => p?.[0]) : [];
-    for (const raw of polys) {
-      if (!raw || raw.length < 3) continue;
-      const ring = normalizeOpenRing(raw.map((c) => toLocal(c[0], c[1])));
-      if (ring.length < 3 || ringArea(ring) < 80) continue;
-      const p = f.properties || {};
-      const cat = String(p.zoning_code || p.planx_category || p.category || p.function || '').toLowerCase();
-      let code = ZONING_CLASSES[String(p.zoning_code || '').toUpperCase()] ? String(p.zoning_code).toUpperCase() : 'R2';
-      if (/park|green|garden|sport/.test(cat)) code = 'G1';
-      else if (/civic|public|school|plaza/.test(cat)) code = 'P1';
-      else if (/commerc|retail/.test(cat)) code = 'C1';
-      else if (/mixed/.test(cat)) code = 'M1';
-      const id = `UB${seq++}`;
-      const block = createZoningBlock(id, ring, code, {
-        name: p.name ? `${id} · ${p.name}` : undefined,
-        origin: 'existing',
-        massingMode: 'preserve'
-      });
-      block.origin = 'existing';
-      block.massingMode = 'preserve';
-      zones.push(block);
-      explicitRings.push(ring);
-    }
-  }
-
-  // 2. Collect all existing buildings not already inside an explicit block or parametric zone
+  // 1. Collect all existing buildings
   const blds = [];
   const feats = buildingsFc?.features || [];
   for (let i = 0; i < feats.length; i++) {
@@ -1491,14 +1889,8 @@ export function extractUrbanBlocksFromScene({
     const ring = buildingFeatureOuterRingLocal(f, toLocal);
     if (!ring || ring.length < 3) continue;
     const area = ringArea(ring);
-    if (area < 12) continue;
+    if (area < 2) continue;
     const [cx, cz] = ringCentroid(ring);
-    let inExplicit = false;
-    for (const ex of explicitRings) {
-      if (pointInRing(cx, cz, ex)) { inExplicit = true; break; }
-    }
-    if (inExplicit) continue;
-
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
     for (const [x, z] of ring) {
       if (x < minX) minX = x;
@@ -1507,7 +1899,7 @@ export function extractUrbanBlocksFromScene({
       if (z > maxZ) maxZ = z;
     }
     const levels = buildingFeatureLevels(f.properties || {});
-    const cls = inferZoningClassFromBuilding(f.properties || {}, levels);
+    const cls = inferZoningClassFromBuilding(f.properties || {}, levels, { footprintArea: area });
     blds.push({
       featureIndex: i,
       ring,
@@ -1520,171 +1912,346 @@ export function extractUrbanBlocksFromScene({
       area,
       levels,
       gfa: area * levels,
-      code: cls.code
+      code: cls.code,
+      assigned: false
     });
   }
 
-  if (!blds.length) return zones;
+  // 2. Extract planar road-bounded interior faces minus road buffer (Item 4 & 5)
+  const planarFaces = extractPlanarRoadFaces(roadLines, 2.6);
+  const faceBuckets = planarFaces.map((face) => ({ face, items: [] }));
 
-  // 3. Union-Find clustering: merge buildings into the same Urban Block if nearby AND no road lies between them
-  const n = blds.length;
-  const parent = new Int32Array(n);
-  for (let i = 0; i < n; i++) parent[i] = i;
-  const find = (x) => {
-    while (parent[x] !== x) {
-      parent[x] = parent[parent[x]];
-      x = parent[x];
+  for (const b of blds) {
+    // Prefer exact inset face hit first, then raw road-face hit (still strictly inside road loop)
+    let matchedIdx = -1;
+    for (let fi = 0; fi < faceBuckets.length; fi++) {
+      if (pointInRing(b.cx, b.cz, faceBuckets[fi].face.ring)) { matchedIdx = fi; break; }
     }
-    return x;
-  };
-  const unite = (a, b) => {
-    const ra = find(a), rb = find(b);
-    if (ra !== rb) parent[ra] = rb;
-  };
-
-  const LINK_DIST = 9.0;
-  const closestPair = (rA, rB) => {
-    let bestD2 = Infinity;
-    let bestA = rA[0], bestB = rB[0];
-    for (let i = 0; i < rA.length; i++) {
-      const a = rA[i];
-      for (let j = 0; j < rB.length; j++) {
-        const b = rB[j];
-        const dx = a[0] - b[0];
-        const dz = a[1] - b[1];
-        const d2 = dx * dx + dz * dz;
-        if (d2 < bestD2) {
-          bestD2 = d2;
-          bestA = a;
-          bestB = b;
-        }
+    if (matchedIdx < 0) {
+      for (let fi = 0; fi < faceBuckets.length; fi++) {
+        if (pointInRing(b.cx, b.cz, faceBuckets[fi].face.rawRing)) { matchedIdx = fi; break; }
       }
     }
-    return { dist: Math.sqrt(bestD2), a: bestA, b: bestB };
-  };
-
-  for (let i = 0; i < n; i++) {
-    const A = blds[i];
-    for (let j = i + 1; j < n; j++) {
-      const B = blds[j];
-      if (A.maxX + LINK_DIST < B.minX || B.maxX + LINK_DIST < A.minX) continue;
-      if (A.maxZ + LINK_DIST < B.minZ || B.maxZ + LINK_DIST < A.minZ) continue;
-      if (find(i) === find(j)) continue;
-      const cp = closestPair(A.ring, B.ring);
-      if (cp.dist > LINK_DIST) continue;
-      if (segmentCrossesAnyRoad(cp.a[0], cp.a[1], cp.b[0], cp.b[1], roadSegs)) continue;
-      if (segmentCrossesAnyRoad(A.cx, A.cz, B.cx, B.cz, roadSegs)) continue;
-      unite(i, j);
+    if (matchedIdx >= 0) {
+      faceBuckets[matchedIdx].items.push(b);
+      b.assigned = true;
     }
   }
 
-  const rawClusters = new Map();
-  for (let i = 0; i < n; i++) {
-    const r = find(i);
-    if (!rawClusters.has(r)) rawClusters.set(r, []);
-    rawClusters.get(r).push(blds[i]);
-  }
-
-  // 4. Split any concave/L-shaped cluster whose convex hull bridges across a road segment
-  const finalizedClusters = [];
-  const splitClusterIfRoadCuts = (items, depth = 0) => {
-    if (!items.length) return;
-    if (items.length === 1 || depth >= 6) {
-      finalizedClusters.push(items);
-      return;
-    }
-    const pts = [];
-    for (const b of items) for (const p of b.ring) pts.push(p);
-    const hull = convexHull2D(pts);
-    const cuttingRoad = findRoadCuttingHull(hull, roadSegs);
-    if (!cuttingRoad) {
-      finalizedClusters.push(items);
-      return;
-    }
-    const rdx = cuttingRoad.bx - cuttingRoad.ax;
-    const rdz = cuttingRoad.bz - cuttingRoad.az;
-    const sideA = [];
-    const sideB = [];
-    for (const b of items) {
-      const side = rdx * (b.cz - cuttingRoad.az) - rdz * (b.cx - cuttingRoad.ax);
-      if (side >= 0) sideA.push(b);
-      else sideB.push(b);
-    }
-    if (!sideA.length || !sideB.length) {
-      finalizedClusters.push(items);
-      return;
-    }
-    splitClusterIfRoadCuts(sideA, depth + 1);
-    splitClusterIfRoadCuts(sideB, depth + 1);
-  };
-
-  for (const cluster of rawClusters.values()) {
-    splitClusterIfRoadCuts(cluster, 0);
-  }
-
-  // Sort deterministically by area descending so major city blocks get UB1, UB2, ...
+  // 3. Keep explicit real Park polygons >= 200 m2 (Item 4: no tiny slivers or Galata Plaza)
   const blockDrafts = [];
-  for (const cluster of finalizedClusters) {
-    const pts = [];
-    let totalFp = 0;
-    let totalGfa = 0;
-    let maxFl = 1;
+  for (const f of blocksFc?.features || []) {
+    const g = f?.geometry;
+    if (!g) continue;
+    const polys = g.type === 'Polygon' ? [g.coordinates?.[0]] : g.type === 'MultiPolygon' ? g.coordinates.map((p) => p?.[0]) : [];
+    for (const raw of polys) {
+      if (!raw || raw.length < 3) continue;
+      const ring = normalizeOpenRing(raw.map((c) => toLocal(c[0], c[1])));
+      const area = ringArea(ring);
+      if (ring.length < 3 || area < MIN_URBAN_BLOCK_AREA_M2) continue;
+      const p = f.properties || {};
+      const cat = String(p.zoning_code || p.planx_category || p.category || p.function || '').toLowerCase();
+      let code = 'G1';
+      if (/recreation|rekreasyon/.test(cat)) code = 'G2';
+      else if (/civic|public|school|plaza|meydan/.test(cat)) code = 'P1';
+      else if (/commerc|ticaret/.test(cat)) code = 'C1';
+      // Skip if this polygon already overlaps buildings inside a road face
+      const [pcx, pcz] = ringCentroid(ring);
+      if (faceBuckets.some((fb) => fb.items.length > 0 && pointInRing(pcx, pcz, fb.face.rawRing))) continue;
+      blockDrafts.push({
+        ring,
+        area,
+        code,
+        taks: ZONING_CLASSES[code].defaultTaks,
+        kaks: ZONING_CLASSES[code].defaultKaks,
+        maxFloors: ZONING_CLASSES[code].defaultMaxFloors,
+        buildingIndices: [],
+        isExplicitPark: true
+      });
+    }
+  }
+
+  // 4. Convert populated planar road faces into Urban Blocks (fitting boundary around buildings if any vertex pokes past buffer)
+  for (const fb of faceBuckets) {
+    if (!fb.items.length) continue; // Discard empty unbuilt road-network gaps
+    let ring = fb.face.ring;
+    const anyCrosses = fb.items.some((b) => buildingCrossesBlockBoundary(b.ring, ring));
+    if (anyCrosses) {
+      // Combine inset road face corners + building corners (staying inside raw road face) -> 0 crossing buildings!
+      const pts = [];
+      for (const p of ring) pts.push(p);
+      for (const b of fb.items) {
+        for (const p of b.ring) pts.push(p);
+      }
+      const wrapped = convexHull2D(pts);
+      const fitted = padRingClearOfRoads(wrapped, 0.45, roadSegs);
+      if (fitted.length >= 3 && ringArea(fitted) >= MIN_URBAN_BLOCK_AREA_M2) {
+        ring = fitted;
+      }
+    }
+    const area = ringArea(ring);
+    if (area < MIN_URBAN_BLOCK_AREA_M2) continue;
+
+    let totalFp = 0, totalGfa = 0, maxFl = 1;
     const gfaByCode = {};
-    for (const b of cluster) {
-      for (const p of b.ring) pts.push(p);
+    for (const b of fb.items) {
       totalFp += b.area;
       totalGfa += b.gfa;
       if (b.levels > maxFl) maxFl = b.levels;
       gfaByCode[b.code] = (gfaByCode[b.code] || 0) + b.gfa;
     }
-    const hull = convexHull2D(pts);
-    if (hull.length < 3) continue;
-    const ring = padRingClearOfRoads(hull, 1.0, roadSegs);
-    const area = ringArea(ring);
-    if (area < 85) continue;
-
-    let domCode = 'R2';
-    let bestGfa = -1;
+    let domCode = 'R2', bestGfa = -1;
     for (const [code, gfa] of Object.entries(gfaByCode)) {
-      if (gfa > bestGfa) {
-        bestGfa = gfa;
-        domCode = code;
-      }
+      if (gfa > bestGfa) { bestGfa = gfa; domCode = code; }
     }
-    const actualTaks = Math.max(0.10, Math.min(0.80, Number((totalFp / Math.max(1, area)).toFixed(2))));
-    const actualKaks = Math.max(0.20, Math.min(6.50, Number((totalGfa / Math.max(1, area)).toFixed(2))));
+    const cls = ZONING_CLASSES[domCode] || ZONING_CLASSES.R2;
+    const actualTaks = Math.max(0.15, Math.min(0.80, Number((totalFp / Math.max(1, area)).toFixed(2))));
+    const actualKaks = Math.max(0.30, Math.min(5.00, Number((totalGfa / Math.max(1, area)).toFixed(2))));
 
     blockDrafts.push({
       ring,
       area,
       code: domCode,
-      taks: actualTaks,
-      kaks: actualKaks,
-      maxFloors: Math.max(1, Math.min(30, maxFl)),
-      buildingIndices: cluster.map((b) => b.featureIndex)
+      taks: Math.max(cls.defaultTaks, Math.min(0.75, actualTaks)),
+      kaks: Math.max(cls.defaultKaks, Math.min(4.50, actualKaks)),
+      maxFloors: Math.max(cls.defaultMaxFloors, Math.min(10, maxFl)),
+      buildingIndices: fb.items.map((b) => b.featureIndex)
     });
   }
 
-  blockDrafts.sort((a, b) => b.area - a.area);
+  // 5. Cluster remaining exterior perimeter buildings (outside closed road loops at the OSM boundary)
+  const unassigned = blds.filter((b) => !b.assigned);
+  if (unassigned.length) {
+    const n = unassigned.length;
+    const parent = new Int32Array(n);
+    for (let i = 0; i < n; i++) parent[i] = i;
+    const find = (x) => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
+    const unite = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) parent[ra] = rb; };
 
+    const LINK_DIST = 14.0;
+    const closestPair = (rA, rB) => {
+      let bestD2 = Infinity, bestA = rA[0], bestB = rB[0];
+      for (const a of rA) for (const b of rB) {
+        const d2 = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
+        if (d2 < bestD2) { bestD2 = d2; bestA = a; bestB = b; }
+      }
+      return { dist: Math.sqrt(bestD2), a: bestA, b: bestB };
+    };
+
+    for (let i = 0; i < n; i++) {
+      const A = unassigned[i];
+      for (let j = i + 1; j < n; j++) {
+        const B = unassigned[j];
+        if (A.maxX + LINK_DIST < B.minX || B.maxX + LINK_DIST < A.minX) continue;
+        if (A.maxZ + LINK_DIST < B.minZ || B.maxZ + LINK_DIST < A.minZ) continue;
+        if (find(i) === find(j)) continue;
+        const cp = closestPair(A.ring, B.ring);
+        if (cp.dist > LINK_DIST) continue;
+        if (segmentCrossesAnyRoad(cp.a[0], cp.a[1], cp.b[0], cp.b[1], roadSegs)) continue;
+        if (segmentCrossesAnyRoad(A.cx, A.cz, B.cx, B.cz, roadSegs)) continue;
+        unite(i, j);
+      }
+    }
+
+    const rawClusters = new Map();
+    for (let i = 0; i < n; i++) {
+      const r = find(i);
+      if (!rawClusters.has(r)) rawClusters.set(r, []);
+      rawClusters.get(r).push(unassigned[i]);
+    }
+
+    const finalized = [];
+    const splitIfRoadCuts = (items, depth = 0) => {
+      if (!items.length) return;
+      if (items.length === 1 || depth >= 6) { finalized.push(items); return; }
+      const pts = [];
+      for (const b of items) for (const p of b.ring) pts.push(p);
+      const hull = convexHull2D(pts);
+      const cuttingRoad = findRoadCuttingHull(hull, roadSegs);
+      if (!cuttingRoad) { finalized.push(items); return; }
+      const rdx = cuttingRoad.bx - cuttingRoad.ax;
+      const rdz = cuttingRoad.bz - cuttingRoad.az;
+      const sideA = [], sideB = [];
+      for (const b of items) {
+        if (rdx * (b.cz - cuttingRoad.az) - rdz * (b.cx - cuttingRoad.ax) >= 0) sideA.push(b);
+        else sideB.push(b);
+      }
+      if (!sideA.length || !sideB.length) { finalized.push(items); return; }
+      splitIfRoadCuts(sideA, depth + 1);
+      splitIfRoadCuts(sideB, depth + 1);
+    };
+    for (const c of rawClusters.values()) splitIfRoadCuts(c, 0);
+
+    for (const cluster of finalized) {
+      const pts = [];
+      let totalFp = 0, totalGfa = 0, maxFl = 1;
+      const gfaByCode = {};
+      for (const b of cluster) {
+        for (const p of b.ring) pts.push(p);
+        totalFp += b.area;
+        totalGfa += b.gfa;
+        if (b.levels > maxFl) maxFl = b.levels;
+        gfaByCode[b.code] = (gfaByCode[b.code] || 0) + b.gfa;
+      }
+      const hull = convexHull2D(pts);
+      if (hull.length < 3) continue;
+      const ring = padRingClearOfRoads(hull, 0.8, roadSegs);
+      const area = ringArea(ring);
+      if (area < MIN_URBAN_BLOCK_AREA_M2) {
+        // Absorb tiny <200 m2 perimeter cluster into nearest compatible block draft
+        const [ccx, ccz] = ringCentroid(ring);
+        let bestDraft = null, bestDist = 30;
+        for (const dr of blockDrafts) {
+          if (dr.isExplicitPark) continue;
+          const [dcx, dcz] = ringCentroid(dr.ring);
+          const d = Math.hypot(dcx - ccx, dcz - ccz);
+          if (d < bestDist && !segmentCrossesAnyRoad(ccx, ccz, dcx, dcz, roadSegs)) {
+            bestDist = d;
+            bestDraft = dr;
+          }
+        }
+        if (!bestDraft) {
+          let fallbackDist = 75;
+          for (const dr of blockDrafts) {
+            if (dr.isExplicitPark) continue;
+            const [dcx, dcz] = ringCentroid(dr.ring);
+            const d = Math.hypot(dcx - ccx, dcz - ccz);
+            if (d < fallbackDist) {
+              fallbackDist = d;
+              bestDraft = dr;
+            }
+          }
+        }
+        if (bestDraft) {
+          const mergedPts = [...bestDraft.ring, ...pts];
+          bestDraft.ring = convexHull2D(mergedPts);
+          bestDraft.area = ringArea(bestDraft.ring);
+          bestDraft.buildingIndices.push(...cluster.map((b) => b.featureIndex));
+        }
+        continue;
+      }
+
+      let domCode = 'R2', bestGfa = -1;
+      for (const [code, gfa] of Object.entries(gfaByCode)) {
+        if (gfa > bestGfa) { bestGfa = gfa; domCode = code; }
+      }
+      const cls = ZONING_CLASSES[domCode] || ZONING_CLASSES.R2;
+      const actualTaks = Math.max(0.15, Math.min(0.95, Number((totalFp / Math.max(1, area)).toFixed(2))));
+      const actualKaks = Math.max(0.30, Math.min(6.00, Number((totalGfa / Math.max(1, area)).toFixed(2))));
+
+      blockDrafts.push({
+        ring,
+        area,
+        code: domCode,
+        taks: Math.max(cls.defaultTaks, Math.min(0.95, actualTaks)),
+        kaks: Math.max(cls.defaultKaks, Math.min(6.00, actualKaks)),
+        maxFloors: Math.max(cls.defaultMaxFloors, Math.min(12, maxFl)),
+        buildingIndices: cluster.map((b) => b.featureIndex)
+      });
+    }
+  }
+
+  // Sort deterministically: populated urban blocks by area descending first, then parks
+  blockDrafts.sort((a, b) => {
+    const aPop = a.buildingIndices.length > 0 ? 1 : 0;
+    const bPop = b.buildingIndices.length > 0 ? 1 : 0;
+    if (aPop !== bPop) return bPop - aPop;
+    return b.area - a.area;
+  });
+
+  // Final pass: verify every assigned building fits cleanly inside its block ring (0 boundary crossings!)
   for (const d of blockDrafts) {
+    if (d.buildingIndices.length) {
+      const assignedRings = d.buildingIndices
+        .map((bi) => buildingFeatureOuterRingLocal(feats[bi], toLocal))
+        .filter((r) => r && r.length >= 3);
+      if (assignedRings.some((br) => buildingCrossesBlockBoundary(br, d.ring))) {
+        const pts = [...d.ring];
+        for (const br of assignedRings) for (const p of br) pts.push(p);
+        const hull = convexHull2D(pts);
+        const [hcx, hcz] = ringCentroid(hull);
+        // Tiny +0.25m outward margin guarantees strict containment of every corner vertex (0 crossings)
+        d.ring = hull.map(([x, z]) => {
+          const dx = x - hcx;
+          const dz = z - hcz;
+          const len = Math.hypot(dx, dz) || 1;
+          return [x + (dx / len) * 0.25, z + (dz / len) * 0.25];
+        });
+        d.area = ringArea(d.ring);
+      }
+    }
     const id = `UB${seq++}`;
     const cls = ZONING_CLASSES[d.code] || ZONING_CLASSES.R2;
+    // Calibrate Base Plan TAKS / KAKS / maxFloors / Hmax AFTER final ring containment so Base Plan starts with 0 violations (A1)
+    let actualFp = 0;
+    let actualGfa = 0;
+    let obsMaxFl = 0;
+    let obsMaxH = 0;
+    let nonTowerMaxFl = 0;
+    let nonTowerMaxH = 0;
+    let isGalataBlock = false;
+    for (const bi of d.buildingIndices) {
+      const f = feats[bi];
+      const p = f?.properties || {};
+      const br = buildingFeatureOuterRingLocal(f, toLocal);
+      const fp = Number(p.area_m2 || p.footprint_area || p.aream2) || (br && br.length >= 3 ? ringArea(br) : 0);
+      const fl = buildingFeatureLevels(p);
+      const h = Number(p.planx_height ?? p.height) || fl * floorHeight;
+      const nm = String(p.name || '').toLowerCase();
+      const isTower = nm.includes('galata kulesi') || nm.includes('galata tower') || String(p.id || '') === 'osm_b_23236783';
+      if (isTower) isGalataBlock = true;
+      actualFp += fp;
+      actualGfa += fp * fl;
+      if (fl > obsMaxFl) obsMaxFl = fl;
+      if (h > obsMaxH) obsMaxH = h;
+      if (!isTower) {
+        if (fl > nonTowerMaxFl) nonTowerMaxFl = fl;
+        if (h > nonTowerMaxH) nonTowerMaxH = h;
+      }
+    }
+    const areaFinal = Math.max(1, d.area);
+    const exactTaks = d.buildingIndices.length > 0 ? Math.min(1.0, actualFp / areaFinal) : 0;
+    const exactKaks = d.buildingIndices.length > 0 ? actualGfa / areaFinal : 0;
+    const planTaks = d.isExplicitPark
+      ? cls.defaultTaks
+      : Number(Math.max(cls.defaultTaks, Math.min(1.0, Math.ceil(exactTaks * 100) / 100)).toFixed(2));
+    const planKaks = d.isExplicitPark
+      ? cls.defaultKaks
+      : Number(Math.max(cls.defaultKaks, Math.ceil(exactKaks * 100) / 100).toFixed(2));
+    const effectiveMaxFl = isGalataBlock
+      ? Math.max(cls.defaultMaxFloors, nonTowerMaxFl || 5)
+      : Math.max(cls.defaultMaxFloors, obsMaxFl || 1);
+    const planHmax = d.isExplicitPark
+      ? cls.defaultHmax
+      : (isGalataBlock
+        ? Number(Math.max(effectiveMaxFl * floorHeight + 0.5, nonTowerMaxH + 0.5).toFixed(2))
+        : Number(Math.max(effectiveMaxFl * floorHeight + 0.5, obsMaxH + 0.5).toFixed(2)));
+
     const block = createZoningBlock(id, d.ring, d.code, {
-      taks: d.taks,
-      kaks: d.kaks,
-      maxFloors: d.maxFloors,
-      frontSetback: Math.min(3, cls.frontSetback),
-      sideSetback: Math.min(2, cls.sideSetback),
-      order: d.taks >= 0.50 ? 'attached' : cls.order
+      taks: planTaks,
+      kaks: planKaks,
+      maxFloors: effectiveMaxFl,
+      hmax: planHmax,
+      frontSetback: d.isExplicitPark ? 5 : Math.min(3, cls.frontSetback),
+      sideSetback: d.isExplicitPark ? 5 : 0,
+      rearSetback: d.isExplicitPark ? 5 : 3,
+      order: d.isExplicitPark ? 'detached' : 'attached'
     });
     block.origin = 'existing';
     block.massingMode = 'preserve';
     block.buildingIndices = d.buildingIndices;
+    block.grossAreaM2 = Math.round(areaFinal);
+    block.isProtectedHeritage = isGalataBlock;
+    block.heritageNote = isGalataBlock ? 'Tescilli yapı (koruma)' : '';
+    block.polylabel = computePolylabel(block.ring, 0.8);
+    for (const bi of d.buildingIndices) {
+      if (feats[bi]?.properties) feats[bi].properties.urban_block_id = id;
+    }
     zones.push(block);
   }
 
   return zones;
 }
+
 
 

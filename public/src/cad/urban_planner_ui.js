@@ -549,7 +549,7 @@ function loadExistingUrbanBlocksIntoPlanner() {
   renderSiteOverlay();
   renderSolvedBlockOutlines();
   renderKpiAndProFormaUi();
-  setStatus(`Loaded ${solvedBlocks.length} existing Urban Blocks into Urban Planner (non-destructive).`);
+  setStatus(`${solvedBlocks.length} mevcut kentsel ada Kent Planlayıcıya yüklendi.`);
   requestRender(400);
 }
 
@@ -719,9 +719,9 @@ function setPlannerMode(mode) {
 
   const hints = {
     orbit: '',
-    edit_site: 'Edit Site: Drag any blue corner sphere to reshape the boundary live · Drag green midpoint diamonds to add a corner · Alt+Click corner to remove',
-    draw_site: 'Draw Custom Site: Click vertices on the ground · Double-click or press Enter (3+ points) to solve inside your custom parcel',
-    paint_zone: `Paint Block Zones (${PLANNER_ZONES[plannerState.paintZoneId]?.label || ''}): Click any 3D block to assign this typology live`
+    edit_site: 'Alanı Düzenle: Mavi köşe kürelerini sürükleyerek sınırı şekillendirin · Yeşil orta noktaları sürükleyerek köşe ekleyin · Alt+Tık ile kaldırın',
+    draw_site: 'Özel Alan Çiz: Zeminde köşe noktalarına tıklayın · Bitirmek için çift tıklayın veya Enter (3+ nokta)',
+    paint_zone: `Ada Fonksiyonu Boya (${PLANNER_ZONES[plannerState.paintZoneId]?.label || ''}): 3B adaya tıklayarak fonksiyonu canlı atayın`
   };
   setPlannerHud(hints[mode] || '', Boolean(hints[mode]));
   requestRender();
@@ -896,17 +896,17 @@ function handlePointerMove(e) {
       plannerState.sitePoly[plannerState.draggingSiteVertex] = [snapped.x, snapped.z];
       renderSiteOverlay();
       const areaHa = (ringArea(plannerState.sitePoly) / 10000).toFixed(2);
-      setPlannerHud(`Reshaping Site Boundary · ${areaHa} ha · Release to re-solve masterplan`);
+      setPlannerHud(`Alan Sınırı Düzenleniyor · ${areaHa} ha · Yeniden çözmek için bırakın`);
       requestRender();
       return;
     }
     const h = pickSiteHandle(hit.x, hit.z);
     if (h?.kind === 'corner') {
-      setPlannerHud(`Site Corner #${h.index + 1} · Drag to reshape · Alt+Click to remove corner`);
+      setPlannerHud(`Alan Köşesi #${h.index + 1} · Şekillendirmek için sürükleyin · Alt+Tık ile kaldırın`);
     } else if (h?.kind === 'midpoint') {
-      setPlannerHud('Site Edge Midpoint · Drag to insert a new boundary corner');
+      setPlannerHud('Kenar Orta Noktası · Yeni sınır köşesi eklemek için sürükleyin');
     } else {
-      setPlannerHud('Edit Site: Drag any blue corner sphere or green midpoint handle to reshape the site live');
+      setPlannerHud('Alanı Düzenle: Mavi köşe veya yeşil orta tutamacı sürükleyerek alanı güncelleyin');
     }
     return;
   }
@@ -922,7 +922,7 @@ function handlePointerMove(e) {
     renderDraftSiteOverlay([snapped.x, snapped.z]);
     const preview = [...plannerState.draftSitePoints, [snapped.x, snapped.z]];
     const areaHa = preview.length >= 3 ? (ringArea(preview) / 10000).toFixed(2) : '0.00';
-    setPlannerHud(`Draw Custom Site · ${plannerState.draftSitePoints.length} corners · ${areaHa} ha · Double-click or Enter to finish`);
+    setPlannerHud(`Özel Alan Çiz · ${plannerState.draftSitePoints.length} köşe · ${areaHa} ha · Bitirmek için çift tıklayın veya Enter`);
     requestRender();
     return;
   }
@@ -936,10 +936,10 @@ function handlePointerMove(e) {
       if (blk) {
         const curZ = PLANNER_ZONES[blk.zoneId]?.label || blk.zoneId;
         const brushZ = PLANNER_ZONES[plannerState.paintZoneId]?.label || plannerState.paintZoneId;
-        setPlannerHud(`Block ${blk.id} (${Math.round(blk.areaM2)} m² · currently ${curZ}) · Click to paint as ${brushZ}`);
+        setPlannerHud(`Ada ${blk.id} (${Math.round(blk.areaM2)} m² · mevcut ${curZ}) · ${brushZ} olarak boyamak için tıklayın`);
       } else {
         const brushZ = PLANNER_ZONES[plannerState.paintZoneId]?.label || plannerState.paintZoneId;
-        setPlannerHud(`Paint Block Zones (${brushZ}) · Click any block in the 3D scene`);
+        setPlannerHud(`Ada Fonksiyonu Boya (${brushZ}) · 3D sahnede bir adaya tıklayın`);
       }
       requestRender();
     }

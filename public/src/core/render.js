@@ -18,6 +18,66 @@ function scenarioViewActive() {
   return settings.scenarioView !== 'Off' && scenarioGroup.children.length > 0;
 }
 
+function zoningSplitActive() {
+  const zs = state.zoningSplit;
+  return Boolean(zs && zs.active && zs.baseGroup && zs.proposedGroup);
+}
+
+function renderZoningSplitView() {
+  const zs = state.zoningSplit;
+  const size = renderer.getSize(_splitSize);
+  const leftOffset = Math.max(0, Math.min(Math.round(size.x * 0.45), Math.round(state.leftPanelOffsetPx || 0)));
+  const availW = Math.max(80, size.x - leftOffset);
+  const frac = Math.max(0.25, Math.min(0.75, Number(zs.fraction ?? 0.5)));
+  const leftW = Math.max(40, Math.round(availW * frac));
+  const rightW = Math.max(40, availW - leftW);
+  const splitX = leftOffset + leftW;
+
+  const prevBaseVis = zs.baseGroup.visible;
+  const prevPropVis = zs.proposedGroup.visible;
+  const prevSilVis = zs.silhouetteGroup ? zs.silhouetteGroup.visible : false;
+  const prevAspect = camera.aspect;
+  const prevView = camera.view ? { ...camera.view } : null;
+
+  camera.clearViewOffset();
+  renderer.setScissorTest(true);
+
+  // Sol görünüm: Baz Plan (Mevcut Kentsel Adalar) — senkron kamera
+  zs.baseGroup.visible = true;
+  zs.proposedGroup.visible = false;
+  if (zs.silhouetteGroup) zs.silhouetteGroup.visible = false;
+  camera.aspect = leftW / Math.max(1, size.y);
+  camera.updateProjectionMatrix();
+  renderer.setViewport(leftOffset, 0, leftW, size.y);
+  renderer.setScissor(leftOffset, 0, leftW, size.y);
+  renderer.render(scene, camera);
+
+  // Sağ görünüm: Aktif Öneri Plan — aynı kamera konumu ve hedefiyle senkron
+  zs.baseGroup.visible = false;
+  zs.proposedGroup.visible = true;
+  if (zs.silhouetteGroup) zs.silhouetteGroup.visible = prevSilVis;
+  camera.aspect = rightW / Math.max(1, size.y);
+  camera.updateProjectionMatrix();
+  renderer.setViewport(splitX, 0, rightW, size.y);
+  renderer.setScissor(splitX, 0, rightW, size.y);
+  renderer.render(scene, camera);
+
+  // Durumu eksiksiz geri yükle
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, size.x, size.y);
+  camera.aspect = prevAspect;
+  if (prevView && prevView.enabled) {
+    camera.setViewOffset(prevView.fullWidth, prevView.fullHeight, prevView.offsetX, prevView.offsetY, prevView.width, prevView.height);
+  } else {
+    camera.clearViewOffset();
+  }
+  camera.updateProjectionMatrix();
+
+  zs.baseGroup.visible = prevBaseVis;
+  zs.proposedGroup.visible = prevPropVis;
+  if (zs.silhouetteGroup) zs.silhouetteGroup.visible = prevSilVis;
+}
+
 function renderScenarioView() {
   const size = renderer.getSize(_splitSize);
   const split = settings.scenarioView === 'Split' || settings.scenarioView === 'SplitAB';
@@ -50,7 +110,8 @@ function renderScenarioView() {
 
 // One frame of the scene without post-processing.
 export function drawScene() {
-  if (scenarioViewActive()) renderScenarioView();
+  if (zoningSplitActive()) renderZoningSplitView();
+  else if (scenarioViewActive()) renderScenarioView();
   else renderer.render(scene, camera);
 }
 
@@ -62,6 +123,10 @@ export function useComposite() {
 // The settled frame: AO and depth of field as set.
 const _dofDir = new THREE.Vector3();
 export function renderComposite() {
+  if (zoningSplitActive()) {
+    renderZoningSplitView();
+    return;
+  }
   if (scenarioViewActive()) {
     // The split view is drawn without the composite (AO/DoF per side would
     // need two composers).

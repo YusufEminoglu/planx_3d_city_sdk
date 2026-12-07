@@ -1,164 +1,337 @@
-// Minimap (block, road and building outlines with the camera cone) and the
-// scale bar.
+// Minimap (crisp 2D urban blocks, road network, DEM coastline water & real camera viewport frustum)
+// and the dynamic scale bar.
 import * as THREE from 'three';
 import { getPolygonRings } from '../geo.js';
 import { state } from '../core/state.js';
 import { camera, controls } from '../core/scene.js';
-import { functionColorState, buildingFunctionValue, blockCategoryValue } from '../core/settings.js';
+import { blockCategoryValue } from '../core/settings.js';
 import { metersToLocal } from '../core/data.js';
-import { lineSetsFromGeometry } from '../layers/mobility.js';
+import { terrainLocalYAt } from '../terrain/terrain.js';
+import { ZONING_CLASSES } from '../cad/zoning_plan_engine.js';
 
-// --- Minimap ---
-let _mmBg = null;           // pre-rendered static canvas
+// --- Minimap state ---
+let _mmBg = null;
+let _mmMinX = -320, _mmMaxX = 320, _mmMinZ = -320, _mmMaxZ = 320;
 let _mmScale = 1, _mmOx = 0, _mmOy = 0;
-const _mmW = 160, _mmH = 160;
+const _mmW = 168, _mmH = 168;
 
+const _frustumRay = new THREE.Raycaster();
+const _frustumPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const _frustumHit = new THREE.Vector3();
+const _ndcVec = new THREE.Vector2();
+
+// Note: local X has LOCAL_X_SIGN = -1 (East is -X, West is +X), local Z has North = +Z.
+// On a standard North-Up, East-Right 2D map:
+//   mapX increases toward East (-lx), mapY increases toward South (-lz).
 function _mmPx(lx, lz) {
-  const w = state.bounds.maxX - state.bounds.minX;
-  const h = state.bounds.maxY - state.bounds.minY;
-  return [_mmOx + (lx + w * 0.5) * _mmScale, _mmOy + (h * 0.5 - lz) * _mmScale];
+  const east = -lx;
+  const south = -lz;
+  const minE = -_mmMaxX;
+  const minS = -_mmMaxZ;
+  return [
+    _mmOx + (east - minE) * _mmScale,
+    _mmOy + (south - minS) * _mmScale
+  ];
+}
+
+function _computeFocusedBounds() {
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  const expand = (lx, lz) => {
+    if (!Number.isFinite(lx) || !Number.isFinite(lz)) return;
+    if (lx < minX) minX = lx;
+    if (lx > maxX) maxX = lx;
+    if (lz < minZ) minZ = lz;
+    if (lz > maxZ) maxZ = lz;
+  };
+
+  for (const f of state.layerDataCache?.buildingsFc?.features || []) {
+    for (const poly of getPolygonRings(f.geometry)) {
+      for (const [cx, cy] of poly[0] || []) {
+        const [lx, lz] = metersToLocal(cx, cy);
+        expand(lx, lz);
+      }
+    }
+  }
+  for (const f of state.layerDataCache?.roadsFc?.features || []) {
+    const coords = f.geometry?.type === 'LineString'
+      ? f.geometry.coordinates
+      : f.geometry?.type === 'MultiLineString' ? f.geometry.coordinates.flat() : [];
+    for (const c of coords || []) {
+      if (!c || c.length < 2) continue;
+      const [lx, lz] = metersToLocal(c[0], c[1]);
+      expand(lx, lz);
+    }
+  }
+
+  if (!Number.isFinite(minX) || (maxX - minX) < 80) {
+    const w = state.bounds ? (state.bounds.maxX - state.bounds.minX) : 800;
+    const h = state.bounds ? (state.bounds.maxY - state.bounds.minY) : 800;
+    minX = -w * 0.4; maxX = w * 0.4;
+    minZ = -h * 0.4; maxZ = h * 0.4;
+  } else {
+    // Include generous margin East (-X) and South (-Z) so BOTH Haliç and İstanbul Boğazı frame Galata–Karaköy
+    const spanX0 = maxX - minX;
+    const spanZ0 = maxZ - minZ;
+    minX -= Math.max(360, spanX0 * 0.56); // East -> Boğaz
+    maxX += Math.max(150, spanX0 * 0.24); // West -> Şişhane / Haliç
+    minZ -= Math.max(260, spanZ0 * 0.44); // South -> Karaköy / Haliç / Sarayburnu
+    maxZ += Math.max(140, spanZ0 * 0.24); // North -> Beyoğlu / İstiklal
+  }
+
+  _mmMinX = minX;
+  _mmMaxX = maxX;
+  _mmMinZ = minZ;
+  _mmMaxZ = maxZ;
+
+  const spanX = Math.max(1, _mmMaxX - _mmMinX);
+  const spanZ = Math.max(1, _mmMaxZ - _mmMinZ);
+  _mmScale = Math.min(_mmW, _mmH) * 0.94 / Math.max(spanX, spanZ);
+  _mmOx = (_mmW - spanX * _mmScale) * 0.5;
+  _mmOy = (_mmH - spanZ * _mmScale) * 0.5;
 }
 
 export function rebuildMinimapBg() {
   if (!state.bounds || !state.layerDataCache) return;
-  const w = state.bounds.maxX - state.bounds.minX;
-  const h = state.bounds.maxY - state.bounds.minY;
-  _mmScale = Math.min(_mmW, _mmH) * 0.86 / Math.max(w, h);
-  _mmOx = (_mmW - w * _mmScale) / 2;
-  _mmOy = (_mmH - h * _mmScale) / 2;
+  _computeFocusedBounds();
 
   const bg = document.createElement('canvas');
-  bg.width = _mmW; bg.height = _mmH;
+  bg.width = _mmW;
+  bg.height = _mmH;
   const ctx = bg.getContext('2d');
 
-  ctx.fillStyle = '#0d1425';
+  // 1. Crisp light cartographic land backdrop + VECTOR OSM coastline water polygons (Haliç + Boğaz)
+  ctx.fillStyle = '#ecefe9';
   ctx.fillRect(0, 0, _mmW, _mmH);
 
-  // ROI outline
-  if (state.layerDataCache.roi?.features?.length) {
-    ctx.strokeStyle = 'rgba(239,68,68,0.75)';
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([4, 3]);
-    for (const f of state.layerDataCache.roi.features) {
-      const rings = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
-      for (const poly of rings) {
-        for (const ring of poly) {
-          ctx.beginPath();
-          ring.forEach(([cx, cy], i) => {
-            const [lx, lz] = metersToLocal(cx, cy);
-            const [mx, my] = _mmPx(lx, lz);
-            i === 0 ? ctx.moveTo(mx, my) : ctx.lineTo(mx, my);
-          });
-          ctx.stroke();
-        }
+  const waterFeats = state.layerDataCache.waterFc?.features || [];
+  if (waterFeats.length) {
+    ctx.fillStyle = '#a4cde8';
+    ctx.strokeStyle = '#5a94bc';
+    ctx.lineWidth = 1.0;
+    for (const f of waterFeats) {
+      for (const poly of getPolygonRings(f.geometry)) {
+        const outer = poly[0];
+        if (!outer || outer.length < 3) continue;
+        ctx.beginPath();
+        outer.forEach(([cx, cy], i) => {
+          const [lx, lz] = metersToLocal(cx, cy);
+          const [mx, my] = _mmPx(lx, lz);
+          if (i === 0) ctx.moveTo(mx, my);
+          else ctx.lineTo(mx, my);
+        });
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
       }
     }
-    ctx.setLineDash([]);
   }
 
-  // Island blocks
-  for (const f of state.layerDataCache.blocksFc?.features || []) {
-    for (const poly of getPolygonRings(f.geometry)) {
-      const ring = poly[0]; if (!ring) continue;
-      const fn = String(blockCategoryValue(f.properties || {}) ?? '').toUpperCase();
-      ctx.fillStyle = fn.includes('PARK') || fn.includes('GREEN') ? 'rgba(30,90,45,0.65)' : 'rgba(155,155,150,0.45)';
-      ctx.beginPath();
-      ring.forEach(([cx, cy], i) => {
-        const [lx, lz] = metersToLocal(cx, cy); const [mx, my] = _mmPx(lx, lz);
-        i === 0 ? ctx.moveTo(mx, my) : ctx.lineTo(mx, my);
-      });
-      ctx.closePath(); ctx.fill();
+  // Subtle LOD0 context footprints so surrounding Beyoğlu / Tophane fabric reads on minimap
+  const ctxBlds = state.layerDataCache.contextBuildingsFc?.features || [];
+  if (ctxBlds.length) {
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.34)';
+    for (const f of ctxBlds) {
+      for (const poly of getPolygonRings(f.geometry)) {
+        const ring = poly[0];
+        if (!ring || ring.length < 3) continue;
+        ctx.beginPath();
+        ring.forEach(([cx, cy], i) => {
+          const [lx, lz] = metersToLocal(cx, cy);
+          const [mx, my] = _mmPx(lx, lz);
+          if (i === 0) ctx.moveTo(mx, my);
+          else ctx.lineTo(mx, my);
+        });
+        ctx.closePath();
+        ctx.fill();
+      }
     }
   }
 
-  // Roads
-  ctx.strokeStyle = '#222a38'; ctx.lineWidth = 1.2;
-  for (const f of state.layerDataCache.roadsFc?.features || []) {
-    if (f.geometry?.type !== 'LineString') continue;
-    ctx.beginPath();
-    f.geometry.coordinates.forEach(([cx, cy], i) => {
-      const [lx, lz] = metersToLocal(cx, cy); const [mx, my] = _mmPx(lx, lz);
-      i === 0 ? ctx.moveTo(mx, my) : ctx.lineTo(mx, my);
-    });
-    ctx.stroke();
-  }
-
-  ctx.strokeStyle = '#b7ad93'; ctx.lineWidth = 0.9;
-  for (const f of state.layerDataCache.pedestrianPaths?.features || []) {
-    for (const line of lineSetsFromGeometry(f.geometry)) {
+  // 2. Urban blocks (from unified Urban Blocks engine first, else blocksFc)
+  const zones = state.urbanBlocks?.length ? state.urbanBlocks : state.zoningPlanSummary?.zones;
+  if (Array.isArray(zones) && zones.length) {
+    for (const z of zones) {
+      const ring = z.ring;
+      if (!ring || ring.length < 3) continue;
+      const cls = ZONING_CLASSES[z.code] || ZONING_CLASSES.R2;
+      ctx.fillStyle = cls?.color || '#cbd5e1';
+      ctx.globalAlpha = 0.72;
       ctx.beginPath();
-      line.forEach(([cx, cy], i) => {
-        const [lx, lz] = metersToLocal(cx, cy); const [mx, my] = _mmPx(lx, lz);
-        i === 0 ? ctx.moveTo(mx, my) : ctx.lineTo(mx, my);
+      ring.forEach(([lx, lz], i) => {
+        const [mx, my] = _mmPx(lx, lz);
+        if (i === 0) ctx.moveTo(mx, my);
+        else ctx.lineTo(mx, my);
       });
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 1.0;
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.24)';
+      ctx.lineWidth = 0.6;
       ctx.stroke();
     }
-  }
-
-  // Buildings (colored by function)
-  for (const f of state.layerDataCache.buildingsFc?.features || []) {
-    const fn = String(buildingFunctionValue(f.properties || {}));
-    ctx.fillStyle = functionColorState[fn] || '#94a3b8';
-    for (const poly of getPolygonRings(f.geometry)) {
-      const ring = poly[0]; if (!ring) continue;
-      ctx.beginPath();
-      ring.forEach(([cx, cy], i) => {
-        const [lx, lz] = metersToLocal(cx, cy); const [mx, my] = _mmPx(lx, lz);
-        i === 0 ? ctx.moveTo(mx, my) : ctx.lineTo(mx, my);
-      });
-      ctx.closePath(); ctx.fill();
+  } else {
+    for (const f of state.layerDataCache.blocksFc?.features || []) {
+      for (const poly of getPolygonRings(f.geometry)) {
+        const ring = poly[0];
+        if (!ring) continue;
+        const fn = String(blockCategoryValue(f.properties || {}) ?? '').toUpperCase();
+        ctx.fillStyle = fn.includes('PARK') || fn.includes('GREEN') ? 'rgba(116,196,118,0.75)' : 'rgba(203,213,225,0.72)';
+        ctx.beginPath();
+        ring.forEach(([cx, cy], i) => {
+          const [lx, lz] = metersToLocal(cx, cy);
+          const [mx, my] = _mmPx(lx, lz);
+          if (i === 0) ctx.moveTo(mx, my);
+          else ctx.lineTo(mx, my);
+        });
+        ctx.closePath();
+        ctx.fill();
+      }
     }
   }
 
-  // Trees
-  ctx.fillStyle = '#4ade80';
-  for (const f of state.layerDataCache.treesFc?.features || []) {
-    if (f.geometry?.type !== 'Point') continue;
-    const [lx, lz] = metersToLocal(f.geometry.coordinates[0], f.geometry.coordinates[1]);
-    const [mx, my] = _mmPx(lx, lz);
-    ctx.beginPath(); ctx.arc(mx, my, 1.4, 0, Math.PI * 2); ctx.fill();
+  // 3. Roads: dark casing + crisp white street network
+  const drawRoadPass = (strokeStyle, lineWidth) => {
+    ctx.strokeStyle = strokeStyle;
+    ctx.lineWidth = lineWidth;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const f of state.layerDataCache.roadsFc?.features || []) {
+      const lines = f.geometry?.type === 'LineString'
+        ? [f.geometry.coordinates]
+        : f.geometry?.type === 'MultiLineString' ? f.geometry.coordinates : [];
+      for (const coords of lines) {
+        if (!coords || coords.length < 2) continue;
+        ctx.beginPath();
+        coords.forEach(([cx, cy], i) => {
+          const [lx, lz] = metersToLocal(cx, cy);
+          const [mx, my] = _mmPx(lx, lz);
+          if (i === 0) ctx.moveTo(mx, my);
+          else ctx.lineTo(mx, my);
+        });
+        ctx.stroke();
+      }
+    }
+  };
+  drawRoadPass('rgba(71, 85, 105, 0.45)', 2.4);
+  drawRoadPass('#ffffff', 1.4);
+
+  // 4. Crisp miniature building footprints
+  ctx.fillStyle = 'rgba(30, 41, 59, 0.42)';
+  for (const f of state.layerDataCache.buildingsFc?.features || []) {
+    for (const poly of getPolygonRings(f.geometry)) {
+      const ring = poly[0];
+      if (!ring || ring.length < 3) continue;
+      ctx.beginPath();
+      ring.forEach(([cx, cy], i) => {
+        const [lx, lz] = metersToLocal(cx, cy);
+        const [mx, my] = _mmPx(lx, lz);
+        if (i === 0) ctx.moveTo(mx, my);
+        else ctx.lineTo(mx, my);
+      });
+      ctx.closePath();
+      ctx.fill();
+    }
   }
 
+  // 5. Subtle North ('K') indicator inside top-right corner of minimap
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+  ctx.font = '700 9px "Public Sans", sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText('K ↑', _mmW - 6, 12);
+
   _mmBg = bg;
+}
+
+function _projectCornerToGround(ndcX, ndcY, groundY, fallbackTarget) {
+  _ndcVec.set(ndcX, ndcY);
+  _frustumRay.setFromCamera(_ndcVec, camera);
+  _frustumPlane.constant = -groundY;
+  if (_frustumRay.ray.intersectPlane(_frustumPlane, _frustumHit)) {
+    const dx = _frustumHit.x - fallbackTarget.x;
+    const dz = _frustumHit.z - fallbackTarget.z;
+    const d = Math.hypot(dx, dz);
+    const maxR = Math.max(220, camera.position.distanceTo(fallbackTarget) * 2.2);
+    if (d > maxR && d > 1e-3) {
+      return [
+        fallbackTarget.x + (dx / d) * maxR,
+        fallbackTarget.z + (dz / d) * maxR
+      ];
+    }
+    return [_frustumHit.x, _frustumHit.z];
+  }
+  return null;
 }
 
 export function updateMinimapCamera() {
   const canvas = document.getElementById('minimap-canvas');
   if (!canvas || !_mmBg) return;
+  if (canvas.width !== _mmW || canvas.height !== _mmH) {
+    canvas.width = _mmW;
+    canvas.height = _mmH;
+  }
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, _mmW, _mmH);
   ctx.drawImage(_mmBg, 0, 0);
 
-  const [cmx, cmy] = _mmPx(camera.position.x, camera.position.z);
-  if (cmx < -10 || cmy < -10 || cmx > _mmW + 10 || cmy > _mmH + 10) return;
+  // Project the 4 viewport corners onto the target ground plane to draw the camera frame
+  const tgt = controls.target;
+  const corners = [
+    _projectCornerToGround(-0.92, 0.92, tgt.y, tgt),
+    _projectCornerToGround(0.92, 0.92, tgt.y, tgt),
+    _projectCornerToGround(0.92, -0.92, tgt.y, tgt),
+    _projectCornerToGround(-0.92, -0.92, tgt.y, tgt)
+  ].filter(Boolean);
 
-  // Camera direction arrow
-  const cDir = new THREE.Vector3();
-  camera.getWorldDirection(cDir);
-  const arrowLen = 10;
-  const ax = cDir.x, ay = -cDir.z; // canvas Y: south = positive
-  const norm = Math.sqrt(ax * ax + ay * ay);
+  if (corners.length >= 3) {
+    ctx.save();
+    ctx.beginPath();
+    corners.forEach(([lx, lz], i) => {
+      const [mx, my] = _mmPx(lx, lz);
+      if (i === 0) ctx.moveTo(mx, my);
+      else ctx.lineTo(mx, my);
+    });
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(37, 99, 235, 0.16)';
+    ctx.fill();
+    ctx.strokeStyle = '#1d4ed8';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.restore();
+  }
 
-  ctx.save();
-  ctx.translate(cmx, cmy);
-  if (norm > 0.01) {
-    // FOV indicator
-    const ang = Math.atan2(ay, ax);
-    ctx.fillStyle = 'rgba(56,189,248,0.10)';
-    ctx.beginPath(); ctx.moveTo(0, 0);
-    ctx.arc(0, 0, 16, ang - 0.55, ang + 0.55);
-    ctx.closePath(); ctx.fill();
-    // Arrow
-    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.8;
-    ctx.beginPath(); ctx.moveTo(0, 0);
-    ctx.lineTo(ax / norm * arrowLen, ay / norm * arrowLen);
+  // Camera target marker (center of viewport)
+  const [tx, ty] = _mmPx(tgt.x, tgt.z);
+  if (tx >= -8 && ty >= -8 && tx <= _mmW + 8 && ty <= _mmH + 8) {
+    ctx.strokeStyle = '#1d4ed8';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(tx - 4, ty); ctx.lineTo(tx + 4, ty);
+    ctx.moveTo(tx, ty - 4); ctx.lineTo(tx, ty + 4);
     ctx.stroke();
   }
-  ctx.fillStyle = '#38bdf8';
-  ctx.beginPath(); ctx.arc(0, 0, 3, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#fff';
-  ctx.beginPath(); ctx.arc(0, 0, 1.5, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
+
+  // Camera eye marker + sightline to target
+  const [cmx, cmy] = _mmPx(camera.position.x, camera.position.z);
+  if (cmx >= -12 && cmy >= -12 && cmx <= _mmW + 12 && cmy <= _mmH + 12) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(29, 78, 216, 0.65)';
+    ctx.lineWidth = 1.1;
+    ctx.setLineDash([2, 2]);
+    ctx.beginPath();
+    ctx.moveTo(cmx, cmy);
+    ctx.lineTo(tx, ty);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = '#0f766e';
+    ctx.beginPath();
+    ctx.arc(cmx, cmy, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+    ctx.restore();
+  }
 }
 
 export function updateScaleBar() {
@@ -185,5 +358,5 @@ export function updateScaleBar() {
   const line = document.getElementById('scale-line');
   const label = document.getElementById('scale-label');
   if (line) line.style.width = Math.max(20, px) + 'px';
-  if (label) label.textContent = m >= 1000 ? `${m / 1000}km` : `${m}m`;
+  if (label) label.textContent = m >= 1000 ? `${m / 1000} km` : `${m} m`;
 }

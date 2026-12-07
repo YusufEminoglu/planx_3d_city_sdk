@@ -9,7 +9,7 @@ import { state } from './state.js';
 import { isPortableMode } from './scene.js';
 
 export const FACADE_TEXTURE_SCALE_MULTIPLIER = 4.85;
-export const SETTINGS_SCHEMA_VERSION = 16;
+export const SETTINGS_SCHEMA_VERSION = 18;
 
 export const functionColorState = {};
 export const functionFacadeState = {};
@@ -119,7 +119,7 @@ export const settings = {
   terrainTextureOpacity: 1.0,
   terrainTextureBrightness: 1.0,
   terrainTextureContrast: 1.0,
-  terrainOutsideColor: '#edf2ef',
+  terrainOutsideColor: '#dfe4de',
   terrainSmoothingPasses: 2,
   terrainSmoothingStrength: 0.45,
   terrainMaxSlope: 0.75,
@@ -172,10 +172,11 @@ export const settings = {
   windDirectionDeg: 315,
   windPlumeDistance: 180,
   showUrbanComfort: false,
-  carDensity: 0.2,
+  carDensity: 0.55,
   showIslands: true,
   showParcels: false,
-  showHardscape: false,
+  showHardscape: true,
+  showHeritage: true,
   showBuildings: true,
   facadeTextureScale: FACADE_TEXTURE_SCALE_MULTIPLIER,
   showTrees: true,
@@ -254,6 +255,7 @@ export const settings = {
   showTransitLine: true,
   transitMode: 'tram',
   zoningPlanView: false,
+  plan2DMode: false,
   zoningShowStamps: true,
   transitFleetCount: 4,
   buildingSetback: 0,
@@ -320,7 +322,7 @@ export const PERSISTED_SETTING_KEYS = [
   'roadPlatformProfile', 'roadMedians', 'roadVerge', 'roadCamber', 'levelRoadPlatform', 'gradeRoadTerrain', 'autoRoadBridges', 'junctionStyle', 'junctionFilletRadius', 'roundaboutRadius',
   'showBikeLanes', 'bikeLaneWidth', 'bikeLaneColor', 'showBikes', 'bikeDensity', 'bikeSpeed',
   'showLights', 'lightStyle', 'showTrafficSignals', 'showStreetSigns', 'showBenches', 'benchStyle', 'showBins', 'binStyle', 'showBusStops', 'stopStyle',
-  'showIslands', 'showParcels', 'showHardscape', 'showBuildings', 'showTrees', 'showFurniture', 'showMosques',
+  'showIslands', 'showParcels', 'showHardscape', 'showHeritage', 'showBuildings', 'showTrees', 'showFurniture', 'showMosques',
   'showTumulus', 'tumulusScaleX', 'tumulusScaleY', 'tumulusScaleZ', 'tumulusRotation',
   'mosqueScaleX', 'mosqueScaleY', 'mosqueScaleZ', 'mosqueRotation',
   'mosqueElevation', 'tumulusElevation', 'treeElevation', 'lightElevation', 'benchElevation', 'binElevation', 'busstopElevation',
@@ -404,6 +406,14 @@ function loadPersistedSettings() {
       if (schemaVersion < 16) {
         settings.demMeshQuality = 220;
         settings.fogDensity = 0.00014;
+      }
+      if (schemaVersion < 17) {
+        settings.carDensity = 0.55;
+        settings.terrainOutsideColor = '#dfe4de';
+      }
+      if (schemaVersion < 18) {
+        settings.showHardscape = true;
+        settings.showHeritage = true;
       }
     }
     if (!BUILDING_MODE_OPTIONS.includes(settings.buildingMode)) {

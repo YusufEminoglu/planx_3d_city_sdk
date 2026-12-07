@@ -21,6 +21,7 @@ import {
   ringArea,
   ringCentroid
 } from './generative_city.js';
+import { computeCityTotals } from '../core/urban_metrics.js';
 
 function mulberry32(seed) {
   let a = (seed >>> 0) || 1;
@@ -101,12 +102,12 @@ export const DEFAULT_PARKING_CONFIG = {
   aisleWidth: 6.4, // auto-adjusted for 60/45 if default
   levels: 1, // 1 = surface lot, 2..8 = structured garage
   floorHeight: 3.1,
-  adaPct: 4, // % of stalls
-  evPct: 12, // % of stalls
-  islandEvery: 8, // landscape island every N stalls (surface only)
+  adaPct: 5, // %5 engelli park yeri (Türkiye Otopark Yönetmeliği)
+  evPct: 12, // % elektrikli araç şarj alanı
+  islandEvery: 8, // açık otoparkta ağaçlandırma adası aralığı
   perimeterMargin: 2.0,
-  angleDeg: null, // null = auto align to longest edge
-  occupancyPct: 58 // % of stalls with parked 3D cars
+  angleDeg: null, // null = en uzun kenara hizala
+  occupancyPct: 58 // % dolu park yeri
 };
 
 export function generateParametricParking(sitePoly, rawConfig = {}) {
@@ -123,7 +124,7 @@ export function generateParametricParking(sitePoly, rawConfig = {}) {
       metrics: {
         lotAreaM2: 0, totalStalls: 0, stallsPerLevel: 0, standardStalls: 0,
         adaStalls: 0, evStalls: 0, islandCount: 0, m2PerStall: 0,
-        imperviousM2: 0, estimatedCostUsd: 0
+        imperviousM2: 0, estimatedCostTry: 0, estimatedCostUsd: 0
       }
     };
   }
@@ -287,8 +288,10 @@ export function generateParametricParking(sitePoly, rawConfig = {}) {
   const m2PerStall = totalStalls > 0 ? Number((totalDeckAreaM2 / totalStalls).toFixed(1)) : 0;
   const islandAreaM2 = islands.length * sw * sd * 0.85;
   const imperviousM2 = Math.max(0, Math.round(lotAreaM2 - islandAreaM2));
-  const unitCost = levels === 1 ? 5200 : levels <= 3 ? 24500 : 28500;
-  const estimatedCostUsd = totalStalls * unitCost + evStalls * 6500;
+  // Türkiye Çevre, Şehircilik ve İklim Değişikliği Bakanlığı yaklaşık birim maliyetleri (TL)
+  const unitCostTry = levels === 1 ? 185000 : levels <= 3 ? 740000 : 890000;
+  const estimatedCostTry = totalStalls * unitCostTry + evStalls * 145000;
+  const estimatedCostUsd = Math.round(estimatedCostTry / 36);
 
   return {
     sitePoly,
@@ -310,6 +313,7 @@ export function generateParametricParking(sitePoly, rawConfig = {}) {
       islandCount: islands.length,
       m2PerStall,
       imperviousM2,
+      estimatedCostTry,
       estimatedCostUsd
     }
   };
@@ -824,8 +828,8 @@ export function computeSolarAndWindAnalysis({
 
   const avgH = envelopeCells.length ? sumH / envelopeCells.length : 0;
   const maxEnvelopeGfaM2 = envelopeCells.reduce((s, c) => s + (c.size * c.size) * c.floors, 0);
-  const comfortRating = peakVenturi >= 1.65 ? 'Breezy / Venturi Risk'
-    : peakVenturi >= 1.35 ? 'Strolling (Moderate)' : 'Calm / Sitting';
+  const comfortRating = peakVenturi >= 1.65 ? 'Rüzgârlı / Venturi Riski'
+    : peakVenturi >= 1.35 ? 'Yürüyüş (Orta)' : 'Sakin / Oturma Konforu';
 
   return {
     envelopeCells,
@@ -1238,10 +1242,10 @@ export function buildStreetCrossSectionSpec(rawConfig = {}) {
     if (width > 0.05) segments.push({ type, label, width: Number(width.toFixed(1)), color });
   };
 
-  pushSeg('sidewalk', 'Sidewalk', sw, '#cbd5e1');
-  if (vw > 0) pushSeg('verge', 'Trees', vw, '#16a34a');
+  pushSeg('sidewalk', 'Kaldırım', sw, '#cbd5e1');
+  if (vw > 0) pushSeg('verge', 'Ağaç', vw, '#16a34a');
   if (cfg.bikeLanes === 'protected_both' || cfg.bikeLanes === 'one_side') {
-    pushSeg('bike', 'Bike', bw, '#10b981');
+    pushSeg('bike', 'Bisiklet', bw, '#10b981');
   }
   if (cfg.parkingBays === 'both_sides' || cfg.parkingBays === 'one_side') {
     pushSeg('parking', 'Park', pw, '#64748b');
@@ -1251,24 +1255,24 @@ export function buildStreetCrossSectionSpec(rawConfig = {}) {
   const rightLanes = lanes - leftLanes;
   for (let i = 0; i < leftLanes; i++) {
     const isBus = cfg.transit === 'bus_lane' && i === 0;
-    pushSeg(isBus ? 'transit' : 'lane', isBus ? 'Bus' : 'Lane', lw, isBus ? '#dc2626' : '#334155');
+    pushSeg(isBus ? 'transit' : 'lane', isBus ? 'Otobüs' : 'Şerit', lw, isBus ? '#dc2626' : '#334155');
   }
 
   if (cfg.transit === 'center_tram') {
-    pushSeg('transit', 'Tramway', 6.4, '#0284c7');
+    pushSeg('transit', 'Tramvay', 6.4, '#0284c7');
   } else if (medW > 0) {
-    pushSeg('median', 'Median', medW, '#15803d');
+    pushSeg('median', 'Refüj', medW, '#15803d');
   }
 
   for (let i = 0; i < rightLanes; i++) {
     const isBus = cfg.transit === 'bus_lane' && i === rightLanes - 1 && rightLanes > 0;
-    pushSeg(isBus ? 'transit' : 'lane', isBus ? 'Bus' : 'Lane', lw, isBus ? '#dc2626' : '#334155');
+    pushSeg(isBus ? 'transit' : 'lane', isBus ? 'Otobüs' : 'Şerit', lw, isBus ? '#dc2626' : '#334155');
   }
 
   if (cfg.parkingBays === 'both_sides') pushSeg('parking', 'Park', pw, '#64748b');
-  if (cfg.bikeLanes === 'protected_both') pushSeg('bike', 'Bike', bw, '#10b981');
-  if (vw > 0) pushSeg('verge', 'Trees', vw, '#16a34a');
-  pushSeg('sidewalk', 'Sidewalk', sw, '#cbd5e1');
+  if (cfg.bikeLanes === 'protected_both') pushSeg('bike', 'Bisiklet', bw, '#10b981');
+  if (vw > 0) pushSeg('verge', 'Ağaç', vw, '#16a34a');
+  pushSeg('sidewalk', 'Kaldırım', sw, '#cbd5e1');
 
   const totalRowM = Number(segments.reduce((s, seg) => s + seg.width, 0).toFixed(1));
   const carriagewayM = Number(
@@ -1278,7 +1282,7 @@ export function buildStreetCrossSectionSpec(rawConfig = {}) {
       .toFixed(1)
   );
 
-  // NACTO-aligned multimodal capacity (people / hour / direction combined)
+  // Çok modlu taşıma kapasitesi (kişi / saat / iki yön)
   const carLanesCount = segments.filter((s) => s.type === 'lane').length;
   const bikeCount = segments.filter((s) => s.type === 'bike').length;
   const carPeopleHr = carLanesCount * 1100;
@@ -1294,7 +1298,7 @@ export function buildStreetCrossSectionSpec(rawConfig = {}) {
     segments,
     totalRowM,
     carriagewayM,
-    roadProfileName: hasMedian || cfg.transit !== 'none' ? 'Boulevard' : (bikeCount > 0 || vw > 0 ? 'Complete Street' : 'Standard'),
+    roadProfileName: hasMedian || cfg.transit !== 'none' ? 'Bulvar' : (bikeCount > 0 || vw > 0 ? 'Tam Sokak' : 'Standart'),
     capacity: {
       carPeopleHr,
       bikePeopleHr,
@@ -1364,8 +1368,10 @@ export function computeCivicAmenityAudit({
     }
   }
 
-  const dwellings = Math.round((resGfa * 0.84) / 76);
-  const population = Math.round(dwellings * 2.4);
+  // Tek Doğruluk Kaynağı: tüm panellerle aynı Beyoğlu demografi motorunu kullan
+  const unified = computeCityTotals(buildingsFc, toLocal);
+  const dwellings = unified.dwellings;
+  const population = unified.population;
   const effectivePop = Math.max(1, population);
 
   const makeRow = (id, label, actualM2, reqPerCapita, unitNote) => {
@@ -1383,18 +1389,19 @@ export function computeCivicAmenityAudit({
       standardPerCapita: reqPerCapita,
       attainmentPct,
       adequate: deltaM2 >= 0,
-      recommendation: deltaM2 >= 0 ? 'Meets standard' : `Add ~${Math.abs(deltaM2).toLocaleString('en-US')} m² (${unitNote})`
+      recommendation: deltaM2 >= 0 ? 'Standart karşılanıyor' : `~${Math.abs(deltaM2).toLocaleString('tr-TR')} m² ilave (${unitNote})`
     };
   };
 
   const rows = [
-    makeRow('green', 'Parks & Open Space', greenM2, std.greenM2PerPerson, 'neighborhood parks'),
-    makeRow('education', 'Schools & Kindergartens', eduGfa, std.educationM2PerPerson, `${Math.max(1, Math.ceil(Math.max(0, population * std.educationM2PerPerson - eduGfa) / 2800))} school(s)`),
-    makeRow('health', 'Primary Healthcare / Clinics', healthGfa, std.healthM2PerPerson, `${Math.max(1, Math.ceil(Math.max(0, population * std.healthM2PerPerson - healthGfa) / 900))} clinic(s)`),
-    makeRow('civic', 'Civic & Cultural Facilities', civicGfa, std.civicCulturalM2PerPerson, 'community center'),
-    makeRow('retail', 'Local Retail & Daily Services', retailGfa, std.retailM2PerPerson, 'ground-floor retail')
+    makeRow('green', 'Park ve Yeşil Alan (MPYY)', greenM2, std.greenM2PerPerson, 'mahalle parkı'),
+    makeRow('education', 'Eğitim Tesisleri (Okul / Kreş)', eduGfa, std.educationM2PerPerson, `${Math.max(1, Math.ceil(Math.max(0, population * std.educationM2PerPerson - eduGfa) / 2800))} okul`),
+    makeRow('health', 'Sağlık Tesisleri (ASM / Poliklinik)', healthGfa, std.healthM2PerPerson, `${Math.max(1, Math.ceil(Math.max(0, population * std.healthM2PerPerson - healthGfa) / 900))} sağlık birimi`),
+    makeRow('civic', 'Sosyal, Kültürel ve Dini Tesis', civicGfa, std.civicCulturalM2PerPerson, 'sosyal tesis'),
+    makeRow('retail', 'Günlük Ticaret ve Hizmetler', retailGfa, std.retailM2PerPerson, 'zemin kat ticaret')
   ];
 
+  // Otopark Yönetmeliği (konut başına otopark standardı)
   const requiredParkingStalls = Math.round(dwellings * std.parkingStallsPerDwelling);
   const estimatedStructuredStalls = Math.floor(parkingGfa / 32);
   const adequateCount = rows.filter((r) => r.adequate).length;
@@ -1416,12 +1423,12 @@ export function computeCivicAmenityAudit({
 
 export function buildCivicAuditCsv(audit) {
   const lines = [
-    ['Category', 'Actual (m2)', 'Required (m2)', 'Surplus/Deficit (m2)', 'Per Capita (m2/pp)', 'Standard (m2/pp)', 'Attainment (%)', 'Status', 'Recommendation']
+    ['Donatı Kategorisi', 'Mevcut (m2)', 'Gerekli (m2)', 'Fazla/Eksik (m2)', 'Kişi Başı (m2/kişi)', 'Standart (m2/kişi)', 'Karşılama (%)', 'Durum', 'Öneri']
   ];
   for (const r of audit.rows || []) {
     lines.push([
       r.label, r.actualM2, r.requiredM2, r.deltaM2, r.perCapita, r.standardPerCapita,
-      r.attainmentPct, r.adequate ? 'Adequate' : 'Deficit', r.recommendation
+      r.attainmentPct, r.adequate ? 'Yeterli' : 'Eksik', r.recommendation
     ]);
   }
   return lines.map((row) => row.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');

@@ -2,8 +2,8 @@
 // Connects to server-side Gemini API (/api/agents/run and /api/agents/orchestrate)
 // and applies validated parametric/CAD/toolkit/architecture/transit mutations with 1-click Undo.
 import { state } from '../core/state.js';
-import { settings, savePersistedSettings, buildingFunctionValue } from '../core/settings.js';
-import { buildingLevels } from '../core/data.js';
+import { settings, savePersistedSettings } from '../core/settings.js';
+import { computeCityTotals, DEMOGRAPHY_PARAMS } from '../core/urban_metrics.js';
 import { rebuildSceneSafe } from '../core/scene_build.js';
 import { checkTimeChange } from '../layers/environment.js';
 import { updateDockControls } from '../ui/dock_controls.js';
@@ -13,18 +13,18 @@ import { runMasterplanFromAgent } from './urban_planner_ui.js';
 import { runToolkitActionFromAgent } from './urban_toolkit_ui.js';
 
 const AGENTS = [
-  { id: 'design', label: 'Design', full: 'Masterplan Design Agent', role: 'Urban Form, Grid & Architecture' },
-  { id: 'zoning', label: 'Zoning', full: 'Zoning & Pro Forma Agent', role: 'FAR/TAKS, Platting & Yield' },
-  { id: 'mobility', label: 'Mobility', full: 'Mobility & Transit Agent', role: 'Complete Streets, BRT/Tram & Signals' },
-  { id: 'climate', label: 'Climate', full: 'Climate & Blue-Green Agent', role: 'Solar, Wind, Sponge City & Canopy' }
+  { id: 'design', label: 'Tasarım', full: 'Kentsel Tasarım Ajanı', role: 'Kentsel Doku, Ada Formu ve Mimari' },
+  { id: 'zoning', label: 'İmar', full: 'İmar ve Fizibilite Ajanı', role: 'TAKS/KAKS, Emsal ve Konut Kapasitesi' },
+  { id: 'mobility', label: 'Ulaşım', full: 'Ulaşım ve Toplu Taşıma Ajanı', role: 'Tam Sokak, Tramvay ve Sinyalizasyon' },
+  { id: 'climate', label: 'İklim', full: 'İklim ve Mavi-Yeşil Altyapı Ajanı', role: 'Güneş, Rüzgar, Sünger Kent ve Yeşil Alan' }
 ];
 
 const QUICK_PROMPTS = [
-  { label: '15-Minute TOD Retrofit', agent: 'all', prompt: 'Audit the active city and convert it into a walkable 15-minute Transit-Oriented District with a central tram boulevard, balanced mixed-use mid-rise massing, and a new civic park.' },
-  { label: 'Maximize Yield (FAR 3.0)', agent: 'zoning', prompt: 'Maximize residential and mixed-use feasibility under FAR 3.0 and TAKS 0.50, subdivide a block into compliant parcels, and add a structured EV parking deck.' },
-  { label: 'Complete Street + Tram', agent: 'mobility', prompt: 'Upgrade arterial corridors to Complete Streets with protected bike tracks and center light rail tramway, and activate synchronized 3D traffic signals.' },
-  { label: 'Sponge City & Solar', agent: 'climate', prompt: 'Retrofit the district for climate resilience: deploy rooftop solar PV & green roofs, create a cooling public park with reflecting pond, and run blue-green stormwater runoff routing.' },
-  { label: 'Dusk Architectural Showcase', agent: 'design', prompt: 'Enable projecting balconies, glazed ground-floor retail storefronts, rooftop solar/green roofs, and warm dusk interior window lighting at 19:30.' }
+  { label: '15 Dakikalık Mahalle Analizi', agent: 'all', prompt: 'Aktif şehri denetle; tramvay bulvarı, dengeli karma kullanım ve yeni mahalle parkı ile 15 dakikalık yürünebilir kente dönüştür.' },
+  { label: 'Emsal & İmar Kapasitesi (E=3.0)', agent: 'zoning', prompt: 'KAKS 3.0 ve TAKS 0.50 altında konut ve TİCK fizibilitesini analiz et, parselasyon ve otopark ihtiyacını hesapla.' },
+  { label: 'Tam Sokak + Tramvay Hattı', agent: 'mobility', prompt: 'Ana arterleri bisiklet şeritli Tam Sokak profiline yükselt, tramvay hattını ve senkron trafik ışıklarını etkinleştir.' },
+  { label: 'Sünger Kent & Güneş Enerjisi', agent: 'climate', prompt: 'İlçeyi iklim direncine hazırla: çatı güneş panelleri, serinletici mahalle parkı ve yüzey akış analizi uygula.' },
+  { label: 'Akşam Mimari Görünümü', agent: 'design', prompt: 'Balkonları, zemin kat vitrinlerini, çatı detaylarını ve 19:30 sıcak iç mekân aydınlatmasını etkinleştir.' }
 ];
 
 const aiState = {
@@ -45,31 +45,30 @@ export function getLatestAiBriefText() {
 
 export function collectLiveCitySummary() {
   const data = state.layerDataCache || {};
-  const bldgs = data.buildingsFc?.features || [];
-  const blocks = data.blocksFc?.features || [];
   const roads = data.roadsFc?.features || [];
   const trees = data.treesFc?.features || [];
 
-  let totalLevels = 0;
-  let gfa = 0;
-  for (const f of bldgs) {
-    const lv = buildingLevels(f.properties || {});
-    totalLevels += lv;
-    const fp = Number(f.properties?.footprint_area || f.properties?.aream2 || 220);
-    gfa += fp * lv;
-  }
-  const greenBlocks = blocks.filter((b) => /park|green|garden|sport/i.test(String(b.properties?.planx_category || b.properties?.function || ''))).length;
-  const dwellings = Math.round(gfa / 105);
+  // Single Source of Truth shared with Info Panel & Zoning Plan (Items 1 & 2)
+  const totals = computeCityTotals(data.buildingsFc, state.urbanBlocks);
+  const zpSum = state.zoningPlanSummary;
+  const blockCount = zpSum?.zoneCount ?? totals.blockCount;
+  const dwellings = zpSum?.totalDwellings ?? totals.dwellings;
+  const population = zpSum?.totalPopulation ?? totals.population;
+  const gfa = zpSum?.totalGfaM2 ?? totals.totalGfaM2;
+  const greenBlocks = (state.urbanBlocks || []).filter((b) => b.code === 'G1' || b.code === 'G2').length;
+
   return {
-    location: state.activeLocationLabel || state.projectManifest?.projectName || 'Active 3D Urban District',
-    buildings: bldgs.length,
-    blocks: blocks.length,
+    location: state.activeLocationLabel || state.projectManifest?.project?.title || 'Galata – Karaköy, Beyoğlu',
+    buildings: totals.buildingCount,
+    blocks: blockCount,
     roads: roads.length,
     trees: trees.length,
-    avgFloors: bldgs.length ? Number((totalLevels / bldgs.length).toFixed(1)) : 0,
-    grossFloorAreaM2: Math.round(gfa),
+    avgFloors: totals.avgFloors,
+    grossFloorAreaM2: gfa,
     estDwellings: dwellings,
-    estPopulation: Math.round(dwellings * 2.6),
+    estPopulation: population,
+    householdSize: DEMOGRAPHY_PARAMS.householdSize,
+    m2PerDwelling: DEMOGRAPHY_PARAMS.m2PerDwelling,
     greenBlocks,
     transitActive: Boolean(settings.showTransitLine),
     transitMode: settings.transitMode || 'tram',
@@ -254,9 +253,9 @@ function renderAiStudio() {
       const kpi = collectLiveCitySummary();
       feedEl.innerHTML = `
         <div class="ai-empty-state">
-          <div class="ai-empty-title">4 Specialist Agents Connected to Live 3D Scene</div>
-          <div class="ai-empty-sub">Active context: ${kpi.buildings} buildings · ${kpi.blocks} blocks · ${kpi.roads} roads · Avg ${kpi.avgFloors} fl · Est. Pop ${kpi.estPopulation.toLocaleString('en-US')}</div>
-          <div class="ai-empty-sub">Choose a specialist or click <strong>Run All 4 Agents</strong> to generate an executable urban action plan.</div>
+          <div class="ai-empty-title">4 Uzman Ajan Canlı 3B Sahneye Bağlı</div>
+          <div class="ai-empty-sub">Aktif bağlam: ${kpi.buildings.toLocaleString('tr-TR')} bina · ${kpi.blocks.toLocaleString('tr-TR')} ada · ${kpi.roads.toLocaleString('tr-TR')} yol · Ort. ${kpi.avgFloors} kat · ${kpi.estDwellings.toLocaleString('tr-TR')} konut · Nüfus ${kpi.estPopulation.toLocaleString('tr-TR')}</div>
+          <div class="ai-empty-sub">Bir uzman seçin veya <strong>4 Ajanı Çalıştır</strong> düğmesine basarak uygulanabilir kentsel eylem planı oluşturun.</div>
         </div>
       `;
     } else {
@@ -273,17 +272,17 @@ function renderAiStudio() {
   const queueEl = panelEl.querySelector('#ai-action-queue');
   if (queueEl) {
     if (!aiState.actionQueue.length) {
-      queueEl.innerHTML = `<div class="ai-queue-empty">Executable 3D actions proposed by the 4 agents appear here with 1-click Apply &amp; Undo.</div>`;
+      queueEl.innerHTML = `<div class="ai-queue-empty">Uzman ajanların önerdiği 3B eylemler burada tek tıkla Uygula ve Geri Al seçenekleriyle listelenir.</div>`;
     } else {
       queueEl.innerHTML = aiState.actionQueue.map((act) => `
         <div class="ai-action-item status-${act.status.toLowerCase()}">
           <div class="ai-action-top">
             <div>
               <div class="ai-action-title">${esc(act.title)}</div>
-              <div class="ai-action-meta">${esc(act.agentName)} · ${esc(act.status)}</div>
+              <div class="ai-action-meta">${esc(act.agentName)} · ${act.status === 'Applied' ? 'Uygulandı' : act.status === 'Failed' ? 'Hata' : 'Bekliyor'}</div>
             </div>
             <button type="button" class="ai-apply-btn" data-ai-apply="${esc(act.id)}" ${act.status === 'Applied' ? 'disabled' : ''}>
-              ${act.status === 'Applied' ? 'Applied' : 'Apply'}
+              ${act.status === 'Applied' ? 'Uygulandı' : 'Uygula'}
             </button>
           </div>
           <div class="ai-action-rationale">${esc(act.rationale)}</div>
@@ -296,11 +295,11 @@ function renderAiStudio() {
   const orchBtn = panelEl.querySelector('#ai-orchestrate-btn');
   if (sendBtn) {
     sendBtn.disabled = aiState.busy;
-    sendBtn.textContent = aiState.busy ? 'Analyzing...' : `Ask ${activeMeta.label}`;
+    sendBtn.textContent = aiState.busy ? 'Analiz ediliyor...' : `${activeMeta.label} Ajanına Sor`;
   }
   if (orchBtn) {
     orchBtn.disabled = aiState.busy;
-    orchBtn.textContent = aiState.busy ? 'Running 4 Agents...' : 'Run All 4 Agents';
+    orchBtn.textContent = aiState.busy ? '4 Ajan Çalışıyor...' : '4 Ajanı Çalıştır';
   }
 }
 

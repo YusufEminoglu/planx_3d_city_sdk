@@ -9,12 +9,108 @@ import {
   TOPOGRAPHY_QUICK_PRESETS
 } from '../terrain/topography.js';
 
+export const TR_OPTION_LABELS = {
+  // Building modes
+  'Auto Smart Massing': 'Otomatik Akıllı Kütle',
+  'Extruded + roof': 'Ekstrüzyon + Çatı',
+  'Podium + tower': 'Baza + Kule',
+  'Stepped tower': 'Kademeli Kule',
+  'Courtyard block': 'Avlulu Blok',
+  'Cantilever / pilotis': 'Konsol / Pilotis',
+  'Penthouse crown': 'Çekme Katlı Çatı',
+  'Extruded': 'Yalın Ekstrüzyon',
+  'Footprint only': 'Yalnızca Taban İzleri',
+  // Facade modes
+  'Auto by function': 'Fonksiyona Göre Otomatik',
+  'Function styles': 'Fonksiyon Stilleri',
+  // Roof shapes
+  'Flat': 'Düz / Teras Çatı',
+  'Pyramid': 'Piramit Çatı',
+  'Hip': 'Kırma Çatı',
+  'Gable': 'Beşik Çatı',
+  'Mansard': 'Mansard Çatı',
+  'Shed': 'Tek Eğimli Çatı',
+  'Dome': 'Kubbe',
+  // Roof textures
+  'ClayTile': 'Kiremit (Marsilya)',
+  'Slate': 'Arduvaz Taş',
+  'Shingle': 'Şıngıl',
+  'MetalSeam': 'Kenet Metal',
+  'Gravel': 'Çakıl / Teras',
+  'Lead': 'Kurşun Kaplama',
+  // Road / Junction / Traffic
+  'Default': 'Varsayılan',
+  'Longitudinal grade (%)': 'Boyuna Eğim (%)',
+  'Amenity distance': 'Donatı Erişim Mesafesi',
+  'Access / traffic': 'Erişim / Trafik Yoğunluğu',
+  'Complete Street': 'Tam Cadde Profili',
+  'Boulevard': 'Bulvar Profili',
+  'Standard': 'Standart Yol',
+  'Auto': 'Otomatik (Akıllı)',
+  'Fillet': 'Dönüş Kavisli',
+  'Roundabout': 'Dönel Kavşak',
+  'Raised Table': 'Yükseltilmiş Kavşak',
+  // Weather & Tree modes
+  'Clear': 'Açık / Güneşli',
+  'Rain': 'Yağmurlu',
+  'Snow': 'Karlı',
+  'Stylized': 'Stilize',
+  'Realistic': 'Gerçekçi',
+  'Model-based': '3B Model Tabanlı',
+  // Themes
+  'Modern Urban': 'Modern Kentsel',
+  'Modern Turkish': 'İstanbul / Galata',
+  'Mediterranean': 'Akdeniz',
+  'Nordic': 'Kuzey Avrupa',
+  'Historic': 'Tarihi Doku',
+  // Contours
+  'Off': 'Kapalı',
+  'Always on': 'Her Zaman Açık',
+  // Ground / Paving / Furniture
+  'None': 'Yok',
+  'Asphalt': 'Asfalt',
+  'GraniteSlab': 'Granit Kaplama',
+  'Cobblestone': 'Arnavut Kaldırımı',
+  'ConcreteSlab': 'Beton Plak',
+  'ConcretePaver': 'Kilit Taşı',
+  'Grass': 'Çim Alan',
+  'Modern Arc': 'Modern Yay Direk',
+  'Classic Post': 'Klasik Fener Direk',
+  'Dual Head': 'Çift Başlıklı Direk',
+  'Slim Post': 'İnce Kent Direği',
+  'Wood Plank': 'Ahşap Bank',
+  'Concrete Slab': 'Beton Oturma Bloğu',
+  'Curved Metal': 'Kavisli Metal Bank',
+  'Square Box': 'Kare Çöp Kutusu',
+  'Cylinder': 'Silindir Çöp Kutusu',
+  'Dual Recycle': 'İkili Geri Dönüşüm',
+  'Glass Shelter': 'Camlı Durak',
+  'Minimal Canopy': 'Minimal Sundurma',
+  'Wood Cabin': 'Ahşap Durak',
+  // Building functions
+  'Residential': 'Konut',
+  'Commercial': 'Ticaret',
+  'Mixed Use': 'Ticaret + Konut',
+  'Office': 'Ofis / İş Merkezi',
+  'Civic': 'Kamusal / Sosyal',
+  'Public': 'Kamusal / Sosyal',
+  'School': 'Eğitim Tesisi',
+  'Education': 'Eğitim Tesisi',
+  'Religious': 'Dini Tesis',
+  'Park': 'Park / Yeşil Alan',
+  'Recreation': 'Rekreasyon'
+};
+
+export function trOptionLabel(value) {
+  return TR_OPTION_LABELS[value] || value;
+}
+
 export function updateBlockStyleModeUi() {
   const categoryMode = blockCategoryStylesActive();
   document.querySelectorAll('[data-setting="islandColor"], [data-setting="islandTexture"]').forEach((control) => {
     control.disabled = categoryMode;
     control.closest('label')?.classList.toggle('control-disabled', categoryMode);
-    control.title = categoryMode ? 'Block Categories active' : '';
+    control.title = categoryMode ? 'Ada Kategorileri etkin' : '';
   });
 }
 
@@ -60,13 +156,13 @@ export function populateDockSelects() {
     weather: ['Clear', 'Rain', 'Snow']
   };
   const selectLabelFn = {
-    roofTexture: roofTextureLabel,
-    terrainAnalysisMode: (v) => TOPOGRAPHY_MODE_LABELS[v] || v
+    roofTexture: (v) => TR_OPTION_LABELS[v] || roofTextureLabel(v),
+    terrainAnalysisMode: (v) => TOPOGRAPHY_MODE_LABELS[v] || trOptionLabel(v)
   };
   document.querySelectorAll('.dock-panel select[data-setting]').forEach((select) => {
     const key = select.dataset.setting;
     if (!selectOptions[key]) return;
-    const labelFn = selectLabelFn[key] || ((v) => v);
+    const labelFn = selectLabelFn[key] || trOptionLabel;
     select.innerHTML = selectOptions[key].map((value) => `<option value="${value}">${labelFn(value)}</option>`).join('');
   });
   populateTopographyPresetChips();

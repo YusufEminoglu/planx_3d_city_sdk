@@ -119,16 +119,24 @@ function writeSceneState(payload) {
 
 const app = express();
 
-// CORS & no-cache headers matching PreviewServer
+// CORS & strict no-store headers so browsers and proxies never serve mismatched ES modules
 app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
   if (req.method === 'OPTIONS') {
     return res.sendStatus(204);
   }
   next();
+});
+
+app.get('/', (req, res) => {
+  const qIdx = req.originalUrl.indexOf('?');
+  const qs = qIdx >= 0 ? req.originalUrl.slice(qIdx) : '';
+  return res.redirect(302, `src/${qs}`);
 });
 
 app.get('/api/selection', (_req, res) => {
@@ -278,6 +286,9 @@ const THREE_PKG_DIR = path.join(__dirname, 'node_modules', 'three');
 app.use(
   '/assets/vendor/three/build',
   express.static(path.join(THREE_PKG_DIR, 'build'), {
+    cacheControl: false,
+    etag: false,
+    lastModified: false,
     setHeaders(res, filePath) {
       if (filePath.endsWith('.js') || filePath.endsWith('.mjs')) res.type('text/javascript');
     },
@@ -286,6 +297,9 @@ app.use(
 app.use(
   '/assets/vendor/three/examples/jsm',
   express.static(path.join(THREE_PKG_DIR, 'examples', 'jsm'), {
+    cacheControl: false,
+    etag: false,
+    lastModified: false,
     setHeaders(res, filePath) {
       if (filePath.endsWith('.js') || filePath.endsWith('.mjs')) res.type('text/javascript');
     },
@@ -295,6 +309,9 @@ app.use(
 // Static viewer files with explicit geospatial/module MIME types
 app.use(
   express.static(PUBLIC_DIR, {
+    cacheControl: false,
+    etag: false,
+    lastModified: false,
     setHeaders(res, filePath) {
       if (filePath.endsWith('.geojson')) res.type('application/json');
       else if (filePath.endsWith('.tif') || filePath.endsWith('.tiff')) res.type('image/tiff');

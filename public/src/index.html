@@ -1,24 +1,51 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="tr" data-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PlanX 3D City — 3D Urban Planning &amp; AI CAD Studio</title>
-    <meta name="description" content="PlanX 3D City: an interactive daylight 3D urban CAD studio with 4 specialized AI planning agents, real-world GIS site import, procedural architecture, and multimodal transit simulation.">
-    <meta property="og:title" content="PlanX 3D City">
-    <meta property="og:description" content="An interactive Three.js 3D urban cockpit for DEM, plan texture, road, block, parcel, building and street-life data.">
+    <title>PlanX 3D Kent — 3B İmar Planlama ve Kentsel Tasarım Stüdyosu</title>
+    <meta name="description" content="PlanX 3D Kent: Galata–Karaköy gerçek arazi (DEM), 1/1000 uygulama imar planı, 4 uzman yapay zekâ ajanı ve kentsel analiz stüdyosu.">
+    <meta property="og:title" content="PlanX 3D Kent">
+    <meta property="og:description" content="Gerçek DEM topografyası, imar adaları, TAKS/KAKS denetimi ve 3B kentsel planlama stüdyosu.">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=0.9.0">
+    <link rel="stylesheet" href="style.css?v=0.9.4">
 
     <script type="importmap">
         {
             "imports": {
                 "three": "../assets/vendor/three/build/three.module.js",
                 "three/addons/": "../assets/vendor/three/examples/jsm/",
-                "three-mesh-bvh": "../assets/vendor/three-mesh-bvh/index.module.js"
+                "three-mesh-bvh": "../assets/vendor/three-mesh-bvh/index.module.js",
+                "./core/urban_metrics.js": "./core/urban_metrics.js?v=0.9.4",
+                "./core/settings.js": "./core/settings.js?v=0.9.4",
+                "./core/state.js": "./core/state.js?v=0.9.4",
+                "./core/render.js": "./core/render.js?v=0.9.4",
+                "./core/scene_build.js": "./core/scene_build.js?v=0.9.4",
+                "./terrain/terrain.js": "./terrain/terrain.js?v=0.9.4",
+                "./layers/buildings.js": "./layers/buildings.js?v=0.9.4",
+                "./layers/ground.js": "./layers/ground.js?v=0.9.4",
+                "./layers/architecture_detail.js": "./layers/architecture_detail.js?v=0.9.4",
+                "./layers/zoning.js": "./layers/zoning.js?v=0.9.4",
+                "./layers/mobility.js": "./layers/mobility.js?v=0.9.4",
+                "./road_platform.js": "./road_platform.js?v=0.9.4",
+                "./ui_text.js": "./ui_text.js?v=0.9.4",
+                "./ui/minimap.js": "./ui/minimap.js?v=0.9.4",
+                "./ui/dashboard.js": "./ui/dashboard.js?v=0.9.4",
+                "./ui/docks.js": "./ui/docks.js?v=0.9.4",
+                "./ui/dock_controls.js": "./ui/dock_controls.js?v=0.9.4",
+                "./ui/status.js": "./ui/status.js?v=0.9.4",
+                "./ui/cockpit.js": "./ui/cockpit.js?v=0.9.4",
+                "./cad/zoning_plan_engine.js": "./cad/zoning_plan_engine.js?v=0.9.4",
+                "./cad/zoning_plan_ui.js": "./cad/zoning_plan_ui.js?v=0.9.4",
+                "./cad/plan_sheet_export.js": "./cad/plan_sheet_export.js?v=0.9.4",
+                "./cad/heritage_silhouette.js": "./cad/heritage_silhouette.js?v=0.9.4",
+                "./cad/urban_planner_ui.js": "./cad/urban_planner_ui.js?v=0.9.4",
+                "./cad/urban_toolkit_engine.js": "./cad/urban_toolkit_engine.js?v=0.9.4",
+                "./cad/urban_toolkit_ui.js": "./cad/urban_toolkit_ui.js?v=0.9.4",
+                "./cad/ai_agents_ui.js": "./cad/ai_agents_ui.js?v=0.9.4"
             }
         }
     </script>
@@ -27,9 +54,42 @@
 <body>
     <div id="loading" class="loading-screen">
         <div class="spinner"></div>
-        <h2 data-i18n="htmlTitle">PlanX 3D City</h2>
-        <p id="loading-text" data-i18n="loadingData">Loading project data...</p>
+        <h2 data-i18n="htmlTitle">PlanX 3D Kent</h2>
+        <p id="loading-text" data-i18n="loadingData">Proje verileri yükleniyor...</p>
     </div>
+    <script>
+        (function () {
+            function showBootError(msg) {
+                var overlay = document.getElementById('loading');
+                var text = document.getElementById('loading-text');
+                if (!overlay || !text || overlay.style.display === 'none') return;
+                text.textContent = 'Başlatma hatası: ' + String(msg || 'Görüntüleyici başlatılamadı.');
+                if (!document.getElementById('boot-retry-btn')) {
+                    var btn = document.createElement('button');
+                    btn.id = 'boot-retry-btn';
+                    btn.type = 'button';
+                    btn.textContent = 'Yeniden Yükle';
+                    btn.style.marginTop = '12px';
+                    btn.style.padding = '8px 16px';
+                    btn.style.borderRadius = '6px';
+                    btn.style.border = '1px solid #cbd5e1';
+                    btn.style.background = '#ffffff';
+                    btn.style.color = '#0f172a';
+                    btn.style.fontWeight = '600';
+                    btn.style.cursor = 'pointer';
+                    btn.onclick = function () { location.reload(); };
+                    overlay.appendChild(btn);
+                }
+            }
+            window.addEventListener('error', function (ev) {
+                showBootError(ev && (ev.message || (ev.error && ev.error.message)));
+            });
+            window.addEventListener('unhandledrejection', function (ev) {
+                var r = ev && ev.reason;
+                showBootError(r && r.message ? r.message : r);
+            });
+        })();
+    </script>
 
     <div id="map"></div>
 
@@ -37,78 +97,78 @@
     <header id="studio-topbar" class="studio-topbar">
         <div class="topbar-brand">
             <span class="brand-mark" aria-hidden="true"></span>
-            <span class="brand-title">PlanX 3D City</span>
+            <span class="brand-title">PlanX 3D Kent</span>
         </div>
-        <nav class="topbar-nav" aria-label="Workspaces">
-            <button type="button" class="topbar-tab" data-workspace="design">Design</button>
-            <button type="button" class="topbar-tab" data-workspace="ai">AI Studio</button>
-            <button type="button" class="topbar-tab" data-workspace="analytics">Analytics</button>
-            <button type="button" class="topbar-tab" data-workspace="gis">GIS Import</button>
-            <button type="button" class="topbar-tab" data-workspace="projects">Projects</button>
+        <nav class="topbar-nav" aria-label="Çalışma Alanları">
+            <button type="button" class="topbar-tab" data-workspace="design">Tasarım</button>
+            <button type="button" class="topbar-tab" data-workspace="ai">AI Stüdyo</button>
+            <button type="button" class="topbar-tab" data-workspace="analytics">Analiz</button>
+            <button type="button" class="topbar-tab" data-workspace="gis">CBS İçe Aktar</button>
+            <button type="button" class="topbar-tab" data-workspace="projects">Projeler</button>
         </nav>
         <div class="topbar-actions">
-            <button type="button" id="top-export-report" class="topbar-cta">Export Report</button>
+            <button type="button" id="top-export-report" class="topbar-cta">Rapor Dışa Aktar</button>
         </div>
     </header>
 
     <!-- Design Sub-Bar (switches smoothly between Urban Planner & 3D CAD Studio) -->
     <div id="design-subbar" class="design-subbar hidden">
-        <button type="button" id="design-open-planner" class="subbar-btn">Urban Planner (U)</button>
-        <button type="button" id="design-open-cad" class="subbar-btn">3D CAD Studio (C)</button>
+        <button type="button" id="design-open-planner" class="subbar-btn">Kentsel Planlayıcı (U)</button>
+        <button type="button" id="design-open-cad" class="subbar-btn">3B CAD Stüdyosu (C)</button>
     </div>
 
     <!-- Slim Collapsible Left Studio Tool Rail (consolidates all legacy top buttons) -->
     <div id="ui-container">
-        <nav id="studio-rail" class="studio-rail" aria-label="Viewport Tools">
-            <button id="panel-toggle" class="rail-btn" title="Project Overview" data-i18n-title="togglePanel">
-                <span class="rail-ico">▤</span><span class="rail-lbl">Info</span>
+        <nav id="studio-rail" class="studio-rail" aria-label="Görünüm Araçları">
+            <button id="panel-toggle" class="rail-btn" title="Proje Özeti" data-i18n-title="togglePanel">
+                <span class="rail-ico">▤</span><span class="rail-lbl">Bilgi</span>
             </button>
-            <button id="layers-toggle" class="rail-btn" data-dock-target="layer-dock" title="Layers (L)" data-i18n-title="dockTitleLayers">
-                <span class="rail-ico">☷</span><span class="rail-lbl">Layers</span>
+            <button id="layers-toggle" class="rail-btn" data-dock-target="layer-dock" title="Katmanlar (L)" data-i18n-title="dockTitleLayers">
+                <span class="rail-ico">☷</span><span class="rail-lbl">Katman</span>
             </button>
-            <button id="scene-toggle" class="rail-btn" data-dock-target="scene-dock" title="Scene &amp; Sun (S)" data-i18n-title="dockTitleScene">
-                <span class="rail-ico">☀</span><span class="rail-lbl">Scene</span>
+            <button id="scene-toggle" class="rail-btn" data-dock-target="scene-dock" title="Sahne ve Güneş (S)" data-i18n-title="dockTitleScene">
+                <span class="rail-ico">☀</span><span class="rail-lbl">Sahne</span>
             </button>
-            <button id="style-toggle" class="rail-btn" data-dock-target="style-dock" title="Architecture &amp; Style" data-i18n-title="dockTitleStyle">
-                <span class="rail-ico">◩</span><span class="rail-lbl">Arch</span>
+            <button id="style-toggle" class="rail-btn" data-dock-target="style-dock" title="Mimari ve Stil" data-i18n-title="dockTitleStyle">
+                <span class="rail-ico">◩</span><span class="rail-lbl">Mimari</span>
             </button>
-            <button id="mobility-toggle" class="rail-btn" data-dock-target="mobility-dock" title="Mobility &amp; Transit" data-i18n-title="dockTitleMobility">
-                <span class="rail-ico">⇄</span><span class="rail-lbl">Transit</span>
+            <button id="mobility-toggle" class="rail-btn" data-dock-target="mobility-dock" title="Ulaşım ve Trafik" data-i18n-title="dockTitleMobility">
+                <span class="rail-ico">⇄</span><span class="rail-lbl">Ulaşım</span>
             </button>
             <div class="rail-sep"></div>
-            <button id="cad-toggle" class="rail-btn" title="3D Urban CAD Studio (C)">
+            <button id="cad-toggle" class="rail-btn" title="3B CAD Stüdyosu (C)">
                 <span class="rail-ico">✎</span><span class="rail-lbl">CAD</span>
             </button>
-            <button id="planner-toggle" class="rail-btn" title="Urban Planner &amp; Feasibility (U)">
+            <button id="planner-toggle" class="rail-btn" title="Kentsel Planlayıcı (U)">
                 <span class="rail-ico">⊞</span><span class="rail-lbl">Plan</span>
             </button>
-            <button id="zoning-plan-toggle" class="rail-btn" title="Zoning Plan — TAKS / KAKS (Z)">
-                <span class="rail-ico">▦</span><span class="rail-lbl">Zoning</span>
+            <button id="zoning-plan-toggle" class="rail-btn" title="1/1000 İmar Planı — TAKS / KAKS (Z)">
+                <span class="rail-ico">▦</span><span class="rail-lbl">İmar</span>
             </button>
-            <button id="toolkit-toggle" class="rail-btn" title="8-Tool Urban Analytics (T)">
-                <span class="rail-ico">⌖</span><span class="rail-lbl">Tools</span>
+            <button id="toolkit-toggle" class="rail-btn" title="Kentsel Analiz Araçları (T)">
+                <span class="rail-ico">⌖</span><span class="rail-lbl">Analiz</span>
             </button>
-            <button id="measure-toggle" class="rail-btn" title="3D Measure &amp; Elevation Probe (M)">
-                <span class="rail-ico">⟐</span><span class="rail-lbl">Meas</span>
+            <button id="measure-toggle" class="rail-btn" title="3B Ölçüm ve Kot Sorgusu (M)">
+                <span class="rail-ico">⟐</span><span class="rail-lbl">Ölçüm</span>
             </button>
             <div class="rail-sep"></div>
             <div id="recording-container" class="rail-cam-wrap">
-                <button id="btn-toggle-rec" class="rail-btn" title="Camera &amp; Capture" data-i18n-title="cameraPanel">
-                    <span class="rail-ico">◎</span><span class="rail-lbl">Cam</span>
+                <button id="btn-toggle-rec" class="rail-btn" title="Kamera ve Kayıt" data-i18n-title="cameraPanel">
+                    <span class="rail-ico">◎</span><span class="rail-lbl">Kamera</span>
                 </button>
                 <div id="recording-panel" class="recording-panel hidden">
                     <div class="cam-row">
-                        <button id="btn-screenshot" class="cam-action-btn" title="Screenshot" data-i18n-title="screenshot"><span data-i18n="screenshot">Screenshot</span></button>
-                        <button id="btn-auto-orbit" class="cam-action-btn orbit-btn" title="Orbit" data-i18n-title="orbit"><span data-i18n="orbit">Orbit</span></button>
+                        <button id="btn-screenshot" class="cam-action-btn" title="Ekran Görüntüsü" data-i18n-title="screenshot"><span data-i18n="screenshot">Ekran Görüntüsü</span></button>
+                        <button id="btn-auto-orbit" class="cam-action-btn orbit-btn" title="Yörünge" data-i18n-title="orbit"><span data-i18n="orbit">Yörünge</span></button>
                     </div>
                     <div class="cam-row">
-                        <select id="screenshot-size" class="cam-select" title="Screenshot size">
-                            <option value="screen">Screen</option>
+                        <select id="screenshot-size" class="cam-select" title="Çözünürlük">
+                            <option value="screen">Ekran</option>
                             <option value="2x">2x</option>
                             <option value="4k">4K</option>
                             <option value="8k">8K</option>
                         </select>
-                        <button id="btn-copy-view" class="cam-action-btn" title="Copy a link that opens this view"><span>Copy view link</span></button>
+                        <button id="btn-copy-view" class="cam-action-btn" title="Bu kamera açısının bağlantısını kopyala"><span>Görünüm bağlantısı</span></button>
                     </div>
                     <div class="cam-row cam-slider-row">
                         <span class="cam-label">FOV</span>
@@ -116,7 +176,7 @@
                         <span id="fov-val" class="cam-val">58°</span>
                     </div>
                     <div class="cam-row cam-slider-row">
-                        <span class="cam-label" data-i18n="walkSpeedShort">Walk speed</span>
+                        <span class="cam-label" data-i18n="walkSpeedShort">Yürüme hızı</span>
                         <input type="range" id="walk-speed-slider" min="0.2" max="5" step="0.1" value="1.0" class="cam-range">
                         <span id="walk-speed-val" class="cam-val">1.0x</span>
                     </div>
@@ -127,85 +187,86 @@
                             <option value="5000000" selected>HD 5M</option>
                             <option value="10000000">4K 10M</option>
                         </select>
-                        <button id="btn-record" class="record-btn" data-i18n="record">Record</button>
-                        <button id="btn-stop" class="stop-btn" style="display:none;" data-i18n="stop">Stop</button>
+                        <button id="btn-record" class="record-btn" data-i18n="record">Kaydet</button>
+                        <button id="btn-stop" class="stop-btn" style="display:none;" data-i18n="stop">Durdur</button>
                         <span id="recording-time" style="display:none;">00:00</span>
                     </div>
                 </div>
             </div>
-            <button type="button" id="rail-more-toggle" class="rail-btn" title="More Studio Tools">
-                <span class="rail-ico">⋯</span><span class="rail-lbl">More</span>
+            <button type="button" id="rail-more-toggle" class="rail-btn" title="Diğer Stüdyo Araçları">
+                <span class="rail-ico">⋯</span><span class="rail-lbl">Diğer</span>
             </button>
             <div class="rail-sep"></div>
-            <button type="button" id="rail-collapse-btn" class="rail-btn" title="Toggle Compact Tool Rail">
-                <span class="rail-ico">⇄</span><span class="rail-lbl">Slim</span>
+            <button type="button" id="rail-collapse-btn" class="rail-btn" title="Araç Çubuğunu Daralt">
+                <span class="rail-ico">⇄</span><span class="rail-lbl">Daralt</span>
             </button>
         </nav>
 
         <!-- Clean Flyout Menu for Secondary Docks (no top-bar clutter) -->
         <div id="rail-more-menu" class="rail-more-menu hidden">
-            <button id="analysis-toggle" class="more-item" data-dock-target="analysis-dock">Solar, Wind &amp; Zoning</button>
-            <button id="bike-toggle" class="more-item" data-dock-target="bike-dock">Bike Lanes &amp; Cyclists</button>
-            <button id="furniture-toggle" class="more-item" data-dock-target="furniture-dock">Street Furniture &amp; Lights</button>
-            <button id="fences-toggle" class="more-item" data-dock-target="fences-dock">Fences &amp; Borders</button>
-            <button id="narrative-toggle" class="more-item" data-dock-target="narrative-dock">Narrative &amp; 3D Tiles</button>
-            <button id="model-studio-toggle" class="more-item" data-dock-target="model-studio-dock">Custom 3D Models (.glb)</button>
+            <button id="analysis-toggle" class="more-item" data-dock-target="analysis-dock">Güneş, Rüzgar ve Zarf Analizi</button>
+            <button id="bike-toggle" class="more-item" data-dock-target="bike-dock">Bisiklet Yolları ve Bisikletliler</button>
+            <button id="furniture-toggle" class="more-item" data-dock-target="furniture-dock">Kent Mobilyaları ve Aydınlatma</button>
+            <button id="fences-toggle" class="more-item" data-dock-target="fences-dock">Çitler ve Sınırlar</button>
+            <button id="narrative-toggle" class="more-item" data-dock-target="narrative-dock">Anlatı Turu ve 3B Dışa Aktarım</button>
+            <button id="model-studio-toggle" class="more-item" data-dock-target="model-studio-dock">Özel 3B Modeller (.glb)</button>
             <div class="more-divider"></div>
-            <button id="walk-toggle" class="more-item">First-Person Walk (W)</button>
-            <button id="game-toggle" class="more-item">Interactive Target Mode</button>
-            <button id="advanced-toggle" class="more-item">Advanced Parameters</button>
-            <button type="button" id="rail-shortcuts-btn" class="more-item">Keyboard Shortcuts (?)</button>
+            <button id="walk-toggle" class="more-item">Yaya Gözü Yürüme (W)</button>
+            <button id="game-toggle" class="more-item">Etkileşimli Hedef Modu</button>
+            <button id="advanced-toggle" class="more-item">Gelişmiş Parametreler</button>
+            <button type="button" id="rail-shortcuts-btn" class="more-item">Klavye Kısayolları (?)</button>
         </div>
 
         <div class="glass-panel collapsed" id="main-panel">
             <div class="dashboard-head">
                 <div>
-                    <h1 data-i18n="title">PlanX 3D City</h1>
-                    <p class="dashboard-sub" data-i18n="desc">Daylight 3D urban CAD workstation for masterplanning, zoning, transit, and climate analysis.</p>
+                    <h1 data-i18n="title">PlanX 3D Kent</h1>
+                    <p class="dashboard-sub" data-i18n="desc">Galata–Karaköy gerçek arazi (DEM), imar adaları, yapı stoğu ve trafik simülasyonu ile 3B kentsel planlama stüdyosu.</p>
                 </div>
-                <span id="scene-state" class="scene-status-label" data-i18n="scenePreparing">Preparing</span>
+                <span id="scene-state" class="scene-status-label" data-i18n="scenePreparing">Hazırlanıyor</span>
             </div>
             <div class="metric-grid" id="scene-metrics">
-                <div><span id="metric-buildings">-</span><small data-i18n="metricBuildings">Buildings</small></div>
-                <div><span id="metric-blocks">-</span><small data-i18n="metricBlocks">Blocks</small></div>
-                <div><span id="metric-parcels">-</span><small data-i18n="metricParcels">Parcels</small></div>
-                <div><span id="metric-floors">-</span><small data-i18n="metricFloors">Avg. floors</small></div>
-                <div><span id="metric-population">-</span><small data-i18n="metricPopulation">Population</small></div>
-                <div><span id="metric-dwellings">-</span><small data-i18n="metricDwellings">Dwellings</small></div>
-                <div><span id="metric-vehicles">-</span><small data-i18n="metricVehicles">Vehicles</small></div>
+                <div><span id="metric-buildings">-</span><small data-i18n="metricBuildings">Bina</small></div>
+                <div><span id="metric-blocks">-</span><small data-i18n="metricBlocks">İmar Adası</small></div>
+                <div><span id="metric-parcels">-</span><small data-i18n="metricParcels">Toplam İnşaat</small></div>
+                <div><span id="metric-floors">-</span><small data-i18n="metricFloors">Ort. Kat</small></div>
+                <div><span id="metric-population">-</span><small data-i18n="metricPopulation">Nüfus</small></div>
+                <div><span id="metric-dwellings">-</span><small data-i18n="metricDwellings">Konut</small></div>
+                <div><span id="metric-vehicles">-</span><small data-i18n="metricVehicles">Araç</small></div>
             </div>
-            <div class="project-meta" id="project-meta" data-i18n="projectWaiting">Waiting for project metadata</div>
+            <div class="project-meta" id="project-meta" data-i18n="projectWaiting">Proje üstverisi bekleniyor</div>
             <div class="data-health" id="data-health"></div>
             <div class="controls" id="stats-panel">
-                <h3 data-i18n="statsTitle">Area Statistics</h3>
-                <div id="stats-content" data-i18n="statsLoading">Loading...</div>
+                <h3 data-i18n="statsTitle">Alan İstatistikleri</h3>
+                <div id="stats-content" data-i18n="statsLoading">Hesaplanıyor...</div>
             </div>
         </div>
     </div>
 
     <aside class="dock-panel hidden" id="layer-dock">
-        <div class="dock-head"><span data-i18n="dockLayers">Layers</span>        <button class="dock-close" data-close="layer-dock">x</button></div>
-        <label><input type="checkbox" data-setting="showXyzTiles"> <span data-i18n="lblXyzTiles">QGIS basemap texture</span></label>
-        <label><input type="checkbox" data-setting="showTerrainTexture"> <span data-i18n="lblPlanTexture">Plan texture</span></label>
-        <label><input type="checkbox" data-setting="showOutsideRoiTerrain"> <span data-i18n="lblOutsideRoiTerrain">Outside ROI terrain</span></label>
-        <label><input type="checkbox" data-setting="showIslands"> <span data-i18n="lblBlocks">Blocks</span></label>
-        <label><input type="checkbox" data-setting="showFences"> <span data-i18n="lblFences">Fences / Borders</span></label>
-        <label><input type="checkbox" data-setting="showWaterlines"> <span data-i18n="lblWaterlines">Water lines / Streams</span></label>
-        <label><input type="checkbox" data-setting="showRoads"> <span data-i18n="lblRoads">Roads</span></label>
-        <label><input type="checkbox" data-setting="showBikeLanes"> <span data-i18n="lblBikeLanes">Bike lanes</span></label>
-        <label><input type="checkbox" data-setting="showSidewalks"> <span data-i18n="lblSidewalks">Sidewalks</span></label>
-        <label><input type="checkbox" data-setting="showPedestrianPaths"> <span data-i18n="lblPedestrianPaths">Block paths</span></label>
-        <label><input type="checkbox" data-setting="showCrosswalks"> <span data-i18n="lblCrosswalks">Crosswalks</span></label>
-        <label><input type="checkbox" data-setting="showParcels"> <span data-i18n="lblParcels">Parcels</span></label>
-        <label><input type="checkbox" data-setting="showHardscape"> <span data-i18n="lblHardscape">Hardscape</span></label>
-        <label><input type="checkbox" data-setting="showBuildings"> <span data-i18n="lblBuildings">Buildings</span></label>
-        <label><input type="checkbox" data-setting="showTrees"> <span data-i18n="lblTrees">Trees</span></label>
-        <label><input type="checkbox" data-setting="showMosques"> <span data-i18n="lblMosques">Mosques</span></label>
-        <label><input type="checkbox" data-setting="showTumulus"> <span data-i18n="lblTumulus">Tumuli</span></label>
-        <label><input type="checkbox" data-setting="showFurniture"> <span data-i18n="lblFurniture">Street furniture</span></label>
-        <label><input type="checkbox" data-setting="showCars"> <span data-i18n="lblCars">Cars</span></label>
-        <label><input type="checkbox" data-setting="showBikes"> <span data-i18n="lblBikes">Bikes</span></label>
-        <label><input type="checkbox" data-setting="showPedestrians"> <span data-i18n="lblPedestrians">Pedestrians</span></label>
+        <div class="dock-head"><span data-i18n="dockLayers">Katmanlar</span>        <button class="dock-close" data-close="layer-dock">x</button></div>
+        <label><input type="checkbox" data-setting="showXyzTiles"> <span data-i18n="lblXyzTiles">Altlık harita dokusu</span></label>
+        <label><input type="checkbox" data-setting="showTerrainTexture"> <span data-i18n="lblPlanTexture">Plan dokusu</span></label>
+        <label><input type="checkbox" data-setting="showOutsideRoiTerrain"> <span data-i18n="lblOutsideRoiTerrain">Çevre bağlam arazisi</span></label>
+        <label><input type="checkbox" data-setting="showIslands"> <span data-i18n="lblBlocks">İmar adaları</span></label>
+        <label><input type="checkbox" data-setting="showFences"> <span data-i18n="lblFences">Çitler / Sınırlar</span></label>
+        <label><input type="checkbox" data-setting="showWaterlines"> <span data-i18n="lblWaterlines">Su hatları / Dereler</span></label>
+        <label><input type="checkbox" data-setting="showRoads"> <span data-i18n="lblRoads">Yollar</span></label>
+        <label><input type="checkbox" data-setting="showBikeLanes"> <span data-i18n="lblBikeLanes">Bisiklet yolları</span></label>
+        <label><input type="checkbox" data-setting="showSidewalks"> <span data-i18n="lblSidewalks">Kaldırımlar</span></label>
+        <label><input type="checkbox" data-setting="showPedestrianPaths"> <span data-i18n="lblPedestrianPaths">Yaya yolları</span></label>
+        <label><input type="checkbox" data-setting="showCrosswalks"> <span data-i18n="lblCrosswalks">Yaya geçitleri</span></label>
+        <label><input type="checkbox" data-setting="showParcels"> <span data-i18n="lblParcels">Parseller</span></label>
+        <label><input type="checkbox" data-setting="showHardscape"> <span data-i18n="lblHardscape">Sert zemin / Meydan</span></label>
+        <label><input type="checkbox" data-setting="showHeritage"> <span><span data-i18n="lblHeritage">Tescilli yapılar</span> <em id="heritage-layer-count" class="layer-count-badge"></em></span></label>
+        <label><input type="checkbox" data-setting="showBuildings"> <span data-i18n="lblBuildings">Binalar</span></label>
+        <label><input type="checkbox" data-setting="showTrees"> <span data-i18n="lblTrees">Ağaçlar</span></label>
+        <label><input type="checkbox" data-setting="showMosques"> <span data-i18n="lblMosques">Camiler</span></label>
+        <label><input type="checkbox" data-setting="showTumulus"> <span data-i18n="lblTumulus">Tümülüs</span></label>
+        <label><input type="checkbox" data-setting="showFurniture"> <span data-i18n="lblFurniture">Kent mobilyaları</span></label>
+        <label><input type="checkbox" data-setting="showCars"> <span data-i18n="lblCars">Araçlar</span></label>
+        <label><input type="checkbox" data-setting="showBikes"> <span data-i18n="lblBikes">Bisikletler</span></label>
+        <label><input type="checkbox" data-setting="showPedestrians"> <span data-i18n="lblPedestrians">Yayalar</span></label>
     </aside>
 
     <aside class="dock-panel hidden" id="scene-dock">
@@ -279,81 +340,81 @@
         <label><input type="checkbox" data-setting="treeRandomize"> <span data-i18n="lblTreeRandomize">Randomize trees</span></label>
         <label><span data-i18n="lblTreeVariantCount">Tree variant count</span> <select data-setting="treeVariantCount"></select></label>
         <label><span data-i18n="lblTreeHeightRandom">Tree height expression</span> <input type="text" data-setting="treeHeightRandomExpr" placeholder="rand(1,7)"></label>
-        <label><span data-i18n="lblBuildingMode">Building mode</span> <select data-setting="buildingMode"></select></label>
-        <label><span>Facades</span> <select data-setting="facadeMode"></select></label>
-        <label><span data-i18n="lblFacadeTextureScale">Facade scale</span> <input type="range" min="1" max="8" step="0.05" data-setting="facadeTextureScale"></label>
-        <label><span data-i18n="lblFloorHeight">Floor height</span> <input type="range" min="2.8" max="3.6" step="0.05" data-setting="floorHeight"></label>
-        <label><span data-i18n="lblRoofShape">Roof shape</span> <select data-setting="roofShape"></select></label>
-        <label><span data-i18n="lblRoofHeight">Roof height</span> <input type="range" min="0.5" max="6" step="0.1" data-setting="roofHeight"></label>
-        <label><span data-i18n="lblRoofTexture">Roof texture</span> <select data-setting="roofTexture"></select></label>
-        <div class="dock-subtitle" data-i18n="lblMosqueSettings">Mosque Settings</div>
-        <label><span data-i18n="lblMosqueScaleX">Scale X</span> <input type="range" min="0.1" max="10" step="0.1" data-setting="mosqueScaleX" value="1.0"></label>
-        <label><span data-i18n="lblMosqueScaleY">Scale Y</span> <input type="range" min="0.1" max="10" step="0.1" data-setting="mosqueScaleY" value="1.0"></label>
-        <label><span data-i18n="lblMosqueScaleZ">Scale Z</span> <input type="range" min="0.1" max="10" step="0.1" data-setting="mosqueScaleZ" value="1.0"></label>
-        <label><span data-i18n="lblMosqueRotation">Rotation Angle</span> <input type="range" min="0" max="360" step="1" data-setting="mosqueRotation" value="0"></label>
-        <div class="dock-subtitle">Procedural Architecture &amp; Night Lighting</div>
-        <label><input type="checkbox" data-setting="showRoadMarkings"> <span>Show Road Markings</span></label>
-        <label><input type="checkbox" data-setting="showLedges"> <span>Facade Ledges / Slabs</span></label>
-        <label><input type="checkbox" data-setting="showBalconies"> <span>Projecting Slab Balconies</span></label>
-        <label><input type="checkbox" data-setting="showStorefronts"> <span>Ground Retail Storefronts</span></label>
-        <label><input type="checkbox" data-setting="showRooftopSolar"> <span>Rooftop Green Roofs &amp; Solar PV</span></label>
-        <label><input type="checkbox" data-setting="nightWindowGlow"> <span>Warm Dusk/Night Window Glow</span></label>
-        <label><input type="checkbox" data-setting="showRoofDetails"> <span>Parapets, Plinths &amp; Rooftop Plant</span></label>
-        <label><span>Building Setback (m)</span> <input type="range" min="0" max="5.0" step="0.1" data-setting="buildingSetback"></label>
-        <label><span>Ledge Projection (m)</span> <input type="range" min="0.05" max="0.6" step="0.05" data-setting="ledgeProjection"></label>
-        <div class="dock-subtitle" data-i18n="lblBlockStyles">Block Categories</div>
+        <label><span data-i18n="lblBuildingMode">Bina gösterimi</span> <select data-setting="buildingMode"></select></label>
+        <label><span>Cepheler</span> <select data-setting="facadeMode"></select></label>
+        <label><span data-i18n="lblFacadeTextureScale">Cephe ölçeği</span> <input type="range" min="1" max="8" step="0.05" data-setting="facadeTextureScale"></label>
+        <label><span data-i18n="lblFloorHeight">Kat yüksekliği</span> <input type="range" min="2.8" max="3.6" step="0.05" data-setting="floorHeight"></label>
+        <label><span data-i18n="lblRoofShape">Çatı biçimi</span> <select data-setting="roofShape"></select></label>
+        <label><span data-i18n="lblRoofHeight">Çatı yüksekliği</span> <input type="range" min="0.5" max="6" step="0.1" data-setting="roofHeight"></label>
+        <label><span data-i18n="lblRoofTexture">Çatı dokusu</span> <select data-setting="roofTexture"></select></label>
+        <div class="dock-subtitle" data-i18n="lblMosqueSettings">Cami Ayarları</div>
+        <label><span data-i18n="lblMosqueScaleX">Ölçek X</span> <input type="range" min="0.1" max="10" step="0.1" data-setting="mosqueScaleX" value="1.0"></label>
+        <label><span data-i18n="lblMosqueScaleY">Ölçek Y</span> <input type="range" min="0.1" max="10" step="0.1" data-setting="mosqueScaleY" value="1.0"></label>
+        <label><span data-i18n="lblMosqueScaleZ">Ölçek Z</span> <input type="range" min="0.1" max="10" step="0.1" data-setting="mosqueScaleZ" value="1.0"></label>
+        <label><span data-i18n="lblMosqueRotation">Dönüş Açısı</span> <input type="range" min="0" max="360" step="1" data-setting="mosqueRotation" value="0"></label>
+        <div class="dock-subtitle">Mimari Detaylar ve Gece Aydınlatması</div>
+        <label><input type="checkbox" data-setting="showRoadMarkings"> <span>Yol Çizgilerini Göster</span></label>
+        <label><input type="checkbox" data-setting="showLedges"> <span>Kat Silmeleri ve Döşeme Bantları</span></label>
+        <label><input type="checkbox" data-setting="showBalconies"> <span>Çıkma Balkonlar</span></label>
+        <label><input type="checkbox" data-setting="showStorefronts"> <span>Zemin Kat Ticaret Vitrinleri</span></label>
+        <label><input type="checkbox" data-setting="showRooftopSolar"> <span>Yeşil Çatı ve Güneş Panelleri</span></label>
+        <label><input type="checkbox" data-setting="nightWindowGlow"> <span>Akşam / Gece Pencere Işığı</span></label>
+        <label><input type="checkbox" data-setting="showRoofDetails"> <span>Parapet, Kaide ve Çatı Tesisatı</span></label>
+        <label><span>Yapı Çekme Mesafesi (m)</span> <input type="range" min="0" max="5.0" step="0.1" data-setting="buildingSetback"></label>
+        <label><span>Silme Çıkması (m)</span> <input type="range" min="0.05" max="0.6" step="0.05" data-setting="ledgeProjection"></label>
+        <div class="dock-subtitle" data-i18n="lblBlockStyles">Ada Kategorileri</div>
         <div id="block-style-controls" class="block-style-controls"></div>
-        <div class="dock-subtitle" data-i18n="lblFunctionStyles">Function colors and facades</div>
+        <div class="dock-subtitle" data-i18n="lblFunctionStyles">Fonksiyon renkleri ve cepheler</div>
         <div id="function-style-controls" class="function-style-controls"></div>
     </aside>
 
     <aside class="dock-panel hidden" id="mobility-dock">
-        <div class="dock-head"><span data-i18n="dockMobility">Mobility &amp; Transit</span><button class="dock-close" data-close="mobility-dock">x</button></div>
-        <div class="dock-subtitle">Public Transit &amp; Signal Sync</div>
-        <label><input type="checkbox" data-setting="enableSignalSync"> <span>Synchronized 3D Traffic Signals</span></label>
-        <label><input type="checkbox" data-setting="showTransitLine"> <span>Active Public Transit Corridor</span></label>
-        <label><span>Transit Mode</span>
+        <div class="dock-head"><span data-i18n="dockMobility">Ulaşım ve Trafik</span><button class="dock-close" data-close="mobility-dock">x</button></div>
+        <div class="dock-subtitle">Toplu Taşıma ve Sinyalizasyon</div>
+        <label><input type="checkbox" data-setting="enableSignalSync"> <span>Eşzamanlı 3B Trafik Sinyalleri</span></label>
+        <label><input type="checkbox" data-setting="showTransitLine"> <span>Aktif Toplu Taşıma Koridoru</span></label>
+        <label><span>Toplu Taşıma Türü</span>
             <select data-setting="transitMode">
-                <option value="tram">Articulated Light Rail (Tram)</option>
-                <option value="brt">Dedicated Electric BRT Bus</option>
+                <option value="tram">Körüklü Hafif Raylı (Tramvay)</option>
+                <option value="brt">Ayrılmış Elektrikli Metrobüs</option>
             </select>
         </label>
-        <label><span>Transit Fleet Size</span> <input type="range" min="1" max="8" step="1" data-setting="transitFleetCount"></label>
-        <div class="dock-subtitle" data-i18n="lblRoadPlatform">Road platform</div>
-        <label><span data-i18n="lblRoadProfile">Street profile</span> <select data-setting="roadPlatformProfile"></select></label>
-        <label><span data-i18n="lblRoadAnalysis">Road analysis</span> <select data-setting="roadColorMode"></select></label>
-        <label><span data-i18n="lblRoadWidth">Road width</span> <input type="range" min="5" max="16" step="0.5" data-setting="roadWidth"></label>
-        <label><input type="checkbox" data-setting="roadMedians"> <span data-i18n="lblRoadMedians">Central medians</span></label>
-        <label><input type="checkbox" data-setting="roadVerge"> <span data-i18n="lblRoadVerge">Planting verges</span></label>
-        <label><input type="checkbox" data-setting="roadCamber"> <span data-i18n="lblRoadCamber">Road crown &amp; gutters</span></label>
-        <div class="dock-subtitle">Civil Road Grading &amp; Bridges</div>
-        <label><input type="checkbox" data-setting="levelRoadPlatform"> <span>Level transverse platform (single kot)</span></label>
-        <label><input type="checkbox" data-setting="gradeRoadTerrain"> <span>Grade DEM along road corridors</span></label>
-        <label><input type="checkbox" data-setting="autoRoadBridges"> <span>Auto viaduct bridges &amp; piers</span></label>
-        <div class="dock-subtitle" data-i18n="lblIntersections">Intersections</div>
-        <label><span data-i18n="lblJunctionStyle">Junction type</span> <select data-setting="junctionStyle"></select></label>
-        <label><span data-i18n="lblFilletRadius">Corner fillet (m)</span> <input type="range" min="2" max="12" step="0.5" data-setting="junctionFilletRadius"></label>
-        <label><span data-i18n="lblRoundaboutRadius">Roundabout radius (m)</span> <input type="range" min="4.5" max="15" step="0.5" data-setting="roundaboutRadius"></label>
-        <div class="dock-subtitle" data-i18n="lblTrafficSection">Traffic</div>
-        <label><span data-i18n="lblTrafficSpeed">Traffic speed</span> <input type="range" min="0" max="5" step="0.1" data-setting="trafficSpeed"></label>
-        <label><span data-i18n="lblCarDensity">Car density</span> <input type="range" min="0" max="1" step="0.1" data-setting="carDensity"></label>
-        <label><span data-i18n="lblPedDensity">Pedestrian density</span> <input type="range" min="0" max="1" step="0.1" data-setting="pedestrianDensity"></label>
+        <label><span>Filo Araç Sayısı</span> <input type="range" min="1" max="8" step="1" data-setting="transitFleetCount"></label>
+        <div class="dock-subtitle" data-i18n="lblRoadPlatform">Yol platformu</div>
+        <label><span data-i18n="lblRoadProfile">Sokak profili</span> <select data-setting="roadPlatformProfile"></select></label>
+        <label><span data-i18n="lblRoadAnalysis">Yol analizi</span> <select data-setting="roadColorMode"></select></label>
+        <label><span data-i18n="lblRoadWidth">Yol genişliği</span> <input type="range" min="5" max="16" step="0.5" data-setting="roadWidth"></label>
+        <label><input type="checkbox" data-setting="roadMedians"> <span data-i18n="lblRoadMedians">Orta refüj</span></label>
+        <label><input type="checkbox" data-setting="roadVerge"> <span data-i18n="lblRoadVerge">Ağaçlandırma bandı</span></label>
+        <label><input type="checkbox" data-setting="roadCamber"> <span data-i18n="lblRoadCamber">Yol eğimi ve bordür</span></label>
+        <div class="dock-subtitle">Yol Kotlama ve Köprüler</div>
+        <label><input type="checkbox" data-setting="levelRoadPlatform"> <span>Enkesit düzleştirme (tek kot)</span></label>
+        <label><input type="checkbox" data-setting="gradeRoadTerrain"> <span>Yol koridorunda arazi tesviyesi</span></label>
+        <label><input type="checkbox" data-setting="autoRoadBridges"> <span>Otomatik viyadük ve köprü ayakları</span></label>
+        <div class="dock-subtitle" data-i18n="lblIntersections">Kavşaklar</div>
+        <label><span data-i18n="lblJunctionStyle">Kavşak tipi</span> <select data-setting="junctionStyle"></select></label>
+        <label><span data-i18n="lblFilletRadius">Köşe dönüş yarıçapı (m)</span> <input type="range" min="2" max="12" step="0.5" data-setting="junctionFilletRadius"></label>
+        <label><span data-i18n="lblRoundaboutRadius">Dönel kavşak yarıçapı (m)</span> <input type="range" min="4.5" max="15" step="0.5" data-setting="roundaboutRadius"></label>
+        <div class="dock-subtitle" data-i18n="lblTrafficSection">Trafik</div>
+        <label><span data-i18n="lblTrafficSpeed">Trafik hızı</span> <input type="range" min="0" max="5" step="0.1" data-setting="trafficSpeed"></label>
+        <label><span data-i18n="lblCarDensity">Araç yoğunluğu</span> <input type="range" min="0" max="1" step="0.1" data-setting="carDensity"></label>
+        <label><span data-i18n="lblPedDensity">Yaya yoğunluğu</span> <input type="range" min="0" max="1" step="0.1" data-setting="pedestrianDensity"></label>
         <div id="road-grade-analyzer-card" class="grade-analyzer-card"></div>
     </aside>
 
-    <!-- 3D Precision Measure & Elevation/Slope Probe Floating HUD -->
-    <div id="measure-hud" class="measure-hud hidden" role="dialog" aria-label="3D Precision Measure Tool">
+    <!-- 3B Hassas Ölçüm ve Kot/Eğim Sorgusu -->
+    <div id="measure-hud" class="measure-hud hidden" role="dialog" aria-label="3B Hassas Ölçüm Aracı">
         <div class="measure-head">
-            <span class="measure-title">3D Precision Measure</span>
+            <span class="measure-title">3B Hassas Ölçüm</span>
             <div class="measure-head-actions">
-                <button type="button" id="measure-clear-btn" class="measure-mini-btn">Clear</button>
-                <button type="button" id="measure-close-btn" class="measure-mini-btn" title="Close (Esc)">&times;</button>
+                <button type="button" id="measure-clear-btn" class="measure-mini-btn">Temizle</button>
+                <button type="button" id="measure-close-btn" class="measure-mini-btn" title="Kapat (Esc)">&times;</button>
             </div>
         </div>
         <div class="measure-tabs">
-            <button type="button" class="measure-tab active" data-measure-mode="distance">Distance &amp; Grade</button>
-            <button type="button" class="measure-tab" data-measure-mode="area">Area (m&sup2;)</button>
-            <button type="button" class="measure-tab" data-measure-mode="probe">Elev / Slope Probe</button>
+            <button type="button" class="measure-tab active" data-measure-mode="distance">Mesafe ve Eğim</button>
+            <button type="button" class="measure-tab" data-measure-mode="area">Alan (m&sup2;)</button>
+            <button type="button" class="measure-tab" data-measure-mode="probe">Kot / Eğim Sorgusu</button>
         </div>
         <div id="measure-readout" class="measure-readout"></div>
     </div>
@@ -406,89 +467,89 @@
         <label><span data-i18n="lblPlumeDistance">Impact distance</span> <input type="range" min="40" max="600" step="10" data-setting="windPlumeDistance"></label>
         <label><span data-i18n="lblSolarReview">Solar review</span> <input type="range" min="0" max="24" step="0.1" data-setting="timeOfDay"></label>
         <label><input type="checkbox" data-setting="showUrbanComfort"> <span data-i18n="lblUrbanComfort">Urban comfort screening</span></label>
-        <div class="dock-subtitle">Zoning & FAR Rules</div>
-        <label><input type="checkbox" data-setting="showZoningEnvelopes"> <span>Show Zoning Envelopes</span></label>
-        <label><input type="checkbox" data-setting="highlightViolations"> <span>Highlight Violations</span></label>
-        <label><span>Zoning Setback (m)</span> <input type="range" min="0" max="10.0" step="0.5" data-setting="zoningSetback"></label>
-        <label><span>Max Height Allowed (m)</span> <input type="range" min="10" max="150" step="5" data-setting="zoningMaxHeight"></label>
-        <label><span>A: site coverage (max share of plot)</span> <input type="range" min="0.05" max="1" step="0.05" data-setting="zoningCoverage"></label>
-        <label><span>A: floor area ratio (FAR)</span> <input type="range" min="0.1" max="10" step="0.1" data-setting="zoningFar"></label>
+        <div class="dock-subtitle">İmar Zarfı ve Emsal Kuralları</div>
+        <label><input type="checkbox" data-setting="showZoningEnvelopes"> <span>İmar Zarflarını Göster</span></label>
+        <label><input type="checkbox" data-setting="highlightViolations"> <span>Aykırılıkları Vurgula</span></label>
+        <label><span>İmar Çekme Mesafesi (m)</span> <input type="range" min="0" max="10.0" step="0.5" data-setting="zoningSetback"></label>
+        <label><span>Azami Yükseklik (m)</span> <input type="range" min="10" max="150" step="5" data-setting="zoningMaxHeight"></label>
+        <label><span>A: Taban Alanı Katsayısı (TAKS)</span> <input type="range" min="0.05" max="1" step="0.05" data-setting="zoningCoverage"></label>
+        <label><span>A: Emsal (KAKS)</span> <input type="range" min="0.1" max="10" step="0.1" data-setting="zoningFar"></label>
         <div class="dock-actions">
-            <button data-scenario-view="Massing" title="What the rules allow on every plot">Scenario massing</button>
-            <button data-scenario-view="Split" title="Existing buildings left, scenario A right; drag the divider">Split: existing | A</button>
-            <button data-scenario-view="SplitAB" title="Scenario B left, scenario A right">Split: B | A</button>
-            <button data-scenario-view="Off">Off</button>
+            <button data-scenario-view="Massing" title="Her parselde kuralların izin verdiği kütle">Senaryo Kütlesi</button>
+            <button data-scenario-view="Split" title="Solda mevcut yapılaşma, sağda Senaryo A; ayırıcıyı sürükleyin">Bölünmüş: Mevcut | A</button>
+            <button data-scenario-view="SplitAB" title="Solda Senaryo B, sağda Senaryo A">Bölünmüş: B | A</button>
+            <button data-scenario-view="Off">Kapalı</button>
         </div>
         <details class="scenario-b">
-            <summary>Scenario B rules (for Split: B | A)</summary>
-            <label><span>B: site coverage</span> <input type="range" min="0.05" max="1" step="0.05" data-setting="zoningBCoverage"></label>
-            <label><span>B: FAR</span> <input type="range" min="0.1" max="10" step="0.1" data-setting="zoningBFar"></label>
-            <label><span>B: max height (m)</span> <input type="range" min="6" max="150" step="3" data-setting="zoningBMaxHeight"></label>
-            <label><span>B: setback (m)</span> <input type="range" min="0" max="10" step="0.5" data-setting="zoningBSetback"></label>
+            <summary>Senaryo B Kuralları (Bölünmüş: B | A)</summary>
+            <label><span>B: TAKS</span> <input type="range" min="0.05" max="1" step="0.05" data-setting="zoningBCoverage"></label>
+            <label><span>B: KAKS / Emsal</span> <input type="range" min="0.1" max="10" step="0.1" data-setting="zoningBFar"></label>
+            <label><span>B: Azami Yükseklik (m)</span> <input type="range" min="6" max="150" step="3" data-setting="zoningBMaxHeight"></label>
+            <label><span>B: Çekme Mesafesi (m)</span> <input type="range" min="0" max="10" step="0.5" data-setting="zoningBSetback"></label>
         </details>
         <div id="scenario-summary"></div>
         <div class="dock-section">
-            <p class="dock-section-title" data-i18n="shadowStudyTitle">Shadow study</p>
-            <p class="dock-note" data-i18n="shadowStudyNote">Jump to solstices &amp; equinoxes, then play the day to see how shadows move.</p>
+            <p class="dock-section-title" data-i18n="shadowStudyTitle">Gölge analizi</p>
+            <p class="dock-note" data-i18n="shadowStudyNote">Gündönümü ve ekinoks tarihlerine geçerek gün boyu gölge hareketini inceleyin.</p>
             <div class="shadow-presets">
-                <button data-shadow-preset="winter" data-i18n="shadowWinter">Winter solstice</button>
-                <button data-shadow-preset="spring" data-i18n="shadowSpring">Spring equinox</button>
-                <button data-shadow-preset="summer" data-i18n="shadowSummer">Summer solstice</button>
-                <button data-shadow-preset="autumn" data-i18n="shadowAutumn">Autumn equinox</button>
+                <button data-shadow-preset="winter" data-i18n="shadowWinter">Kış gündönümü</button>
+                <button data-shadow-preset="spring" data-i18n="shadowSpring">İlkbahar ekinoksu</button>
+                <button data-shadow-preset="summer" data-i18n="shadowSummer">Yaz gündönümü</button>
+                <button data-shadow-preset="autumn" data-i18n="shadowAutumn">Sonbahar ekinoksu</button>
             </div>
             <div class="dock-actions">
-                <button id="shadow-play-day" data-i18n="shadowPlayDay">Play day (6→18)</button>
-                <button id="shadow-stop" data-i18n="shadowStop">Stop</button>
+                <button id="shadow-play-day" data-i18n="shadowPlayDay">Günü oynat (06→18)</button>
+                <button id="shadow-stop" data-i18n="shadowStop">Durdur</button>
             </div>
-            <label><span>Viewshed radius (m)</span> <input type="range" min="100" max="2000" step="50" data-setting="viewshedRadius"></label>
-            <label><span data-i18n="shadowPlaySpeed">Day playback speed</span> <input type="range" min="0.5" max="6" step="0.5" data-setting="autoTimeSpeed"></label>
+            <label><span>Görüş alanı yarıçapı (m)</span> <input type="range" min="100" max="2000" step="50" data-setting="viewshedRadius"></label>
+            <label><span data-i18n="shadowPlaySpeed">Oynatma hızı</span> <input type="range" min="0.5" max="6" step="0.5" data-setting="autoTimeSpeed"></label>
             <div class="dock-actions">
-                <button id="shadow-compute" data-i18n="shadowCompute">Sun hours (this day)</button>
-                <button id="svf-compute">Sky view factor</button>
-                <button id="viewshed-pick" title="Click, then click the observer position in the scene">Viewshed from a point</button>
-                <button id="shadow-clear" data-i18n="shadowClear">Clear analysis</button>
+                <button id="shadow-compute" data-i18n="shadowCompute">Güneşlenme saati</button>
+                <button id="svf-compute">Gökyüzü görünürlük oranı</button>
+                <button id="viewshed-pick" title="Tıklayın, ardından sahnede gözlem noktasını seçin">Noktadan görüş alanı</button>
+                <button id="shadow-clear" data-i18n="shadowClear">Analizi temizle</button>
             </div>
         </div>
     </aside>
 
     <aside class="dock-panel hidden narrative-panel" id="narrative-dock">
-        <div class="dock-head"><span data-i18n="dockTitleNarrative">Narrative Studio</span><button class="dock-close" data-close="narrative-dock">x</button></div>
-        <p class="dock-note" data-i18n="narrativeNote1">Save camera, layer, sun and analysis states as keyframes, then record the tour from the camera panel.</p>
-        <p class="dock-note" data-i18n="narrativeNote2">Tour JSON stores the route and states only. It does not embed imagery, DEM, GeoJSON, or the full viewer package.</p>
-        <label><span data-i18n="tourDuration">Tour duration</span> <input type="range" min="6" max="90" step="1" data-tour-setting="duration"></label>
-        <label><input type="checkbox" data-tour-setting="loop"> <span data-i18n="loopTour">Loop tour</span></label>
-        <input id="tour-caption" class="dock-text" type="text" placeholder="Caption / scene note" data-i18n-placeholder="tourCaptionPlaceholder">
+        <div class="dock-head"><span data-i18n="dockTitleNarrative">Anlatı ve Dışa Aktarım</span><button class="dock-close" data-close="narrative-dock">x</button></div>
+        <p class="dock-note" data-i18n="narrativeNote1">Kamera, katman ve güneş durumlarını sahne karesi olarak kaydedip tur oluşturun.</p>
+        <p class="dock-note" data-i18n="narrativeNote2">Tur JSON yalnızca rota ve kamera ayarlarını saklar.</p>
+        <label><span data-i18n="tourDuration">Tur süresi</span> <input type="range" min="6" max="90" step="1" data-tour-setting="duration"></label>
+        <label><input type="checkbox" data-tour-setting="loop"> <span data-i18n="loopTour">Turu tekrarla</span></label>
+        <input id="tour-caption" class="dock-text" type="text" placeholder="Sahne açıklaması / not" data-i18n-placeholder="tourCaptionPlaceholder">
         <div class="dock-actions">
-            <button id="tour-add" data-i18n="addKeyframe">Add keyframe</button>
-            <button id="tour-update" data-i18n="updateKeyframe">Update</button>
-            <button id="tour-delete" data-i18n="deleteKeyframe">Delete</button>
+            <button id="tour-add" data-i18n="addKeyframe">Kare ekle</button>
+            <button id="tour-update" data-i18n="updateKeyframe">Güncelle</button>
+            <button id="tour-delete" data-i18n="deleteKeyframe">Sil</button>
         </div>
         <div class="dock-actions">
-            <button id="tour-play" data-i18n="playTour">Play</button>
-            <button id="tour-pause" data-i18n="pauseTour">Pause</button>
-            <button id="tour-export" data-i18n="exportJson">Export JSON</button>
+            <button id="tour-play" data-i18n="playTour">Oynat</button>
+            <button id="tour-pause" data-i18n="pauseTour">Duraklat</button>
+            <button id="tour-export" data-i18n="exportJson">JSON Dışa Aktar</button>
         </div>
         <div class="dock-actions">
-            <select id="tour-video-size" class="dock-text" title="Video size">
+            <select id="tour-video-size" class="dock-text" title="Video çözünürlüğü">
                 <option value="720">720p</option>
                 <option value="1080" selected>1080p</option>
                 <option value="2160">4K</option>
             </select>
-            <button id="tour-video" title="Render every frame of the tour at its exact time and save an MP4">Render tour video (MP4)</button>
+            <button id="tour-video" title="Turun her karesini işleyerek MP4 video olarak kaydet">Tur Videosu Oluştur (MP4)</button>
         </div>
         <input id="tour-import" type="file" accept="application/json" class="dock-file">
         <div id="tour-list" class="tour-list"></div>
         <div class="dock-section">
-            <p class="dock-section-title">3D exchange</p>
-            <p class="dock-note">OGC 3D Tiles 1.1 (tileset.json + glTF) of the visible scene, placed on the globe, for CesiumJS, Cesium ion, ArcGIS and Unreal. Heights are the DEM's: add the local geoid height to sit on an ellipsoid-based globe.</p>
-            <label><span>Height offset (m)</span> <input id="tiles-height-offset" type="number" step="0.1" value="0" class="dock-text" style="width:90px"></label>
-            <label><input id="tiles-include-terrain" type="checkbox"> <span>Include terrain</span></label>
+            <p class="dock-section-title">3B Veri Aktarımı</p>
+            <p class="dock-note">Görünür sahnenin CesiumJS, ArcGIS ve Unreal uyumlu OGC 3D Tiles 1.1 (tileset.json + glTF) paketi.</p>
+            <label><span>Kot farkı (m)</span> <input id="tiles-height-offset" type="number" step="0.1" value="0" class="dock-text" style="width:90px"></label>
+            <label><input id="tiles-include-terrain" type="checkbox"> <span>Araziyi dahil et</span></label>
             <div class="dock-actions">
-                <button id="tiles-export">Export 3D Tiles (.zip)</button>
+                <button id="tiles-export">3D Tiles Dışa Aktar (.zip)</button>
             </div>
-            <p class="dock-note">CityJSON 2.0: buildings as LoD1 solids in the export CRS, with their attributes (QGIS, FME, cjio, 3DCityDB).</p>
+            <p class="dock-note">CityJSON 2.0: QGIS, FME ve 3DCityDB için öznitelikli LoD1 yapı katıları.</p>
             <div class="dock-actions">
-                <button id="cityjson-export">Export CityJSON</button>
+                <button id="cityjson-export">CityJSON Dışa Aktar</button>
             </div>
         </div>
     </aside>
@@ -561,13 +622,13 @@
         <div class="game-hint" data-i18n="gameHint">Left click: throw stone</div>
     </div>
 
-    <div id="fps-chip" class="hud-chip hud-chip-fps" title="Render frames per second">-- fps</div>
+    <div id="fps-chip" class="hud-chip hud-chip-fps" title="Saniyedeki kare sayısı">-- fps</div>
 
     <div id="bldg-hover-tip" class="bldg-hover-tip"></div>
     <div id="bldg-detail-tip" class="bldg-detail-tip floating-tooltip" style="display:none;"></div>
 
     <div id="minimap-wrap">
-        <div id="minimap-header">⌖ <span data-i18n="minimap">Minimap</span></div>
+        <div id="minimap-header">⌖ <span data-i18n="minimap">Küçük Harita</span></div>
         <canvas id="minimap-canvas" width="160" height="160"></canvas>
     </div>
 
@@ -582,353 +643,372 @@
 
     <div id="topo-legend" class="topo-legend hidden" aria-live="polite"></div>
 
-    <div id="split-divider" style="display:none" title="Drag to compare"><span class="split-label split-left">Existing</span><span class="split-label split-right">Scenario</span></div>
-    <div id="scene-state-indicator" title="Scene auto-saved to the project so the portable ZIP can freeze it">💾 <span data-i18n="sceneSaved">Scene saved</span></div>
+    <div id="split-divider" style="display:none" title="Karşılaştırmak için sürükleyin"><span class="split-label split-left">Mevcut</span><span class="split-label split-right">Senaryo</span></div>
+    <div id="zp-split-divider" class="zp-split-divider hidden" title="Baz Plan ile Öneri Planı karşılaştırmak için sürükleyin">
+        <span class="zp-split-badge zp-split-badge-left" id="zp-split-label-left">BAZ PLAN (MEVCUT)</span>
+        <span class="zp-split-handle" aria-hidden="true">⇄</span>
+        <span class="zp-split-badge zp-split-badge-right" id="zp-split-label-right">ÖNERİ PLAN</span>
+    </div>
+    <div id="zp-split-summary" class="zp-split-summary hidden" aria-label="Yan Yana Plan Karşılaştırma Özeti"></div>
+    <div id="scene-state-indicator" title="Sahne otomatik olarak kaydedildi">💾 <span data-i18n="sceneSaved">Sahne kaydedildi</span></div>
 
-    <!-- Keyboard Shortcuts Modal -->
+    <!-- Klavye Kısayolları Penceresi -->
     <div id="shortcuts-modal" class="modal-overlay hidden">
         <div class="glass-modal">
             <div class="modal-head" style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.15); padding-bottom:10px; margin-bottom:14px;">
-                <h3 style="margin:0; color:#5eead4; font-size:1.1rem;" data-i18n="shortcutsTitle">Keyboard Shortcuts HUD</h3>
+                <h3 style="margin:0; color:#5eead4; font-size:1.1rem;" data-i18n="shortcutsTitle">Klavye Kısayolları</h3>
                 <button id="shortcuts-close" class="dock-close" style="background:none; border:none; color:#94a3b8; font-size:1.4rem; cursor:pointer;">×</button>
             </div>
             <div class="shortcuts-grid" style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
                 <div class="shortcut-section">
-                    <h4 style="margin:0 0 8px; color:#cbd5e1; font-size:0.85rem;" data-i18n="shortcutCatNav">Navigation &amp; Solar</h4>
-                    <div class="shortcut-row" style="display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:0.8rem;"><kbd style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.25); border-radius:4px; padding:2px 6px; font-family:monospace; color:#5eead4; font-weight:bold;">W</kbd> <span data-i18n="scWalk">Walk Mode</span></div>
-                    <div class="shortcut-row" style="display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:0.8rem;"><kbd style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.25); border-radius:4px; padding:2px 6px; font-family:monospace; color:#5eead4; font-weight:bold;">Space</kbd> <span data-i18n="scSolar">Toggle Solar Play/Pause</span></div>
-                    <div class="shortcut-row" style="display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:0.8rem;"><kbd style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.25); border-radius:4px; padding:2px 6px; font-family:monospace; color:#5eead4; font-weight:bold;">P</kbd> <span data-i18n="scPresentation">Toggle Presentation Mode</span></div>
-                    <div class="shortcut-row" style="display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:0.8rem;"><kbd style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.25); border-radius:4px; padding:2px 6px; font-family:monospace; color:#5eead4; font-weight:bold;">Esc</kbd> <span data-i18n="scExit">Close / Exit</span></div>
+                    <h4 style="margin:0 0 8px; color:#cbd5e1; font-size:0.85rem;" data-i18n="shortcutCatNav">Gezinme ve Güneş</h4>
+                    <div class="shortcut-row" style="display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:0.8rem;"><kbd style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.25); border-radius:4px; padding:2px 6px; font-family:monospace; color:#5eead4; font-weight:bold;">W</kbd> <span data-i18n="scWalk">Yürüme Modu</span></div>
+                    <div class="shortcut-row" style="display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:0.8rem;"><kbd style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.25); border-radius:4px; padding:2px 6px; font-family:monospace; color:#5eead4; font-weight:bold;">Space</kbd> <span data-i18n="scSolar">Güneş Animasyonu Başlat / Duraklat</span></div>
+                    <div class="shortcut-row" style="display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:0.8rem;"><kbd style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.25); border-radius:4px; padding:2px 6px; font-family:monospace; color:#5eead4; font-weight:bold;">P</kbd> <span data-i18n="scPresentation">Sunum Modu</span></div>
+                    <div class="shortcut-row" style="display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:0.8rem;"><kbd style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.25); border-radius:4px; padding:2px 6px; font-family:monospace; color:#5eead4; font-weight:bold;">Esc</kbd> <span data-i18n="scExit">Kapat / Çıkış</span></div>
                 </div>
                 <div class="shortcut-section">
-                    <h4 style="margin:0 0 8px; color:#cbd5e1; font-size:0.85rem;" data-i18n="shortcutCatDocks">Docks &amp; View</h4>
-                    <div class="shortcut-row" style="display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:0.8rem;"><kbd style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.25); border-radius:4px; padding:2px 6px; font-family:monospace; color:#5eead4; font-weight:bold;">L</kbd> <span data-i18n="scLayerDock">Toggle Layer Dock</span></div>
-                    <div class="shortcut-row" style="display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:0.8rem;"><kbd style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.25); border-radius:4px; padding:2px 6px; font-family:monospace; color:#5eead4; font-weight:bold;">S</kbd> <span data-i18n="scSceneDock">Toggle Scene Dock</span></div>
-                    <div class="shortcut-row" style="display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:0.8rem;"><kbd style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.25); border-radius:4px; padding:2px 6px; font-family:monospace; color:#5eead4; font-weight:bold;">H / ?</kbd> <span data-i18n="scHelp">Shortcuts HUD</span></div>
+                    <h4 style="margin:0 0 8px; color:#cbd5e1; font-size:0.85rem;" data-i18n="shortcutCatDocks">Paneller ve Görünüm</h4>
+                    <div class="shortcut-row" style="display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:0.8rem;"><kbd style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.25); border-radius:4px; padding:2px 6px; font-family:monospace; color:#5eead4; font-weight:bold;">L</kbd> <span data-i18n="scLayerDock">Katmanlar Panelini Aç / Kapat</span></div>
+                    <div class="shortcut-row" style="display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:0.8rem;"><kbd style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.25); border-radius:4px; padding:2px 6px; font-family:monospace; color:#5eead4; font-weight:bold;">S</kbd> <span data-i18n="scSceneDock">Sahne Panelini Aç / Kapat</span></div>
+                    <div class="shortcut-row" style="display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:0.8rem;"><kbd style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.25); border-radius:4px; padding:2px 6px; font-family:monospace; color:#5eead4; font-weight:bold;">H / ?</kbd> <span data-i18n="scHelp">Klavye Kısayolları</span></div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- 3D Urban CAD & Generative City Studio (Bottom Floating Dock) -->
+    <!-- 3B Kentsel CAD Stüdyosu -->
     <div id="cad-hud" class="cad-hud hidden" aria-live="polite"></div>
-    <section id="cad-dock" class="cad-dock hidden" aria-label="Urban CAD & Generative City Studio">
+    <section id="cad-dock" class="cad-dock hidden" aria-label="3B Kentsel CAD Stüdyosu">
         <div class="cad-kpi-bar">
-            <div id="cad-kpi-strip" class="cad-kpi-strip">Roads <b>0.00 km</b> · Buildings <b>0</b></div>
+            <div id="cad-kpi-strip" class="cad-kpi-strip">Yollar <b>0.00 km</b> · Binalar <b>0</b></div>
             <div class="cad-master-actions">
-                <select id="cad-template" class="cad-mini-select" title="Generate a preset masterplan template">
-                    <option value="">City Template...</option>
-                    <option value="grid">Grid Boulevard</option>
-                    <option value="radial">Radial + Ring</option>
-                    <option value="organic">Organic Curved</option>
+                <select id="cad-template" class="cad-mini-select" title="Hazır kent şablonu üret">
+                    <option value="">Kent Şablonu...</option>
+                    <option value="grid">Izgara Bulvar</option>
+                    <option value="radial">Radyal + Çevre Yolu</option>
+                    <option value="organic">Organik Eğrisel</option>
                 </select>
-                <button type="button" id="cad-gen-city" class="cad-btn-primary" title="Generate 3D city along drawn roads">Generate City</button>
-                <button type="button" id="cad-regen-city" title="Regenerate auto-built fabric with the selected typology while keeping hand-drawn buildings">Regenerate</button>
-                <button type="button" id="cad-blank-site" title="Clear all structures and start from a blank site">Blank Site</button>
-                <button type="button" id="cad-restore" title="Restore the sample city plan">Sample</button>
-                <button type="button" id="cad-undo" title="Undo (Ctrl+Z)" disabled>↶</button>
-                <button type="button" id="cad-redo" title="Redo (Ctrl+Y)" disabled>↷</button>
-                <button type="button" id="cad-import" title="Import a saved GeoJSON plan">Import</button>
+                <button type="button" id="cad-gen-city" class="cad-btn-primary" title="Çizilen yollar boyunca 3B kentsel doku üret">Doku Üret</button>
+                <button type="button" id="cad-regen-city" title="El ile çizilen yapıları koruyarak seçili tipolojiyle dokuyu yenile">Yenile</button>
+                <button type="button" id="cad-blank-site" title="Tüm yapıları temizleyip boş alandan başla">Boş Alan</button>
+                <button type="button" id="cad-restore" title="Örnek kent planına dön">Örnek</button>
+                <button type="button" id="cad-undo" title="Geri Al (Ctrl+Z)" disabled>↶</button>
+                <button type="button" id="cad-redo" title="Yinele (Ctrl+Y)" disabled>↷</button>
+                <button type="button" id="cad-import" title="Kayıtlı GeoJSON planı içe aktar">İçe Aktar</button>
                 <input type="file" id="cad-import-file" accept=".geojson,.json" hidden>
-                <button type="button" id="cad-export" title="Download the current plan as GeoJSON">Export</button>
-                <button type="button" id="cad-close" class="cad-btn-close" title="Close CAD Studio (C)">×</button>
+                <button type="button" id="cad-export" title="Mevcut planı GeoJSON olarak indir">Dışa Aktar</button>
+                <button type="button" id="cad-close" class="cad-btn-close" title="CAD Stüdyosunu Kapat (C)">×</button>
             </div>
         </div>
 
         <div class="cad-row cad-tools-row">
-            <div class="cad-seg" role="group" aria-label="CAD Drawing Tools">
-                <button type="button" data-cad-tool="select" title="Select &amp; Edit / Orbit Camera (1)">Select</button>
-                <button type="button" data-cad-tool="editroad" title="Snap, Drag &amp; Edit Existing Model Roads (2 / N)">Edit Roads</button>
-                <button type="button" data-cad-tool="road" title="Draw Straight / Polyline Road (3)">Road</button>
-                <button type="button" data-cad-tool="arcroad" title="Draw Curved Boulevard / Arc Road (4)">Curved</button>
-                <button type="button" data-cad-tool="rect" title="Rectangle Building + Push/Pull (5 / R)">Rectangle</button>
-                <button type="button" data-cad-tool="rotrect" title="3-Point Rotated Building + Push/Pull (6)">Rotated</button>
-                <button type="button" data-cad-tool="polygon" title="Free Polygon Building + Push/Pull (7)">Polygon</button>
-                <button type="button" data-cad-tool="pushpull" title="Push/Pull Existing Building Height (8 / P)">Push/Pull</button>
-                <button type="button" data-cad-tool="move" title="Move or Duplicate Building (9 / M)">Move</button>
-                <button type="button" data-cad-tool="rotate" title="Rotate Building with Protractor (0 / Q)">Rotate</button>
-                <button type="button" data-cad-tool="block" title="Draw Urban Block / Park Polygon">Block/Park</button>
-                <button type="button" data-cad-tool="tree" title="Tree Brush">Tree</button>
-                <button type="button" data-cad-tool="erase" title="Eraser (E)">Erase</button>
+            <div class="cad-seg" role="group" aria-label="CAD Çizim Araçları">
+                <button type="button" data-cad-tool="select" title="Seç ve Düzenle / Kamera Döndür (1)">Seç</button>
+                <button type="button" data-cad-tool="editroad" title="Mevcut Yol Düğümlerini Sürükle ve Düzenle (2 / N)">Yol Düzenle</button>
+                <button type="button" data-cad-tool="road" title="Düz / Çoklu Doğru Yol Çiz (3)">Yol</button>
+                <button type="button" data-cad-tool="arcroad" title="Eğrisel Bulvar / Yay Yol Çiz (4)">Eğri Yol</button>
+                <button type="button" data-cad-tool="rect" title="Dikdörtgen Bina + Yükselt/Alçalt (5 / R)">Dikdörtgen</button>
+                <button type="button" data-cad-tool="rotrect" title="3 Noktalı Açılı Bina + Yükselt/Alçalt (6)">Açılı</button>
+                <button type="button" data-cad-tool="polygon" title="Serbest Çokgen Bina + Yükselt/Alçalt (7)">Çokgen</button>
+                <button type="button" data-cad-tool="pushpull" title="Mevcut Bina Yüksekliğini Değiştir (8 / P)">Yükselt/Alçalt</button>
+                <button type="button" data-cad-tool="move" title="Binayı Taşı veya Kopyala (9 / M)">Taşı</button>
+                <button type="button" data-cad-tool="rotate" title="Binayı Açıölçerle Döndür (0 / Q)">Döndür</button>
+                <button type="button" data-cad-tool="block" title="İmar Adası / Park Çokgeni Çiz">Ada / Park</button>
+                <button type="button" data-cad-tool="tree" title="Ağaç Fırçası">Ağaç</button>
+                <button type="button" data-cad-tool="erase" title="Silgi (E)">Sil</button>
             </div>
         </div>
 
         <div class="cad-row cad-options-row">
             <div class="cad-ctx" data-cad-ctx="road,arcroad">
                 <label class="cad-field">
-                    <span>Road</span>
+                    <span>Yol</span>
                     <select id="cad-road-class">
-                        <option value="arterial">Boulevard (14 m)</option>
-                        <option value="collector">Avenue (9.5 m)</option>
-                        <option value="local">Street (7 m)</option>
-                        <option value="pedestrian">Pedestrian (4.5 m)</option>
+                        <option value="arterial">Bulvar (14 m)</option>
+                        <option value="collector">Cadde (9.5 m)</option>
+                        <option value="local">Sokak (7 m)</option>
+                        <option value="pedestrian">Yaya Yolu (4.5 m)</option>
                     </select>
                 </label>
                 <label class="cad-field">
-                    <span>Typology</span>
+                    <span>Tipoloji</span>
                     <select id="cad-typology">
-                        <option value="mixed">Mixed Urban</option>
-                        <option value="courtyard">Courtyard Blocks (L/U)</option>
-                        <option value="highrise">High-Rise &amp; Plaza</option>
-                        <option value="garden">Garden Villas</option>
-                        <option value="historic">Historic Fabric</option>
+                        <option value="mixed">Karma Kent Dokusu</option>
+                        <option value="courtyard">Avlulu Bloklar (L/U)</option>
+                        <option value="highrise">Yüksek Yapı ve Meydan</option>
+                        <option value="garden">Bahçeli Villalar</option>
+                        <option value="historic">Tarihi Doku</option>
                     </select>
                 </label>
                 <label class="cad-field">
-                    <span>Density</span>
+                    <span>Yoğunluk</span>
                     <select id="cad-density">
-                        <option value="0.7">Low</option>
-                        <option value="1" selected>Medium</option>
-                        <option value="1.3">High</option>
+                        <option value="0.7">Düşük</option>
+                        <option value="1" selected>Orta</option>
+                        <option value="1.3">Yüksek</option>
                     </select>
                 </label>
                 <label class="cad-check">
                     <input type="checkbox" id="cad-auto-gen" checked>
-                    <span>Auto-City</span>
+                    <span>Otomatik Doku</span>
                 </label>
             </div>
 
             <div class="cad-ctx hidden" data-cad-ctx="rect,rotrect,polygon">
                 <label class="cad-field">
-                    <span>Function</span>
+                    <span>Fonksiyon</span>
                     <select id="cad-bld-fn">
-                        <option value="Residential">Residential</option>
-                        <option value="Commercial">Commercial</option>
-                        <option value="Mixed Use">Mixed Use</option>
-                        <option value="Office">Office</option>
-                        <option value="Civic">Civic</option>
-                        <option value="School">School</option>
+                        <option value="Residential">Konut</option>
+                        <option value="Commercial">Ticaret</option>
+                        <option value="Mixed Use">Ticaret + Konut</option>
+                        <option value="Office">Ofis</option>
+                        <option value="Civic">Kamusal / Sosyal</option>
+                        <option value="School">Eğitim</option>
                     </select>
                 </label>
                 <label class="cad-field">
-                    <span>Roof</span>
+                    <span>Çatı</span>
                     <select id="cad-bld-roof">
-                        <option value="Hip" selected>Hip</option>
-                        <option value="Gable">Gable</option>
-                        <option value="Mansard">Mansard</option>
-                        <option value="Flat">Flat</option>
-                        <option value="Pyramid">Pyramid</option>
-                        <option value="Dome">Dome</option>
+                        <option value="Hip" selected>Kırma Çatı</option>
+                        <option value="Gable">Beşik Çatı</option>
+                        <option value="Mansard">Mansard Çatı</option>
+                        <option value="Flat">Düz / Teras</option>
+                        <option value="Pyramid">Piramit Çatı</option>
+                        <option value="Dome">Kubbe</option>
                     </select>
                 </label>
                 <label class="cad-field">
-                    <span>Start</span>
+                    <span>Başlangıç</span>
                     <select id="cad-bld-floors">
-                        <option value="2">2 Floors</option>
-                        <option value="3">3 Floors</option>
-                        <option value="4" selected>4 Floors</option>
-                        <option value="6">6 Floors</option>
-                        <option value="8">8 Floors</option>
-                        <option value="12">12 Floors</option>
+                        <option value="2">2 Kat</option>
+                        <option value="3">3 Kat</option>
+                        <option value="4" selected>4 Kat</option>
+                        <option value="6">6 Kat</option>
+                        <option value="8">8 Kat</option>
+                        <option value="12">12 Kat</option>
                     </select>
                 </label>
             </div>
 
             <div class="cad-ctx hidden" data-cad-ctx="block">
                 <label class="cad-field">
-                    <span>Block Type</span>
+                    <span>Ada Tipi</span>
                     <select id="cad-block-cat">
-                        <option value="Park">Park / Green Space</option>
-                        <option value="Residential">Residential Block</option>
-                        <option value="Commercial">Commercial / Plaza</option>
-                        <option value="Civic">Civic / Public Space</option>
+                        <option value="Park">Park / Yeşil Alan</option>
+                        <option value="Residential">Konut Adası</option>
+                        <option value="Commercial">Ticaret / Meydan</option>
+                        <option value="Civic">Kamusal / Donatı Alanı</option>
                     </select>
                 </label>
             </div>
 
             <div class="cad-ctx hidden" data-cad-ctx="move">
-                <label class="cad-check" title="When enabled, keeps the original building and places a copy">
+                <label class="cad-check" title="Açıkken özgün binayı korur ve bir kopyasını yerleştirir">
                     <input type="checkbox" id="cad-move-copy">
-                    <span>Copy (Duplicate)</span>
+                    <span>Kopyala (Çoğalt)</span>
                 </label>
-                <span class="cad-tip">Click a building → move to destination (or type distance in meters)</span>
+                <span class="cad-tip">Binaya tıklayın → hedefe taşıyın (veya ölçü kutusuna metre yazın)</span>
             </div>
 
             <div class="cad-ctx hidden" data-cad-ctx="rotate">
-                <span class="cad-tip">Click a building → rotate with protractor (Shift = 15° snap · Measurement box = exact degrees)</span>
+                <span class="cad-tip">Binaya tıklayın → açıölçerle döndürün (Shift = 15° yakalama · Ölçü kutusu = tam derece)</span>
             </div>
 
             <div class="cad-ctx hidden" data-cad-ctx="pushpull">
-                <span class="cad-tip">Click a building → drag up/down (or enter floors / "25m" in measurement box)</span>
+                <span class="cad-tip">Binaya tıklayın → yukarı/aşağı sürükleyin (veya ölçü kutusuna kat / "25m" girin)</span>
             </div>
 
             <div class="cad-ctx hidden" data-cad-ctx="tree">
-                <span class="cad-tip">Click or press and drag across the site to plant trees</span>
+                <span class="cad-tip">Ağaç dikmek için alana tıklayın veya basılı tutup sürükleyin</span>
             </div>
 
             <div class="cad-ctx hidden" data-cad-ctx="erase">
-                <span class="cad-tip">Click any building, road, block, or tree to delete it (Ctrl+Z to undo)</span>
+                <span class="cad-tip">Silmek için herhangi bir bina, yol, ada veya ağaca tıklayın (Geri Al: Ctrl+Z)</span>
             </div>
 
             <div class="cad-ctx hidden" data-cad-ctx="select,editroad">
-                <span id="cad-select-tip" class="cad-tip">Click any building or road to edit its properties, or drag road nodes directly in Edit Roads</span>
-                <span id="cad-editroad-tip" class="cad-tip hidden">Drag blue/gold road nodes (junctions stay synced; Alt = detach), green midpoints to bend, or road segments to move</span>
+                <span id="cad-select-tip" class="cad-tip">Özelliklerini düzenlemek için bina veya yola tıklayın ya da Yol Düzenle ile düğümleri sürükleyin</span>
+                <span id="cad-editroad-tip" class="cad-tip hidden">Mavi/altın yol düğümlerini sürükleyin (kavşaklar bağlı kalır; Alt = ayır), yeşil orta noktalarla bükün</span>
                 <div id="cad-inspector" class="cad-inspector hidden">
                     <div class="cad-stepper">
-                        <button type="button" id="cad-sel-minus" title="Decrease by 1 floor">−</button>
-                        <span id="cad-sel-floors">4 Floors</span>
-                        <button type="button" id="cad-sel-plus" title="Increase by 1 floor">+</button>
+                        <button type="button" id="cad-sel-minus" title="1 kat azalt">−</button>
+                        <span id="cad-sel-floors">4 Kat</span>
+                        <button type="button" id="cad-sel-plus" title="1 kat artır">+</button>
                     </div>
-                    <select id="cad-sel-fn" title="Building function">
-                        <option value="Residential">Residential</option>
-                        <option value="Commercial">Commercial</option>
-                        <option value="Mixed Use">Mixed Use</option>
-                        <option value="Office">Office</option>
-                        <option value="Civic">Civic</option>
-                        <option value="School">School</option>
+                    <select id="cad-sel-fn" title="Bina fonksiyonu">
+                        <option value="Residential">Konut</option>
+                        <option value="Commercial">Ticaret</option>
+                        <option value="Mixed Use">Ticaret + Konut</option>
+                        <option value="Office">Ofis</option>
+                        <option value="Civic">Kamusal / Sosyal</option>
+                        <option value="School">Eğitim</option>
                     </select>
-                    <select id="cad-sel-roof" title="Roof type">
-                        <option value="Hip">Hip</option>
-                        <option value="Gable">Gable</option>
-                        <option value="Mansard">Mansard</option>
-                        <option value="Flat">Flat</option>
-                        <option value="Pyramid">Pyramid</option>
-                        <option value="Dome">Dome</option>
+                    <select id="cad-sel-roof" title="Çatı tipi">
+                        <option value="Hip">Kırma Çatı</option>
+                        <option value="Gable">Beşik Çatı</option>
+                        <option value="Mansard">Mansard Çatı</option>
+                        <option value="Flat">Düz / Teras</option>
+                        <option value="Pyramid">Piramit Çatı</option>
+                        <option value="Dome">Kubbe</option>
                     </select>
-                    <input type="color" id="cad-sel-color" class="cad-color-pick" title="Facade color">
-                    <button type="button" id="cad-sel-rot15" class="cad-insp-btn" title="Rotate +15°">+15°</button>
-                    <button type="button" id="cad-sel-dup" class="cad-insp-btn" title="Duplicate building">Copy</button>
-                    <button type="button" id="cad-sel-del" class="cad-insp-btn cad-insp-del" title="Delete selected building (Del)">Delete</button>
+                    <input type="color" id="cad-sel-color" class="cad-color-pick" title="Cephe rengi">
+                    <button type="button" id="cad-sel-rot15" class="cad-insp-btn" title="+15° döndür">+15°</button>
+                    <button type="button" id="cad-sel-dup" class="cad-insp-btn" title="Binayı kopyala">Kopyala</button>
+                    <button type="button" id="cad-sel-del" class="cad-insp-btn cad-insp-del" title="Seçili binayı sil (Del)">Sil</button>
                 </div>
                 <div id="cad-road-inspector" class="cad-inspector hidden">
-                    <span id="cad-road-sel-meta" class="cad-road-meta">0 m · 2 nodes</span>
-                    <select id="cad-road-sel-class" title="Road classification">
-                        <option value="arterial">Boulevard</option>
-                        <option value="collector">Avenue</option>
-                        <option value="local">Street</option>
-                        <option value="pedestrian">Pedestrian</option>
+                    <span id="cad-road-sel-meta" class="cad-road-meta">0 m · 2 düğüm</span>
+                    <select id="cad-road-sel-class" title="Yol sınıfı">
+                        <option value="arterial">Bulvar</option>
+                        <option value="collector">Cadde</option>
+                        <option value="local">Sokak</option>
+                        <option value="pedestrian">Yaya Yolu</option>
                     </select>
-                    <div class="cad-stepper" title="Road carriageway width">
-                        <button type="button" id="cad-road-wid-minus" title="Narrow by 1.0 m">−</button>
+                    <div class="cad-stepper" title="Taşıt yolu genişliği">
+                        <button type="button" id="cad-road-wid-minus" title="1.0 m daralt">−</button>
                         <span id="cad-road-sel-width">9.5 m</span>
-                        <button type="button" id="cad-road-wid-plus" title="Widen by 1.0 m">+</button>
+                        <button type="button" id="cad-road-wid-plus" title="1.0 m genişlet">+</button>
                     </div>
-                    <button type="button" id="cad-road-smooth" class="cad-insp-btn" title="Smooth polyline curve">Smooth</button>
-                    <button type="button" id="cad-road-subdiv" class="cad-insp-btn" title="Insert midpoints on every segment">Subdivide</button>
-                    <button type="button" id="cad-road-del-vert" class="cad-insp-btn" title="Remove active road vertex (Del)">Del Node</button>
-                    <button type="button" id="cad-road-dup" class="cad-insp-btn" title="Duplicate road parallel (+20 m)">Copy</button>
-                    <button type="button" id="cad-road-del" class="cad-insp-btn cad-insp-del" title="Delete selected road">Delete</button>
-                    <label class="cad-check" title="Automatically clear conflicting buildings and regenerate along the updated road network">
+                    <button type="button" id="cad-road-smooth" class="cad-insp-btn" title="Yol eğrisini yumuşat">Yumuşat</button>
+                    <button type="button" id="cad-road-subdiv" class="cad-insp-btn" title="Her parçaya orta düğüm ekle">Böl</button>
+                    <button type="button" id="cad-road-del-vert" class="cad-insp-btn" title="Aktif yol düğümünü sil (Del)">Düğüm Sil</button>
+                    <button type="button" id="cad-road-dup" class="cad-insp-btn" title="Yolu paralel kopyala (+20 m)">Kopyala</button>
+                    <button type="button" id="cad-road-del" class="cad-insp-btn cad-insp-del" title="Seçili yolu sil">Sil</button>
+                    <label class="cad-check" title="Yol güncellenince çakışan binaları otomatik temizle ve hizala">
                         <input type="checkbox" id="cad-road-remass" checked>
-                        <span>Auto-Sync Buildings</span>
+                        <span>Binaları Otomatik Eşitle</span>
                     </label>
-                    <button type="button" id="cad-sync-roads" class="cad-insp-btn" title="Clear buildings on roads and regenerate road-aligned fabric now">Sync to Roads</button>
+                    <button type="button" id="cad-sync-roads" class="cad-insp-btn" title="Yol üstündeki binaları temizle ve dokuyu şimdi eşitle">Yollarla Eşitle</button>
                 </div>
             </div>
 
             <div class="cad-snap-controls">
-                <label class="cad-field" title="Value Control Box: Road length (120), rectangle (24,16), floors (8 or 25m), angle (45) + Enter">
-                    <span>Measure</span>
+                <label class="cad-field" title="Ölçü Kutusu: Yol uzunluğu (120), dikdörtgen (24,16), kat (8 veya 25m), açı (45) + Enter">
+                    <span>Ölçü</span>
                     <input type="text" id="cad-vcb" class="cad-vcb" placeholder="24,16 / 8 / 45°">
                 </label>
                 <label class="cad-field">
-                    <span>Grid</span>
+                    <span>Izgara</span>
                     <select id="cad-grid-step">
                         <option value="5" selected>5 m</option>
                         <option value="2">2 m</option>
                         <option value="1">1 m</option>
-                        <option value="0">Free</option>
+                        <option value="0">Serbest</option>
                     </select>
                 </label>
-                <label class="cad-check" title="0° / 45° / 90° ortho angle lock (hold Shift to toggle temporarily)">
+                <label class="cad-check" title="0° / 45° / 90° dik açı kilidi (geçici için Shift basılı tutun)">
                     <input type="checkbox" id="cad-ortho">
-                    <span>Ortho</span>
+                    <span>Dik Açı</span>
                 </label>
             </div>
         </div>
     </section>
 
-    <!-- Zoning Plan (Imar Plani) Vertical Tab Drawer — Parametric TAKS / KAKS Studio -->
+    <!-- İmar Planı (1/1000 Uygulama İmar Planı) Dikey Çekmecesi — TAKS / KAKS Stüdyosu -->
     <div id="zoning-plan-hud" class="cad-hud planner-hud hidden" aria-live="polite"></div>
-    <div id="zp-legend-strip" class="zp-legend-strip hidden" aria-label="1/1000 Zoning Plan Color Legend"></div>
-    <section id="zoning-plan-dock" class="zoning-plan-dock hidden" aria-label="Zoning Plan — TAKS and KAKS Parametric Studio">
+    <div id="zp-legend-strip" class="zp-legend-strip hidden" aria-label="1/1000 Uygulama İmar Planı Lejantı"></div>
+    <section id="zoning-plan-dock" class="zoning-plan-dock hidden" aria-label="İmar Planı — TAKS / KAKS Stüdyosu">
         <div class="zp-head">
             <div>
-                <div class="zp-title">Zoning Plan</div>
-                <div class="zp-sub">Urban Blocks, Land Use &amp; TAKS / KAKS Plans</div>
+                <div class="zp-title">İmar Planı (1/1000)</div>
+                <div class="zp-sub">İmar Adaları, Fonksiyonlar ve TAKS / KAKS</div>
             </div>
             <div class="zp-head-actions">
-                <button type="button" id="zp-undo" class="zp-mini-btn" title="Undo Zoning Action (Ctrl+Z)" disabled>Undo</button>
-                <button type="button" id="zp-close" class="dock-close" title="Close Zoning Plan (Z)">×</button>
+                <button type="button" id="zp-undo" class="zp-mini-btn" title="Geri Al (Ctrl+Z)" disabled>Geri Al</button>
+                <button type="button" id="zp-collapse" class="zp-mini-btn" title="Paneli Daralt / Genişlet">Daralt</button>
+                <button type="button" id="zp-close" class="dock-close" title="İmar Planını Kapat (Z)">×</button>
             </div>
         </div>
 
         <div class="zp-body">
-            <!-- Active Zoning Plan Switcher (Base Existing Urban Blocks + Alternative Plans) -->
+            <!-- Aktif İmar Planı Seçici + Fark Görünümü -->
             <div class="zp-section">
                 <div class="zp-sec-row">
-                    <span class="zp-sec-label">Active Zoning Plan</span>
+                    <span class="zp-sec-label">Aktif İmar Planı</span>
                     <div class="zp-plan-actions">
-                        <button type="button" id="zp-plan-new" class="zp-mini-btn zp-mini-accent" title="Create a new editable Zoning Plan cloned from the current plan">+ New Plan</button>
-                        <button type="button" id="zp-plan-del" class="zp-mini-btn zp-mini-danger hidden" title="Delete current custom plan">Delete</button>
+                        <button type="button" id="zp-plan-new" class="zp-mini-btn zp-mini-accent" title="Mevcut plandan yeni bir öneri plan klonla">+ Yeni Plan</button>
+                        <button type="button" id="zp-diff-toggle" class="zp-mini-btn hidden" title="Mevcut Durum (Baz) ile farkları vurgula">Fark Görünümü</button>
+                        <button type="button" id="zp-split-toggle" class="zp-mini-btn hidden" title="Baz Plan ve Öneri Planı senkron kameralı yan yana karşılaştır">Yan Yana</button>
+                        <button type="button" id="zp-plan-del" class="zp-mini-btn zp-mini-danger hidden" title="Aktif öneri planı sil">Sil</button>
                     </div>
                 </div>
                 <div class="zp-plan-row">
-                    <select id="zp-plan-select" aria-label="Active Zoning Plan"></select>
+                    <select id="zp-plan-select" aria-label="Aktif İmar Planı"></select>
                 </div>
+                <div id="zp-diff-card" class="zp-diff-card hidden"></div>
+                <div id="zp-silhouette-banner" class="zp-silhouette-banner"></div>
             </div>
 
-            <!-- Display Mode & Camera Switch -->
+            <!-- Görünüm Modu ve Kamera -->
             <div class="zp-section">
                 <div class="zp-sec-row">
-                    <span class="zp-sec-label">Viewport Display</span>
-                    <label class="zp-inline-check">
-                        <input type="checkbox" id="zp-show-stamps" checked>
-                        <span>Zone Stamps</span>
-                    </label>
+                    <span class="zp-sec-label">Harita Görünümü</span>
+                    <div style="display:flex;gap:8px;align-items:center;">
+                        <label class="zp-inline-check">
+                            <input type="checkbox" id="zp-show-silhouette" checked>
+                            <span>Siluet Konisi</span>
+                        </label>
+                        <label class="zp-inline-check">
+                            <input type="checkbox" id="zp-show-stamps" checked>
+                            <span>Ada Etiketleri</span>
+                        </label>
+                    </div>
                 </div>
                 <div class="zp-seg-bar">
-                    <button type="button" id="zp-mode-realistic" class="zp-seg-btn active">Realistic 3D</button>
-                    <button type="button" id="zp-mode-schematic" class="zp-seg-btn">Zoning Plan Colors</button>
+                    <button type="button" id="zp-mode-realistic" class="zp-seg-btn active">Gerçekçi 3B</button>
+                    <button type="button" id="zp-mode-schematic" class="zp-seg-btn">İmar Planı Renkleri</button>
                 </div>
                 <div class="zp-seg-bar">
-                    <button type="button" id="zp-cam-3d" class="zp-seg-btn active">3D Massing</button>
-                    <button type="button" id="zp-cam-2d" class="zp-seg-btn">2D Plan View</button>
+                    <button type="button" id="zp-cam-3d" class="zp-seg-btn active">3B Kütle</button>
+                    <button type="button" id="zp-cam-2d" class="zp-seg-btn">2B Plan (1/1000)</button>
                 </div>
             </div>
 
-            <!-- Interactive Zoning Tools -->
+            <!-- Etkileşimli İmar Araçları (Açılışta yalnızca Seç / Düzenle aktif!) -->
             <div class="zp-section">
-                <div class="zp-sec-label">Zoning Tools</div>
+                <div class="zp-sec-label">İmar Planı Araçları ve Pafta Çıktısı</div>
                 <div class="zp-tool-grid">
-                    <button type="button" class="zp-tool-btn active" data-zp-tool="select">Select / Edit</button>
-                    <button type="button" class="zp-tool-btn" data-zp-tool="draw">Draw Block</button>
-                    <button type="button" class="zp-tool-btn" data-zp-tool="paint">Paint Block</button>
+                    <button type="button" class="zp-tool-btn active" data-zp-tool="select">Seç / Düzenle</button>
+                    <button type="button" class="zp-tool-btn" data-zp-tool="draw">Ada Çiz</button>
+                    <button type="button" class="zp-tool-btn" data-zp-tool="paint">Ada Boya</button>
                 </div>
                 <div class="zp-action-grid">
-                    <button type="button" id="zp-sample-district" class="zp-btn-primary">Sample District</button>
-                    <button type="button" id="zp-auto-roads" class="zp-btn">Auto-Zone Roads</button>
-                    <button type="button" id="zp-draw-road" class="zp-btn">Draw Road</button>
-                    <button type="button" id="zp-edit-roads" class="zp-btn">Edit Roads</button>
-                    <button type="button" id="zp-sync-roads" class="zp-btn">Sync to Roads</button>
-                    <button type="button" id="zp-frame-zones" class="zp-btn">Frame Blocks</button>
-                    <button type="button" id="zp-export-sheet" class="zp-btn">Export Plan PNG</button>
-                    <button type="button" id="zp-export-geojson" class="zp-btn">Export GeoJSON</button>
+                    <button type="button" id="zp-sample-district" class="zp-btn">Örnek Mahalle</button>
+                    <button type="button" id="zp-auto-roads" class="zp-btn">Yoldan Ada Üret</button>
+                    <button type="button" id="zp-draw-road" class="zp-btn">Yol Çiz</button>
+                    <button type="button" id="zp-edit-roads" class="zp-btn">Yolları Düzenle</button>
+                    <button type="button" id="zp-sync-roads" class="zp-btn">Yollarla Eşitle</button>
+                    <button type="button" id="zp-frame-zones" class="zp-btn">Adaları Odakla</button>
+                    <button type="button" id="zp-export-sheet" class="zp-btn zp-btn-accent" title="A3 yatay 1/1000 İmar Paftasını PNG olarak indir">Pafta PNG (A3)</button>
+                    <button type="button" id="zp-export-pdf" class="zp-btn zp-btn-accent" title="A3 yatay 1/1000 İmar Paftasını tek sayfa PDF olarak indir">Pafta PDF (A3)</button>
+                    <button type="button" id="zp-export-geojson" class="zp-btn" title="Türkçe alan adlarıyla (ada_no, fonksiyon, taks, emsal, hmax, nizam) GeoJSON indir">GeoJSON (TR)</button>
+                    <button type="button" id="zp-preview-sheet" class="zp-btn" title="A3 yatay 1/1000 İmar Paftasını önizle">Pafta Önizle</button>
                 </div>
             </div>
 
-            <!-- Standard Imar Plan Color Legend & Active Class Picker -->
+            <!-- Mekânsal Planlar Yapım Yönetmeliği Lejant ve Aktif Fırça -->
             <div class="zp-section">
-                <div class="zp-sec-label">Zoning Plan Functions (Active Brush)</div>
+                <div class="zp-sec-label">İmar Fonksiyonları (Yönetmelik Lejantı)</div>
                 <div id="zp-palette" class="zp-pal-grid"></div>
             </div>
 
-            <!-- Selected Urban Block Inspector -->
+            <!-- Seçili İmar Adası Denetçisi (Plan Kararları vs Mevcut Durum) -->
             <div class="zp-section">
-                <div class="zp-sec-label">Urban Block &amp; TAKS / KAKS Inspector</div>
+                <div class="zp-sec-label">Ada Denetçisi (Plan / Mevcut TAKS-KAKS)</div>
                 <div id="zp-inspector-empty" class="zp-empty-note">
-                    Click any Urban Block or building on the map to change its function, redevelop with TAKS/KAKS, or draw new blocks.
+                    Fonksiyonunu değiştirmek, Plan TAKS/KAKS/Hmax kararlarını düzenlemek veya uygunluk denetimi görmek için haritada bir imar adasına ya da binaya tıklayın.
                 </div>
                 <div id="zp-bld-inspector" class="zp-inspector hidden">
                     <div class="zp-sel-head">
                         <div id="zp-bld-title" class="zp-sel-title"></div>
                     </div>
                     <label class="zp-field">
-                        <span>Assign Zoning Function</span>
+                        <span>Bina Fonksiyonu Ata</span>
                         <select id="zp-bld-code"></select>
                     </label>
                     <div class="zp-slider-row">
-                        <div class="zp-slider-top"><span>Building Floors</span><strong id="zp-bld-floors-val">4F</strong></div>
+                        <div class="zp-slider-top"><span>Kat Adedi</span><strong id="zp-bld-floors-val">4 kat</strong></div>
                         <input type="range" id="zp-bld-floors" min="1" max="30" step="1" value="4">
                     </div>
                     <div id="zp-bld-calc" class="zp-calc-grid"></div>
@@ -937,56 +1017,67 @@
                     <div class="zp-sel-head">
                         <div id="zp-sel-title" class="zp-sel-title"></div>
                         <div class="zp-sel-btns">
-                            <button type="button" id="zp-sel-split" class="zp-mini-btn" title="Subdivide block into two parcels">Split</button>
-                            <button type="button" id="zp-sel-delete" class="zp-btn-danger">Delete</button>
+                            <button type="button" id="zp-sel-split" class="zp-mini-btn" title="Adayı iki parsele böl">Böl</button>
+                            <button type="button" id="zp-sel-delete" class="zp-btn-danger">Sil</button>
                         </div>
                     </div>
-                    <div id="zp-sel-origin" class="zp-origin-tag">Existing Urban Block</div>
+                    <div id="zp-sel-origin" class="zp-origin-tag">Mevcut İmar Adası</div>
+                    <div id="zp-compliance-alert" class="zp-compliance-alert hidden"></div>
                     <label class="zp-field">
-                        <span>Block Function / Zoning Code</span>
+                        <span>Plan Fonksiyonu (Yönetmelik)</span>
                         <select id="zp-sel-code"></select>
                     </label>
                     <div id="zp-existing-mode-wrap" class="zp-existing-mode hidden">
-                        <span class="zp-field-label">Existing Buildings Behavior</span>
+                        <span class="zp-field-label">Mevcut Binaların Davranışı</span>
                         <div class="zp-seg-bar">
-                            <button type="button" id="zp-mode-preserve" class="zp-seg-btn active">Function Only</button>
-                            <button type="button" id="zp-mode-parametric" class="zp-seg-btn">Redevelop TAKS</button>
+                            <button type="button" id="zp-mode-preserve" class="zp-seg-btn active">Mevcut Dokuyu Koru</button>
+                            <button type="button" id="zp-mode-parametric" class="zp-seg-btn">TAKS ile Yenile</button>
                         </div>
                         <div id="zp-preserve-note" class="zp-preserve-note">
-                            Preserves existing buildings while updating block function &amp; zoning plan color. Switch to <b>Redevelop TAKS</b> to parametrically re-mass this block.
+                            Mevcut binalar korunur ve aşağıdaki <b>Plan Kararlarına</b> göre canlı aykırılık denetimi yapılır. Kütleyi yeniden üretmek için <b>TAKS ile Yenile</b> seçin.
                         </div>
                     </div>
                     <div id="zp-parametric-controls" class="zp-parametric-controls">
                         <label class="zp-field">
-                            <span>Building Order (Nizam)</span>
+                            <span>Yapı Nizamı</span>
                             <select id="zp-sel-order">
-                                <option value="detached">Detached (Ayrik Nizam)</option>
-                                <option value="twin">Twin / Semi-Detached (Ikiz Nizam)</option>
-                                <option value="attached">Attached Row (Bitisik Nizam)</option>
-                                <option value="courtyard">Courtyard Block (Blok Nizam)</option>
-                                <option value="tower">Point Tower (Nokta Blok)</option>
+                                <option value="attached">Bitişik Nizam</option>
+                                <option value="detached">Ayrık Nizam</option>
+                                <option value="twin">İkiz Nizam</option>
+                                <option value="courtyard">Blok Nizam</option>
+                                <option value="tower">Nokta Blok</option>
                             </select>
                         </label>
                         <div class="zp-slider-row">
-                            <div class="zp-slider-top"><span>TAKS (Lot Coverage)</span><strong id="zp-sel-taks-val">0.40 (40%)</strong></div>
-                            <input type="range" id="zp-sel-taks" min="0.05" max="0.80" step="0.05" value="0.40">
+                            <div class="zp-slider-top"><span>Plan TAKS (Taban Alanı Katsayısı)</span><strong id="zp-sel-taks-val">0.40 (%40)</strong></div>
+                            <input type="range" id="zp-sel-taks" min="0.00" max="0.85" step="0.05" value="0.40">
                         </div>
                         <div class="zp-slider-row">
-                            <div class="zp-slider-top"><span>KAKS / Emsal (FAR)</span><strong id="zp-sel-kaks-val">2.00</strong></div>
-                            <input type="range" id="zp-sel-kaks" min="0.15" max="6.50" step="0.05" value="2.00">
-                        </div>
-                        <div class="zp-slider-row">
-                            <div class="zp-slider-top"><span>Max Floors (Hmax)</span><strong id="zp-sel-maxf-val">6F</strong></div>
-                            <input type="range" id="zp-sel-maxf" min="1" max="30" step="1" value="6">
+                            <div class="zp-slider-top"><span>Plan KAKS / Emsal (E)</span><strong id="zp-sel-kaks-val">2.00</strong></div>
+                            <input type="range" id="zp-sel-kaks" min="0.00" max="6.50" step="0.05" value="2.00">
                         </div>
                         <div class="zp-setback-grid">
                             <div class="zp-slider-row">
-                                <div class="zp-slider-top"><span>Front Setback</span><strong id="zp-sel-front-val">4 m</strong></div>
-                                <input type="range" id="zp-sel-front" min="0" max="15" step="0.5" value="4">
+                                <div class="zp-slider-top"><span>Plan Kat Adedi</span><strong id="zp-sel-maxf-val">5 kat</strong></div>
+                                <input type="range" id="zp-sel-maxf" min="0" max="30" step="1" value="5">
                             </div>
                             <div class="zp-slider-row">
-                                <div class="zp-slider-top"><span>Side Setback</span><strong id="zp-sel-side-val">3 m</strong></div>
-                                <input type="range" id="zp-sel-side" min="0" max="12" step="0.5" value="3">
+                                <div class="zp-slider-top"><span>Plan Hmax / Yençok</span><strong id="zp-sel-hmax-val">16.0 m</strong></div>
+                                <input type="range" id="zp-sel-hmax" min="0" max="95" step="0.5" value="16.0">
+                            </div>
+                        </div>
+                        <div class="zp-setback-grid zp-setback-3">
+                            <div class="zp-slider-row">
+                                <div class="zp-slider-top"><span>Ön Çekme</span><strong id="zp-sel-front-val">3 m</strong></div>
+                                <input type="range" id="zp-sel-front" min="0" max="15" step="0.5" value="3">
+                            </div>
+                            <div class="zp-slider-row">
+                                <div class="zp-slider-top"><span>Yan Çekme</span><strong id="zp-sel-side-val">0 m</strong></div>
+                                <input type="range" id="zp-sel-side" min="0" max="12" step="0.5" value="0">
+                            </div>
+                            <div class="zp-slider-row">
+                                <div class="zp-slider-top"><span>Arka Çekme</span><strong id="zp-sel-rear-val">3 m</strong></div>
+                                <input type="range" id="zp-sel-rear" min="0" max="15" step="0.5" value="3">
                             </div>
                         </div>
                     </div>
@@ -994,11 +1085,11 @@
                 </div>
             </div>
 
-            <!-- Active Urban Blocks & Masterplan Balance Sheet -->
+            <!-- İmar Adaları Listesi ve Plan Bilançosu -->
             <div class="zp-section">
                 <div class="zp-sec-row">
-                    <span class="zp-sec-label">Urban Blocks (<span id="zp-block-count">0</span>)</span>
-                    <button type="button" id="zp-clear-zones" class="zp-link-btn">Reset Base</button>
+                    <span class="zp-sec-label">İmar Adaları (<span id="zp-block-count">0</span>)</span>
+                    <button type="button" id="zp-clear-zones" class="zp-link-btn">Baz Plana Dön</button>
                 </div>
                 <div id="zp-zone-list" class="zp-zone-list"></div>
                 <div id="zp-mix-bar" class="zp-mix-wrap hidden"></div>
@@ -1007,211 +1098,211 @@
         </div>
     </section>
 
-    <!-- TestFit-Style Real-Time 3D Urban Planner & Deal Feasibility Studio -->
+    <!-- Gerçek Zamanlı 3B Kentsel Planlayıcı ve Fizibilite Stüdyosu -->
     <div id="planner-hud" class="cad-hud planner-hud hidden" aria-live="polite"></div>
-    <section id="planner-dock" class="planner-dock hidden" aria-label="Urban Planner and Deal Feasibility Studio">
+    <section id="planner-dock" class="planner-dock hidden" aria-label="Kentsel Planlayıcı ve Fizibilite Stüdyosu">
         <div class="planner-header">
             <div class="planner-title-row">
-                <span class="planner-brand">URBAN PLANNER</span>
+                <span class="planner-brand">KENTSEL PLANLAYICI</span>
                 <div class="planner-tabs" role="tablist">
-                    <button type="button" data-planner-tab="site" class="active">Site &amp; Roads</button>
-                    <button type="button" data-planner-tab="zoning">Zoning &amp; Massing</button>
-                    <button type="button" data-planner-tab="proforma">Pro Forma</button>
-                    <button type="button" data-planner-tab="schemes">Schemes</button>
+                    <button type="button" data-planner-tab="site" class="active">Alan ve Yollar</button>
+                    <button type="button" data-planner-tab="zoning">İmar ve Kütle</button>
+                    <button type="button" data-planner-tab="proforma">Fizibilite</button>
+                    <button type="button" data-planner-tab="schemes">Alternatifler</button>
                 </div>
-                <div class="planner-mode-seg" role="group" aria-label="3D Viewport Mode">
-                    <button type="button" data-planner-mode="orbit" class="active" title="Orbit camera freely">Orbit</button>
-                    <button type="button" data-planner-mode="edit_site" title="Drag 3D site boundary corners to re-solve live">Edit Site</button>
-                    <button type="button" data-planner-mode="draw_site" title="Draw a custom site boundary polygon on the ground">Draw Site</button>
-                    <button type="button" data-planner-mode="paint_zone" title="Click blocks in 3D to paint typologies">Paint Zones</button>
+                <div class="planner-mode-seg" role="group" aria-label="3B Görünüm Modu">
+                    <button type="button" data-planner-mode="orbit" class="active" title="Kamerayı serbestçe döndür">Yörünge</button>
+                    <button type="button" data-planner-mode="edit_site" title="Canlı çözüm için 3B alan köşelerini sürükleyin">Alanı Düzenle</button>
+                    <button type="button" data-planner-mode="draw_site" title="Zeminde özel alan sınırı çokgeni çizin">Alan Çiz</button>
+                    <button type="button" data-planner-mode="paint_zone" title="Tipoloji boyamak için 3B adalara tıklayın">Ada Boya</button>
                 </div>
             </div>
             <div class="planner-actions">
-                <button type="button" id="pl-save-scheme" class="cad-btn-primary" title="Save snapshot for side-by-side comparison">Save Scheme</button>
-                <button type="button" id="pl-open-cad" title="Hand off masterplan to CAD Studio to drag individual roads or Push/Pull buildings">Open in CAD</button>
-                <button type="button" id="pl-restore-orig" title="Restore the initial sample city">Original</button>
-                <button type="button" id="pl-collapse" title="Collapse studio to inspect 3D scene">Hide</button>
-                <button type="button" id="pl-close" class="cad-btn-close" title="Close Urban Planner (U)">×</button>
+                <button type="button" id="pl-save-scheme" class="cad-btn-primary" title="Karşılaştırma için mevcut plan karesini kaydet">Alternatif Kaydet</button>
+                <button type="button" id="pl-open-cad" title="Yolları veya bina yüksekliklerini düzenlemek için CAD Stüdyosuna aktar">CAD'de Aç</button>
+                <button type="button" id="pl-restore-orig" title="Başlangıç kent modeline dön">Özgün</button>
+                <button type="button" id="pl-collapse" title="3B sahneyi incelemek için paneli gizle">Gizle</button>
+                <button type="button" id="pl-close" class="cad-btn-close" title="Kentsel Planlayıcıyı Kapat (U)">×</button>
             </div>
         </div>
 
         <div id="planner-kpi-strip" class="planner-kpi-strip">
-            <span>Site <b>-- ha</b></span>
+            <span>Alan <b>-- ha</b></span>
             <span class="pl-sep">·</span>
-            <span>Units <b>--</b></span>
+            <span>Konut <b>--</b></span>
             <span class="pl-sep">·</span>
-            <span>GFA <b>-- m²</b></span>
+            <span>İnşaat Alanı <b>-- m²</b></span>
             <span class="pl-sep">·</span>
-            <span>YoC <b>--%</b></span>
+            <span>Getiri <b>--%</b></span>
         </div>
 
         <div class="planner-body">
-            <!-- TAB 1: SITE & ROADS -->
+            <!-- SEKME 1: ALAN VE YOLLAR -->
             <div class="planner-pane" data-planner-pane="site">
                 <div class="planner-grid">
                     <div class="pl-card">
-                        <div class="pl-card-head">Site Boundary &amp; Street Network</div>
+                        <div class="pl-card-head">Alan Sınırı ve Yol Ağı</div>
                         <div class="pl-btn-row">
-                            <button type="button" data-site-preset="full">Full Site</button>
-                            <button type="button" data-site-preset="compact">Compact</button>
-                            <button type="button" data-site-preset="l_site">L-Parcel</button>
-                            <button type="button" data-site-preset="trapezoid">Trapezoid</button>
-                            <button type="button" id="pl-reseed" title="Randomize architectural &amp; park layout variation">Shuffle Seed</button>
+                            <button type="button" data-site-preset="full">Tam Alan</button>
+                            <button type="button" data-site-preset="compact">Kompakt</button>
+                            <button type="button" data-site-preset="l_site">L-Parsel</button>
+                            <button type="button" data-site-preset="trapezoid">Yamuk</button>
+                            <button type="button" id="pl-reseed" title="Mimari ve park yerleşimi çeşitlemesini yenile">Çeşitle</button>
                         </div>
                         <div class="pl-fields-2">
                             <label class="pl-field">
-                                <span>Road Layout</span>
+                                <span>Yol Kurgusu</span>
                                 <select data-pl-cfg="layoutMode">
-                                    <option value="grid">Orthogonal Grid</option>
-                                    <option value="spine">Boulevard Spine</option>
-                                    <option value="radial">Radial + Ring</option>
-                                    <option value="organic">Organic Curved</option>
-                                    <option value="existing">Use Existing Model Roads</option>
+                                    <option value="grid">Dik Izgara</option>
+                                    <option value="spine">Bulvar Aksı</option>
+                                    <option value="radial">Radyal + Çevre</option>
+                                    <option value="organic">Organik Eğrisel</option>
+                                    <option value="existing">Mevcut Model Yollarını Kullan</option>
                                 </select>
                             </label>
                             <label class="pl-field">
-                                <span>Intersections</span>
+                                <span>Kavşaklar</span>
                                 <select id="pl-junction-style">
-                                    <option value="Auto">Auto (Smart)</option>
-                                    <option value="Fillet">Curb Fillet</option>
-                                    <option value="Roundabout">Roundabout</option>
-                                    <option value="Raised Table">Raised Table</option>
+                                    <option value="Auto">Otomatik (Akıllı)</option>
+                                    <option value="Fillet">Köşe Yarıçaplı</option>
+                                    <option value="Roundabout">Dönel Kavşak</option>
+                                    <option value="Raised Table">Yükseltilmiş Kavşak</option>
                                 </select>
                             </label>
                         </div>
                     </div>
 
                     <div class="pl-card">
-                        <div class="pl-card-head">Block &amp; Street Geometry</div>
+                        <div class="pl-card-head">Ada ve Sokak Geometrisi</div>
                         <div class="pl-sliders-2">
                             <label class="pl-slider">
-                                <span>Block Width <b data-pl-val="blockWidth">96 m</b></span>
+                                <span>Ada Genişliği <b data-pl-val="blockWidth">96 m</b></span>
                                 <input type="range" min="55" max="150" step="2" value="96" data-pl-cfg="blockWidth">
                             </label>
                             <label class="pl-slider">
-                                <span>Block Depth <b data-pl-val="blockDepth">78 m</b></span>
+                                <span>Ada Derinliği <b data-pl-val="blockDepth">78 m</b></span>
                                 <input type="range" min="48" max="130" step="2" value="78" data-pl-cfg="blockDepth">
                             </label>
                             <label class="pl-slider">
-                                <span>Street Angle <b data-pl-val="gridAngleDeg">0°</b></span>
+                                <span>Sokak Açısı <b data-pl-val="gridAngleDeg">0°</b></span>
                                 <input type="range" min="-45" max="45" step="5" value="0" data-pl-cfg="gridAngleDeg">
                             </label>
                             <label class="pl-slider">
-                                <span>Arterial Width <b data-pl-val="arterialWidth">14.0 m</b></span>
+                                <span>Ana Arter Genişliği <b data-pl-val="arterialWidth">14.0 m</b></span>
                                 <input type="range" min="10" max="20" step="0.5" value="14" data-pl-cfg="arterialWidth">
                             </label>
                             <label class="pl-slider">
-                                <span>Local Width <b data-pl-val="localWidth">8.5 m</b></span>
+                                <span>Ara Sokak Genişliği <b data-pl-val="localWidth">8.5 m</b></span>
                                 <input type="range" min="6" max="13" step="0.5" value="8.5" data-pl-cfg="localWidth">
                             </label>
                             <label class="pl-slider">
-                                <span>Open Space / Park <b data-pl-val="targetParkPct">16%</b></span>
+                                <span>Açık Alan / Park <b data-pl-val="targetParkPct">16%</b></span>
                                 <input type="range" min="0" max="45" step="2" value="16" data-pl-cfg="targetParkPct">
                             </label>
                         </div>
                     </div>
 
                     <div class="pl-card">
-                        <div class="pl-card-head">Zoning Compliance</div>
+                        <div class="pl-card-head">İmar Uygunluk Denetimi</div>
                         <div id="planner-compliance-list" class="planner-compliance"></div>
                     </div>
                 </div>
             </div>
 
-            <!-- TAB 2: ZONING & MASSING -->
+            <!-- SEKME 2: İMAR VE KÜTLE -->
             <div class="planner-pane hidden" data-planner-pane="zoning">
                 <div class="planner-grid">
                     <div class="pl-card">
-                        <div class="pl-card-head">Primary Typology &amp; 3D Block Zone Painter</div>
+                        <div class="pl-card-head">Ana Tipoloji ve 3B Ada Boyama Fırçası</div>
                         <div class="pl-fields-2">
                             <label class="pl-field">
-                                <span>Primary Typology</span>
+                                <span>Ana Tipoloji</span>
                                 <select data-pl-cfg="primaryZone">
-                                    <option value="mixed_midrise">Mixed-Use Mid-Rise</option>
-                                    <option value="wrap_multifamily">Wrap Multifamily (5-over-1)</option>
-                                    <option value="podium_tower">High-Rise Podium + Tower</option>
-                                    <option value="townhomes">Townhomes / Rowhouses</option>
-                                    <option value="single_family">Single-Family Villas</option>
-                                    <option value="industrial">Industrial / Logistics</option>
-                                    <option value="civic_campus">Civic &amp; Campus District</option>
-                                    <option value="park">Park &amp; Open Space</option>
-                                    <option value="parking_deck">Structured Parking Deck</option>
+                                    <option value="mixed_midrise">Karma Orta Katlı</option>
+                                    <option value="wrap_multifamily">Avlulu Çok Katlı Konut</option>
+                                    <option value="podium_tower">Baza + Yüksek Blok</option>
+                                    <option value="townhomes">Sıra Evler</option>
+                                    <option value="single_family">Müstakil Villalar</option>
+                                    <option value="industrial">Sanayi / Lojistik</option>
+                                    <option value="civic_campus">Kamusal ve Kampüs</option>
+                                    <option value="park">Park ve Açık Alan</option>
+                                    <option value="parking_deck">Katlı Otopark</option>
                                 </select>
                             </label>
                             <label class="pl-field">
-                                <span>Parking Strategy</span>
+                                <span>Otopark Çözümü</span>
                                 <select data-pl-cfg="parkingType">
-                                    <option value="podium">Podium / Structured</option>
-                                    <option value="underground">Underground Garage</option>
-                                    <option value="surface">Surface Lots</option>
+                                    <option value="podium">Baza / Katlı Otopark</option>
+                                    <option value="underground">Yeraltı Otoparkı</option>
+                                    <option value="surface">Açık Zemin Otoparkı</option>
                                 </select>
                             </label>
                         </div>
-                        <div class="planner-brush-bar" aria-label="Click-to-Zone Block Brush">
-                            <button type="button" data-paint-zone="mixed_midrise">Mixed-Use</button>
-                            <button type="button" data-paint-zone="wrap_multifamily">Wrap Apt</button>
-                            <button type="button" data-paint-zone="podium_tower">High-Rise</button>
-                            <button type="button" data-paint-zone="townhomes">Townhomes</button>
-                            <button type="button" data-paint-zone="single_family">Villas</button>
-                            <button type="button" data-paint-zone="industrial">Industrial</button>
-                            <button type="button" data-paint-zone="civic_campus">Civic</button>
+                        <div class="planner-brush-bar" aria-label="Ada Boyama Fırçası">
+                            <button type="button" data-paint-zone="mixed_midrise">Karma</button>
+                            <button type="button" data-paint-zone="wrap_multifamily">Avlulu</button>
+                            <button type="button" data-paint-zone="podium_tower">Yüksek</button>
+                            <button type="button" data-paint-zone="townhomes">Sıra Ev</button>
+                            <button type="button" data-paint-zone="single_family">Villa</button>
+                            <button type="button" data-paint-zone="industrial">Sanayi</button>
+                            <button type="button" data-paint-zone="civic_campus">Kamusal</button>
                             <button type="button" data-paint-zone="park" class="active">Park</button>
-                            <button type="button" data-paint-zone="parking_deck">Parking</button>
-                            <button type="button" id="pl-clear-overrides" class="pl-btn-muted">Reset Blocks</button>
+                            <button type="button" data-paint-zone="parking_deck">Otopark</button>
+                            <button type="button" id="pl-clear-overrides" class="pl-btn-muted">Adaları Sıfırla</button>
                         </div>
                     </div>
 
                     <div class="pl-card">
-                        <div class="pl-card-head">Envelope, Setbacks &amp; Caps</div>
+                        <div class="pl-card-head">Yapı Zarfı, Çekmeler ve Sınırlar</div>
                         <div class="pl-sliders-2">
                             <label class="pl-slider">
-                                <span>Target Floors <b data-pl-val="targetFloors">6 fl</b></span>
+                                <span>Hedef Kat Adedi <b data-pl-val="targetFloors">6 kat</b></span>
                                 <input type="range" min="1" max="24" step="1" value="6" data-pl-cfg="targetFloors">
                             </label>
                             <label class="pl-slider">
-                                <span>Max Coverage <b data-pl-val="maxCoveragePct">55%</b></span>
+                                <span>Azami TAKS <b data-pl-val="maxCoveragePct">55%</b></span>
                                 <input type="range" min="20" max="80" step="2" value="55" data-pl-cfg="maxCoveragePct">
                             </label>
                             <label class="pl-slider">
-                                <span>Front Setback <b data-pl-val="frontSetback">4.0 m</b></span>
+                                <span>Ön Çekme <b data-pl-val="frontSetback">4.0 m</b></span>
                                 <input type="range" min="1" max="12" step="0.5" value="4" data-pl-cfg="frontSetback">
                             </label>
                             <label class="pl-slider">
-                                <span>Parking Ratio <b data-pl-val="parkingRatio">1.15</b></span>
+                                <span>Otopark Oranı <b data-pl-val="parkingRatio">1.15</b></span>
                                 <input type="range" min="0.4" max="2.2" step="0.05" value="1.15" data-pl-cfg="parkingRatio">
                             </label>
                             <label class="pl-slider">
-                                <span>FAR Cap <b data-pl-val="maxFarCap">3.00</b></span>
+                                <span>Azami Emsal (KAKS) <b data-pl-val="maxFarCap">3.00</b></span>
                                 <input type="range" min="0.5" max="8.0" step="0.25" value="3.0" data-pl-cfg="maxFarCap">
                             </label>
                             <label class="pl-slider">
-                                <span>Max Height Cap <b data-pl-val="maxHeightFloorsCap">16 fl</b></span>
+                                <span>Azami Kat Sınırı <b data-pl-val="maxHeightFloorsCap">16 kat</b></span>
                                 <input type="range" min="2" max="30" step="1" value="16" data-pl-cfg="maxHeightFloorsCap">
                             </label>
                         </div>
                     </div>
 
                     <div class="pl-card">
-                        <div class="pl-card-head">Residential Unit Mix</div>
+                        <div class="pl-card-head">Konut Daire Dağılımı</div>
                         <div class="pl-sliders-2">
                             <label class="pl-slider">
-                                <span>Studio <b data-pl-val="mixStudio">20%</b></span>
+                                <span>1+0 Stüdyo <b data-pl-val="mixStudio">20%</b></span>
                                 <input type="range" min="0" max="60" step="5" value="20" data-pl-cfg="mixStudio">
                             </label>
                             <label class="pl-slider">
-                                <span>1-Bed <b data-pl-val="mix1Bed">45%</b></span>
+                                <span>1+1 Daire <b data-pl-val="mix1Bed">45%</b></span>
                                 <input type="range" min="0" max="70" step="5" value="45" data-pl-cfg="mix1Bed">
                             </label>
                             <label class="pl-slider">
-                                <span>2-Bed <b data-pl-val="mix2Bed">25%</b></span>
+                                <span>2+1 Daire <b data-pl-val="mix2Bed">25%</b></span>
                                 <input type="range" min="0" max="60" step="5" value="25" data-pl-cfg="mix2Bed">
                             </label>
                             <label class="pl-slider">
-                                <span>3-Bed <b data-pl-val="mix3Bed">10%</b></span>
+                                <span>3+1 Daire <b data-pl-val="mix3Bed">10%</b></span>
                                 <input type="range" min="0" max="50" step="5" value="10" data-pl-cfg="mix3Bed">
                             </label>
                             <label class="pl-slider">
-                                <span>Avg Unit Area <b data-pl-val="avgUnitSizeM2">74 m²</b></span>
+                                <span>Ort. Daire Alanı <b data-pl-val="avgUnitSizeM2">74 m²</b></span>
                                 <input type="range" min="48" max="135" step="2" value="74" data-pl-cfg="avgUnitSizeM2">
                             </label>
                         </div>
@@ -1219,129 +1310,129 @@
                 </div>
             </div>
 
-            <!-- TAB 3: LIVE FINANCIAL PRO FORMA -->
+            <!-- SEKME 3: CANLI FİZİBİLİTE -->
             <div class="planner-pane hidden" data-planner-pane="proforma">
                 <div class="planner-pf-layout">
                     <div class="pl-card pl-pf-inputs">
-                        <div class="pl-card-head">Deal Assumptions (Live-Linked)</div>
+                        <div class="pl-card-head">Yatırım Varsayımları (Canlı Bağlı)</div>
                         <div class="pl-sliders-2">
                             <label class="pl-slider">
-                                <span>Land ($/m²) <b data-pl-val="landCostPerM2">$420</b></span>
+                                <span>Arsa ($/m²) <b data-pl-val="landCostPerM2">$420</b></span>
                                 <input type="range" min="100" max="2000" step="20" value="420" data-pl-cfg="landCostPerM2">
                             </label>
                             <label class="pl-slider">
-                                <span>Hard Cost ($/m²) <b data-pl-val="hardCostPerM2">$2,250</b></span>
+                                <span>İnşaat Maliyeti ($/m²) <b data-pl-val="hardCostPerM2">$2,250</b></span>
                                 <input type="range" min="1000" max="4500" step="50" value="2250" data-pl-cfg="hardCostPerM2">
                             </label>
                             <label class="pl-slider">
-                                <span>Soft Costs <b data-pl-val="softCostPct">18%</b></span>
+                                <span>Genel Giderler <b data-pl-val="softCostPct">18%</b></span>
                                 <input type="range" min="8" max="32" step="1" value="18" data-pl-cfg="softCostPct">
                             </label>
                             <label class="pl-slider">
-                                <span>Rent ($/m²/mo) <b data-pl-val="rentPerM2Mo">$24.0</b></span>
+                                <span>Kira ($/m²/ay) <b data-pl-val="rentPerM2Mo">$24.0</b></span>
                                 <input type="range" min="10" max="55" step="0.5" value="24" data-pl-cfg="rentPerM2Mo">
                             </label>
                             <label class="pl-slider">
-                                <span>OpEx Ratio <b data-pl-val="opexPct">32%</b></span>
+                                <span>İşletme Gideri <b data-pl-val="opexPct">32%</b></span>
                                 <input type="range" min="18" max="50" step="1" value="32" data-pl-cfg="opexPct">
                             </label>
                             <label class="pl-slider">
-                                <span>Exit Cap Rate <b data-pl-val="capRatePct">5.5%</b></span>
+                                <span>Kapitalizasyon Oranı <b data-pl-val="capRatePct">5.5%</b></span>
                                 <input type="range" min="3.5" max="9.0" step="0.1" value="5.5" data-pl-cfg="capRatePct">
                             </label>
                         </div>
                         <div class="pl-export-row">
-                            <button type="button" id="pl-export-csv" class="cad-btn-primary">Export Pro Forma CSV</button>
-                            <button type="button" id="pl-export-geojson">Export Masterplan GeoJSON</button>
+                            <button type="button" id="pl-export-csv" class="cad-btn-primary">Fizibilite CSV İndir</button>
+                            <button type="button" id="pl-export-geojson">Nazım Plan GeoJSON İndir</button>
                         </div>
                     </div>
                     <div id="planner-proforma-scorecard" class="planner-scorecard"></div>
                 </div>
             </div>
 
-            <!-- TAB 4: MULTI-SCHEME COMPARISON -->
+            <!-- SEKME 4: ÇOKLU ALTERNATİF KARŞILAŞTIRMA -->
             <div class="planner-pane hidden" data-planner-pane="schemes">
                 <div id="planner-schemes-table" class="planner-schemes-wrap"></div>
             </div>
         </div>
     </section>
 
-    <!-- 8-Tool Urban Planning & Analytics Toolkit Studio -->
+    <!-- 8 Araçlı Kentsel Planlama ve Analiz Stüdyosu (Türkiye Mevzuatına Uyarlı) -->
     <div id="toolkit-hud" class="cad-hud toolkit-hud hidden" aria-live="polite"></div>
-    <section id="toolkit-dock" class="planner-dock toolkit-dock hidden" aria-label="Urban Planning and Analytics Toolkit">
+    <section id="toolkit-dock" class="planner-dock toolkit-dock hidden" aria-label="Kentsel Planlama ve Analiz Araçları">
         <div class="planner-header">
             <div class="planner-title-row">
-                <span class="planner-brand">URBAN TOOLKIT</span>
+                <span class="planner-brand">KENTSEL ANALİZ</span>
                 <div class="planner-tabs" role="tablist">
-                    <button type="button" data-tk-tab="parking" class="active">Parking</button>
-                    <button type="button" data-tk-tab="parcels">Parcels</button>
-                    <button type="button" data-tk-tab="isochrone">15-Min City</button>
-                    <button type="button" data-tk-tab="microclimate">Solar &amp; Wind</button>
-                    <button type="button" data-tk-tab="stormwater">Blue-Green</button>
-                    <button type="button" data-tk-tab="park">Public Realm</button>
-                    <button type="button" data-tk-tab="streetmix">Streetmix</button>
-                    <button type="button" data-tk-tab="civic">Civic Audit</button>
+                    <button type="button" data-tk-tab="parking" class="active">Otopark</button>
+                    <button type="button" data-tk-tab="parcels">İfraz / Parsel</button>
+                    <button type="button" data-tk-tab="isochrone">15 dk Kent</button>
+                    <button type="button" data-tk-tab="microclimate">Güneş &amp; Rüzgar</button>
+                    <button type="button" data-tk-tab="stormwater">Mavi-Yeşil</button>
+                    <button type="button" data-tk-tab="park">Park &amp; Meydan</button>
+                    <button type="button" data-tk-tab="streetmix">Yol Enkesiti</button>
+                    <button type="button" data-tk-tab="civic">Donatı Denetimi</button>
                 </div>
             </div>
             <div class="planner-actions">
-                <button type="button" data-tk-mode="pick_block" title="Click any existing urban block in the 3D scene to target it">Pick Block</button>
-                <button type="button" data-tk-mode="draw_poly" title="Draw a custom polygon lot directly on the 3D ground">Draw Custom Lot</button>
-                <button type="button" id="tk-collapse" title="Collapse studio to inspect 3D scene">Hide</button>
-                <button type="button" id="tk-close" class="cad-btn-close" title="Close Urban Toolkit (T)">×</button>
+                <button type="button" data-tk-mode="pick_block" title="Haritada herhangi bir imar adasına tıklayın">Ada Seç</button>
+                <button type="button" data-tk-mode="draw_poly" title="Zeminde özel çokgen alan çizin">Alan Çiz</button>
+                <button type="button" id="tk-collapse" title="Paneli gizle / genişlet">Gizle</button>
+                <button type="button" id="tk-close" class="cad-btn-close" title="Kentsel Analizi Kapat (T)">×</button>
             </div>
         </div>
 
         <div class="planner-body">
-            <!-- TOOL 1: PARAMETRIC PARKING CONFIGURATOR -->
+            <!-- ARAÇ 1: OTOPARK YÖNETMELİĞİ PLANLAYICI (TL & %5 ENGELLİ) -->
             <div class="planner-pane" data-tk-pane="parking">
                 <div id="tk-parking-stats" class="tk-stats-bar">
-                    <span>Total Stalls <b>--</b></span>
+                    <span>Toplam Park <b>--</b></span>
                 </div>
                 <div class="tk-grid-2">
                     <div class="pl-card">
-                        <div class="pl-card-head">Layout &amp; Garage Structure</div>
+                        <div class="pl-card-head">Yerleşim ve Otopark Yapısı (Otopark Yönetmeliği)</div>
                         <div class="pl-fields-2">
                             <label class="pl-field">
-                                <span>Stall Angle</span>
+                                <span>Park Açısı</span>
                                 <select data-tk-park="stallAngleDeg" data-tk-type="num">
-                                    <option value="90" selected>90° Perpendicular (2-Way)</option>
-                                    <option value="60">60° Angled (1-Way)</option>
-                                    <option value="45">45° Angled (1-Way)</option>
+                                    <option value="90" selected>90° Dik Park (Çift Yön)</option>
+                                    <option value="60">60° Eğik Park (Tek Yön)</option>
+                                    <option value="45">45° Eğik Park (Tek Yön)</option>
                                 </select>
                             </label>
                             <label class="pl-field">
-                                <span>Parking Structure</span>
+                                <span>Otopark Tipi</span>
                                 <select data-tk-park="levels" data-tk-type="num">
-                                    <option value="1" selected>Surface Lot (1 Level)</option>
-                                    <option value="2">2-Level Deck + Ramps</option>
-                                    <option value="3">3-Level Garage + Ramps</option>
-                                    <option value="4">4-Level Garage + Ramps</option>
-                                    <option value="6">6-Level Garage + Ramps</option>
-                                    <option value="8">8-Level Tower Deck</option>
+                                    <option value="1" selected>Açık Otopark (1 Kat)</option>
+                                    <option value="2">2 Katlı Otopark + Rampa</option>
+                                    <option value="3">3 Katlı Otopark + Rampa</option>
+                                    <option value="4">4 Katlı Otopark + Rampa</option>
+                                    <option value="6">6 Katlı Otopark + Rampa</option>
+                                    <option value="8">8 Katlı Mekanik Katlı</option>
                                 </select>
                             </label>
                         </div>
                         <div class="pl-export-row">
-                            <button type="button" id="tk-commit-parking" class="cad-btn-primary">Commit Parking to City</button>
+                            <button type="button" id="tk-commit-parking" class="cad-btn-primary">Otoparkı Sahneye İşle</button>
                         </div>
                     </div>
                     <div class="pl-card">
-                        <div class="pl-card-head">ADA, EV Charging &amp; Landscape Islands</div>
+                        <div class="pl-card-head">Otopark Yönetmeliği (%5 Engelli), EV Şarj ve Peyzaj</div>
                         <div class="pl-sliders-2">
                             <label class="pl-slider">
-                                <span>EV Charging Bays <b data-tk-val="data-tk-park:evPct">12%</b></span>
+                                <span>EV Şarj Alanı <b data-tk-val="data-tk-park:evPct">12%</b></span>
                                 <input type="range" min="0" max="40" step="2" value="12" data-tk-park="evPct" data-tk-suffix="%">
                             </label>
                             <label class="pl-slider">
-                                <span>ADA Accessible <b data-tk-val="data-tk-park:adaPct">4%</b></span>
-                                <input type="range" min="2" max="12" step="1" value="4" data-tk-park="adaPct" data-tk-suffix="%">
+                                <span>Engelli (Otopark Yön.) <b data-tk-val="data-tk-park:adaPct">5%</b></span>
+                                <input type="range" min="2" max="12" step="1" value="5" data-tk-park="adaPct" data-tk-suffix="%">
                             </label>
                             <label class="pl-slider">
-                                <span>Tree Island Every <b data-tk-val="data-tk-park:islandEvery">8</b></span>
+                                <span>Ağaç Adası Sıklığı <b data-tk-val="data-tk-park:islandEvery">8</b></span>
                                 <input type="range" min="0" max="16" step="2" value="8" data-tk-park="islandEvery">
                             </label>
                             <label class="pl-slider">
-                                <span>3D Parked Cars <b data-tk-val="data-tk-park:occupancyPct">58%</b></span>
+                                <span>3B Park Doluluğu <b data-tk-val="data-tk-park:occupancyPct">58%</b></span>
                                 <input type="range" min="0" max="100" step="5" value="58" data-tk-park="occupancyPct" data-tk-suffix="%">
                             </label>
                         </div>
@@ -1349,270 +1440,270 @@
                 </div>
             </div>
 
-            <!-- TOOL 2: AUTOMATIC PARCEL SUBDIVISION / PLATTING -->
+            <!-- ARAÇ 2: İFRAZ / PARSELASYON -->
             <div class="planner-pane hidden" data-tk-pane="parcels">
                 <div id="tk-parcel-stats" class="tk-stats-bar">
-                    <span>Parcels <b>--</b></span>
+                    <span>Parseller <b>--</b></span>
                 </div>
                 <div class="tk-grid-2">
                     <div class="pl-card">
-                        <div class="pl-card-head">Lot Geometry &amp; Setback Envelopes</div>
+                        <div class="pl-card-head">Parsel Geometrisi ve Çekme Mesafeleri</div>
                         <div class="tk-sliders-3">
                             <label class="pl-slider">
-                                <span>Min Frontage <b data-tk-val="data-tk-parcel:minFrontage">16 m</b></span>
+                                <span>Asgari Cephe <b data-tk-val="data-tk-parcel:minFrontage">16 m</b></span>
                                 <input type="range" min="10" max="40" step="1" value="16" data-tk-parcel="minFrontage" data-tk-suffix=" m">
                             </label>
                             <label class="pl-slider">
-                                <span>Min Lot Depth <b data-tk-val="data-tk-parcel:minDepth">26 m</b></span>
+                                <span>Asgari Derinlik <b data-tk-val="data-tk-parcel:minDepth">26 m</b></span>
                                 <input type="range" min="16" max="54" step="2" value="26" data-tk-parcel="minDepth" data-tk-suffix=" m">
                             </label>
                             <label class="pl-slider">
-                                <span>Front Setback <b data-tk-val="data-tk-parcel:frontSetback">4.5 m</b></span>
+                                <span>Ön Bahçe <b data-tk-val="data-tk-parcel:frontSetback">4.5 m</b></span>
                                 <input type="range" min="1" max="10" step="0.5" value="4.5" data-tk-parcel="frontSetback" data-tk-suffix=" m">
                             </label>
                             <label class="pl-slider">
-                                <span>Side Setback <b data-tk-val="data-tk-parcel:sideSetback">3 m</b></span>
+                                <span>Yan Bahçe <b data-tk-val="data-tk-parcel:sideSetback">3 m</b></span>
                                 <input type="range" min="0.5" max="8" step="0.5" value="3" data-tk-parcel="sideSetback" data-tk-suffix=" m">
                             </label>
                             <label class="pl-slider">
-                                <span>Max Coverage (TAKS) <b data-tk-val="data-tk-parcel:maxTaks">0.4</b></span>
+                                <span>Azami TAKS <b data-tk-val="data-tk-parcel:maxTaks">0.4</b></span>
                                 <input type="range" min="0.2" max="0.75" step="0.05" value="0.4" data-tk-parcel="maxTaks">
                             </label>
                             <label class="pl-slider">
-                                <span>Max FAR (KAKS) <b data-tk-val="data-tk-parcel:maxKaks">1.6</b></span>
+                                <span>Azami KAKS (Emsal) <b data-tk-val="data-tk-parcel:maxKaks">1.6</b></span>
                                 <input type="range" min="0.5" max="4.5" step="0.1" value="1.6" data-tk-parcel="maxKaks">
                             </label>
                         </div>
                     </div>
                     <div class="pl-card">
-                        <div class="pl-card-head">Platting Options &amp; 3D Massing</div>
+                        <div class="pl-card-head">İfraz ve 3B Kütle Seçenekleri</div>
                         <div class="pl-sliders-2">
                             <label class="pl-slider">
-                                <span>Target Floors <b data-tk-val="data-tk-parcel:defaultFloors">4 fl</b></span>
-                                <input type="range" min="1" max="12" step="1" value="4" data-tk-parcel="defaultFloors" data-tk-suffix=" fl">
+                                <span>Hedef Kat Adedi <b data-tk-val="data-tk-parcel:defaultFloors">4 kat</b></span>
+                                <input type="range" min="1" max="12" step="1" value="4" data-tk-parcel="defaultFloors" data-tk-suffix=" kat">
                             </label>
                             <label class="cad-check" style="align-self:end;padding-bottom:2px;">
                                 <input type="checkbox" data-tk-parcel="includeAlley">
-                                <span>Include Rear Service Alley (5 m)</span>
+                                <span>Arka Servis Yolu Ekle (5 m)</span>
                             </label>
                         </div>
                         <div class="pl-export-row">
-                            <button type="button" id="tk-commit-parcels">Apply Parcels</button>
-                            <button type="button" id="tk-mass-parcels" class="cad-btn-primary">Mass Buildings on Parcels</button>
+                            <button type="button" id="tk-commit-parcels">Parselleri Uygula</button>
+                            <button type="button" id="tk-mass-parcels" class="cad-btn-primary">Parsellere Kütle Yerleştir</button>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- TOOL 3: 15-MINUTE CITY & ACCESSIBILITY ISOCHRONE -->
+            <!-- ARAÇ 3: 15 DAKİKALIK KENT ERİŞİM İZOKRONU -->
             <div class="planner-pane hidden" data-tk-pane="isochrone">
                 <div id="tk-iso-stats" class="tk-stats-bar">
-                    <span>Click any location in the 3D scene to compute real street-network walk/bike reach</span>
+                    <span>Gerçek yol ağı üzerinden yaya/bisiklet erişimini hesaplamak için haritada bir nokta seçin</span>
                 </div>
                 <div class="pl-card">
-                    <div class="pl-card-head">Real Road-Network Dijkstra Isochrone (5 / 10 / 15-Min Catchments)</div>
+                    <div class="pl-card-head">Yol Ağı Dijkstra Erişim Analizi (5 / 10 / 15 dk)</div>
                     <div class="tk-sliders-3">
                         <label class="pl-field">
-                            <span>Travel Mode</span>
+                            <span>Ulaşım Türü</span>
                             <select id="tk-iso-mode">
-                                <option value="walk" selected>Walking (80 m/min · 4.8 km/h)</option>
-                                <option value="bike">Cycling (240 m/min · 14.4 km/h)</option>
+                                <option value="walk" selected>Yaya (80 m/dk · 4,8 km/sa)</option>
+                                <option value="bike">Bisiklet (240 m/dk · 14,4 km/sa)</option>
                             </select>
                         </label>
                         <label class="pl-field">
-                            <span>Anchor Facility Label</span>
+                            <span>Odak Donatı</span>
                             <select id="tk-iso-facility">
-                                <option value="Transit Hub" selected>Transit Hub / Metro</option>
-                                <option value="Primary School">Primary School</option>
-                                <option value="Neighborhood Park">Neighborhood Park</option>
-                                <option value="Health Clinic">Health Clinic</option>
-                                <option value="Custom Point">Custom Origin Point</option>
+                                <option value="Toplu Taşıma / Metro" selected>Toplu Taşıma / Metro</option>
+                                <option value="İlkokul">İlkokul</option>
+                                <option value="Mahalle Parkı">Mahalle Parkı</option>
+                                <option value="Aile Sağlığı Merkezi">Aile Sağlığı Merkezi</option>
+                                <option value="Özel Nokta">Özel Merkez Noktası</option>
                             </select>
                         </label>
                         <div class="pl-export-row" style="align-self:end;">
-                            <button type="button" data-tk-mode="pick_origin" class="cad-btn-primary">Place Origin in 3D</button>
+                            <button type="button" data-tk-mode="pick_origin" class="cad-btn-primary">Haritada Merkez Seç</button>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- TOOL 4: MICROCLIMATE — 3D SOLAR ENVELOPE & WIND CORRIDOR -->
+            <!-- ARAÇ 4: MİKROKLİMA — GÜNEŞ ZARFI VE RÜZGAR -->
             <div class="planner-pane hidden" data-tk-pane="microclimate">
                 <div id="tk-micro-stats" class="tk-stats-bar">
-                    <span>Solar Envelope <b>--</b></span>
+                    <span>Güneş Zarfı <b>--</b></span>
                 </div>
                 <div class="pl-card">
-                    <div class="pl-card-head">Knowles 3D Zero-Shadow Solar Envelope &amp; Venturi Wind Corridor Screening</div>
+                    <div class="pl-card-head">3B Güneş Zarfı ve Venturi Rüzgar Koridoru Taraması</div>
                     <div class="tk-sliders-3">
                         <label class="pl-slider">
-                            <span>Site Latitude <b data-tk-val="data-tk-micro:latitudeDeg">41°</b></span>
+                            <span>Enlem (İstanbul ~41°) <b data-tk-val="data-tk-micro:latitudeDeg">41°</b></span>
                             <input type="range" min="15" max="60" step="1" value="41" data-tk-micro="latitudeDeg" data-tk-suffix="°">
                         </label>
                         <label class="pl-slider">
-                            <span>Prevailing Wind Dir <b data-tk-val="data-tk-micro:windDirDeg">315°</b></span>
+                            <span>Hâkim Rüzgar Yönü <b data-tk-val="data-tk-micro:windDirDeg">315°</b></span>
                             <input type="range" min="0" max="355" step="5" value="315" data-tk-micro="windDirDeg" data-tk-suffix="°">
                         </label>
                         <label class="pl-slider">
-                            <span>Envelope Height Cap <b data-tk-val="data-tk-micro:maxHeightCapM">48 m</b></span>
+                            <span>Zarf Yükseklik Sınırı <b data-tk-val="data-tk-micro:maxHeightCapM">48 m</b></span>
                             <input type="range" min="12" max="96" step="3" value="48" data-tk-micro="maxHeightCapM" data-tk-suffix=" m">
                         </label>
                     </div>
                 </div>
             </div>
 
-            <!-- TOOL 5: BLUE-GREEN INFRASTRUCTURE & DEM STORMWATER -->
+            <!-- ARAÇ 5: MAVİ-YEŞİL ALTYAPI VE YAĞMUR SUYU -->
             <div class="planner-pane hidden" data-tk-pane="stormwater">
                 <div id="tk-storm-stats" class="tk-stats-bar">
-                    <span>DEM Steepest-Descent Runoff &amp; Sponge City Mitigation</span>
+                    <span>DEM Yüzey Akışı ve Sünger Kent Analizi</span>
                 </div>
                 <div class="pl-card">
-                    <div class="pl-card-head">Design Storm &amp; Sponge City Intervention Controls</div>
+                    <div class="pl-card-head">Tasarım Yağışı ve Sünger Kent Müdahale Kontrolleri</div>
                     <div class="pl-sliders-2">
                         <label class="pl-slider">
-                            <span>Design Storm Rainfall <b data-tk-val="data-tk-storm:rainfallMmHr">45 mm/hr</b></span>
-                            <input type="range" min="15" max="120" step="5" value="45" data-tk-storm="rainfallMmHr" data-tk-suffix=" mm/hr">
+                            <span>Tasarım Yağış Şiddeti <b data-tk-val="data-tk-storm:rainfallMmHr">45 mm/sa</b></span>
+                            <input type="range" min="15" max="120" step="5" value="45" data-tk-storm="rainfallMmHr" data-tk-suffix=" mm/sa">
                         </label>
                         <label class="pl-slider">
-                            <span>Bioswale &amp; Rain Garden Adoption <b data-tk-val="data-tk-storm:bioswaleAdoptionPct">65%</b></span>
+                            <span>Biyohendek &amp; Yağmur Bahçesi <b data-tk-val="data-tk-storm:bioswaleAdoptionPct">65%</b></span>
                             <input type="range" min="0" max="100" step="5" value="65" data-tk-storm="bioswaleAdoptionPct" data-tk-suffix="%">
                         </label>
                     </div>
                 </div>
             </div>
 
-            <!-- TOOL 6: PUBLIC REALM, PARK & PLAZA GENERATOR -->
+            <!-- ARAÇ 6: PARK VE MEYDAN ÜRETİCİ -->
             <div class="planner-pane hidden" data-tk-pane="park">
                 <div id="tk-park-stats" class="tk-stats-bar">
-                    <span>Park Area <b>--</b></span>
+                    <span>Park Alanı <b>--</b></span>
                 </div>
                 <div class="tk-grid-2">
                     <div class="pl-card">
-                        <div class="pl-card-head">Park Character &amp; Tree Canopy</div>
+                        <div class="pl-card-head">Kamusal Alan Karakteri ve Ağaç Dokusu</div>
                         <div class="pl-fields-2">
                             <label class="pl-field">
-                                <span>Public Realm Style</span>
+                                <span>Park / Meydan Tipi</span>
                                 <select data-tk-realm="style">
-                                    <option value="civic_park" selected>Civic Neighborhood Park</option>
-                                    <option value="active_sport">Active Recreation Park</option>
-                                    <option value="urban_plaza">Urban Civic Plaza</option>
-                                    <option value="botanical">Botanical Arboretum</option>
+                                    <option value="civic_park" selected>Mahalle Parkı</option>
+                                    <option value="active_sport">Aktif Rekreasyon / Spor</option>
+                                    <option value="urban_plaza">Kent Meydanı</option>
+                                    <option value="botanical">Botanik Park</option>
                                 </select>
                             </label>
                             <label class="pl-slider">
-                                <span>Tree Canopy Density <b data-tk-val="data-tk-realm:treeDensity">1x</b></span>
+                                <span>Ağaç Yoğunluğu <b data-tk-val="data-tk-realm:treeDensity">1x</b></span>
                                 <input type="range" min="0.4" max="2.0" step="0.1" value="1.0" data-tk-realm="treeDensity" data-tk-suffix="x">
                             </label>
                         </div>
                         <div class="pl-export-row">
-                            <button type="button" id="tk-park-reseed">Shuffle Groves</button>
-                            <button type="button" id="tk-commit-park" class="cad-btn-primary">Commit Park to City</button>
+                            <button type="button" id="tk-park-reseed">Yerleşimi Yenile</button>
+                            <button type="button" id="tk-commit-park" class="cad-btn-primary">Parkı Sahneye İşle</button>
                         </div>
                     </div>
                     <div class="pl-card">
-                        <div class="pl-card-head">Procedural Park Programs</div>
+                        <div class="pl-card-head">Park Donatı Programı</div>
                         <div class="tk-checks-row">
-                            <label class="cad-check"><input type="checkbox" data-tk-realm="includeLoopPath" checked><span>Jogging Loop &amp; Benches</span></label>
-                            <label class="cad-check"><input type="checkbox" data-tk-realm="includeAmphitheater" checked><span>Stepped Amphitheater</span></label>
-                            <label class="cad-check"><input type="checkbox" data-tk-realm="includeSportsCourt" checked><span>Basketball Court</span></label>
-                            <label class="cad-check"><input type="checkbox" data-tk-realm="includePlayground" checked><span>Playground</span></label>
-                            <label class="cad-check"><input type="checkbox" data-tk-realm="includeWaterFeature" checked><span>Reflecting Pond</span></label>
+                            <label class="cad-check"><input type="checkbox" data-tk-realm="includeLoopPath" checked><span>Yürüyüş Parkuru &amp; Banklar</span></label>
+                            <label class="cad-check"><input type="checkbox" data-tk-realm="includeAmphitheater" checked><span>Amfi Meydan</span></label>
+                            <label class="cad-check"><input type="checkbox" data-tk-realm="includeSportsCourt" checked><span>Basketbol Sahası</span></label>
+                            <label class="cad-check"><input type="checkbox" data-tk-realm="includePlayground" checked><span>Çocuk Oyun Alanı</span></label>
+                            <label class="cad-check"><input type="checkbox" data-tk-realm="includeWaterFeature" checked><span>Süs Havuzu</span></label>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- TOOL 7: STREETMIX-STYLE INTERACTIVE CROSS-SECTION DESIGNER -->
+            <!-- ARAÇ 7: YOL ENKESİTİ TASARIMCISI -->
             <div class="planner-pane hidden" data-tk-pane="streetmix">
                 <div id="tk-streetmix-stats" class="tk-stats-bar">
-                    <span>Total ROW <b>-- m</b></span>
+                    <span>Toplam Enkesit <b>-- m</b></span>
                 </div>
                 <div id="tk-streetmix-svg" class="tk-streetmix-svg"></div>
                 <div class="pl-card" style="margin-top:6px;">
                     <div class="tk-sliders-3">
                         <label class="pl-field">
-                            <span>Vehicle Lanes</span>
+                            <span>Taşıt Şeritleri</span>
                             <select data-tk-street="lanes" data-tk-type="num">
-                                <option value="1">1 Lane (Shared)</option>
-                                <option value="2" selected>2 Lanes (1+1)</option>
-                                <option value="4">4 Lanes (2+2)</option>
-                                <option value="6">6 Lanes (3+3)</option>
+                                <option value="1">1 Şerit (Paylaşımlı)</option>
+                                <option value="2" selected>2 Şerit (1+1)</option>
+                                <option value="4">4 Şerit (2+2)</option>
+                                <option value="6">6 Şerit (3+3)</option>
                             </select>
                         </label>
                         <label class="pl-field">
-                            <span>Bike Infrastructure</span>
+                            <span>Bisiklet Yolu</span>
                             <select data-tk-street="bikeLanes">
-                                <option value="none">None</option>
-                                <option value="one_side">One-Side Cycle Track</option>
-                                <option value="protected_both" selected>Protected Both Sides</option>
+                                <option value="none">Yok</option>
+                                <option value="one_side">Tek Yön Ayrılmış</option>
+                                <option value="protected_both" selected>Çift Yön Korumalı</option>
                             </select>
                         </label>
                         <label class="pl-field">
-                            <span>Transit Corridor</span>
+                            <span>Toplu Taşıma</span>
                             <select data-tk-street="transit">
-                                <option value="none" selected>Mixed Traffic</option>
-                                <option value="bus_lane">Dedicated BRT / Bus Lanes</option>
-                                <option value="center_tram">Center Light Rail / Tramway</option>
+                                <option value="none" selected>Karma Trafik</option>
+                                <option value="bus_lane">Ayrılmış Otobüs / Metrobüs</option>
+                                <option value="center_tram">Orta Refüj Tramvay</option>
                             </select>
                         </label>
                         <label class="pl-field">
-                            <span>On-Street Parking</span>
+                            <span>Yol Kenarı Park</span>
                             <select data-tk-street="parkingBays">
-                                <option value="none">No Street Parking</option>
-                                <option value="one_side">One Side Parking Bay</option>
-                                <option value="both_sides" selected>Both Sides Parking Bays</option>
+                                <option value="none">Park Yasağı</option>
+                                <option value="one_side">Tek Taraf Park Cebi</option>
+                                <option value="both_sides" selected>Çift Taraf Park Cebi</option>
                             </select>
                         </label>
                         <label class="pl-slider">
-                            <span>Sidewalk Width <b data-tk-val="data-tk-street:sidewalkWidth">2.8 m</b></span>
+                            <span>Kaldırım Genişliği <b data-tk-val="data-tk-street:sidewalkWidth">2.8 m</b></span>
                             <input type="range" min="1.5" max="6.0" step="0.2" value="2.8" data-tk-street="sidewalkWidth" data-tk-suffix=" m">
                         </label>
                         <label class="pl-slider">
-                            <span>Center Median <b data-tk-val="data-tk-street:medianWidth">2.4 m</b></span>
+                            <span>Orta Refüj <b data-tk-val="data-tk-street:medianWidth">2.4 m</b></span>
                             <input type="range" min="0" max="4.5" step="0.3" value="2.4" data-tk-street="medianWidth" data-tk-suffix=" m">
                         </label>
                     </div>
                     <div class="pl-export-row" style="justify-content:space-between;">
-                        <label class="cad-check"><input type="checkbox" data-tk-street="treeVerge" checked><span>Planted Tree Verges</span></label>
+                        <label class="cad-check"><input type="checkbox" data-tk-street="treeVerge" checked><span>Ağaçlandırma Bandı</span></label>
                         <div class="pl-export-row">
-                            <button type="button" data-tk-mode="pick_road">Pick Road in 3D</button>
-                            <button type="button" id="tk-street-apply-sel">Apply to Selected</button>
-                            <button type="button" id="tk-street-apply-art">Apply to Boulevards</button>
-                            <button type="button" id="tk-street-apply-all" class="cad-btn-primary">Apply to All Roads</button>
+                            <button type="button" data-tk-mode="pick_road">Yol Seç</button>
+                            <button type="button" id="tk-street-apply-sel">Seçili Yola Uygula</button>
+                            <button type="button" id="tk-street-apply-art">Ana Arterlere Uygula</button>
+                            <button type="button" id="tk-street-apply-all" class="cad-btn-primary">Tüm Yollara Uygula</button>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- TOOL 8: CIVIC AMENITY & POPULATION STANDARDS AUDIT -->
+            <!-- ARAÇ 8: SOSYAL DONATI STANDARTLARI DENETİMİ (MPYY & OTOPARK YÖNETMELİĞİ) -->
             <div class="planner-pane hidden" data-tk-pane="civic">
                 <div id="tk-civic-stats" class="tk-stats-bar">
-                    <span>Livability Audit <b>--</b></span>
+                    <span>Donatı Denetimi <b>--</b></span>
                 </div>
                 <div class="tk-grid-2">
                     <div id="tk-civic-table" class="pl-card tk-civic-table-wrap"></div>
                     <div class="pl-card">
-                        <div class="pl-card-head">Per-Capita Planning Standards</div>
+                        <div class="pl-card-head">Kişi Başı Donatı Standartları (MPYY Ek-2)</div>
                         <div class="pl-sliders-2">
                             <label class="pl-slider">
-                                <span>Parks (m²/person) <b data-tk-val="data-tk-civic:greenM2PerPerson">10</b></span>
+                                <span>Yeşil Alan (m²/kişi) <b data-tk-val="data-tk-civic:greenM2PerPerson">10</b></span>
                                 <input type="range" min="4" max="20" step="1" value="10" data-tk-civic="greenM2PerPerson">
                             </label>
                             <label class="pl-slider">
-                                <span>Schools (m²/person) <b data-tk-val="data-tk-civic:educationM2PerPerson">2.5</b></span>
+                                <span>Eğitim (m²/kişi) <b data-tk-val="data-tk-civic:educationM2PerPerson">2.5</b></span>
                                 <input type="range" min="1" max="5" step="0.5" value="2.5" data-tk-civic="educationM2PerPerson">
                             </label>
                             <label class="pl-slider">
-                                <span>Healthcare (m²/pp) <b data-tk-val="data-tk-civic:healthM2PerPerson">1.2</b></span>
+                                <span>Sağlık (m²/kişi) <b data-tk-val="data-tk-civic:healthM2PerPerson">1.2</b></span>
                                 <input type="range" min="0.4" max="3" step="0.2" value="1.2" data-tk-civic="healthM2PerPerson">
                             </label>
                             <label class="pl-slider">
-                                <span>Parking / Dwelling <b data-tk-val="data-tk-civic:parkingStallsPerDwelling">1</b></span>
+                                <span>Otopark / Konut (Yön.) <b data-tk-val="data-tk-civic:parkingStallsPerDwelling">1</b></span>
                                 <input type="range" min="0.4" max="2" step="0.1" value="1.0" data-tk-civic="parkingStallsPerDwelling">
                             </label>
                         </div>
                         <div class="pl-export-row">
-                            <button type="button" id="tk-civic-refresh">Recalculate Audit</button>
-                            <button type="button" id="tk-civic-csv" class="cad-btn-primary">Export Audit CSV</button>
+                            <button type="button" id="tk-civic-refresh">Yeniden Hesapla</button>
+                            <button type="button" id="tk-civic-csv" class="cad-btn-primary">Denetimi CSV İndir</button>
                         </div>
                     </div>
                 </div>
@@ -1620,21 +1711,21 @@
         </div>
     </section>
 
-    <!-- 4-AGENT URBAN PLANNING AI STUDIO DRAWER -->
-    <aside id="ai-studio-panel" class="studio-drawer hidden" aria-label="4-Agent AI Urban Studio">
+    <!-- 4 AJANLI YAPAY ZEKÂ KENTSEL PLANLAMA STÜDYOSU -->
+    <aside id="ai-studio-panel" class="studio-drawer hidden" aria-label="4 Ajanlı AI Planlama Stüdyosu">
         <div class="drawer-head">
             <div>
-                <h2 class="drawer-title">4-Agent Urban AI Studio</h2>
-                <div id="ai-agent-role" class="drawer-sub">Masterplan Design Agent · Urban Form, Grid &amp; Architecture</div>
+                <h2 class="drawer-title">4 Ajanlı Kentsel AI Stüdyosu</h2>
+                <div id="ai-agent-role" class="drawer-sub">Tasarım Ajanı · Kentsel Doku, Ada ve Mimari</div>
             </div>
-            <button type="button" id="ai-close" class="drawer-close" title="Close AI Studio">×</button>
+            <button type="button" id="ai-close" class="drawer-close" title="AI Stüdyoyu Kapat">×</button>
         </div>
 
         <div class="ai-agent-tabs">
-            <button type="button" class="ai-tab active" data-ai-agent="design">Design</button>
-            <button type="button" class="ai-tab" data-ai-agent="zoning">Zoning</button>
-            <button type="button" class="ai-tab" data-ai-agent="mobility">Mobility</button>
-            <button type="button" class="ai-tab" data-ai-agent="climate">Climate</button>
+            <button type="button" class="ai-tab active" data-ai-agent="design">Tasarım</button>
+            <button type="button" class="ai-tab" data-ai-agent="zoning">İmar</button>
+            <button type="button" class="ai-tab" data-ai-agent="mobility">Ulaşım</button>
+            <button type="button" class="ai-tab" data-ai-agent="climate">İklim</button>
         </div>
 
         <div id="ai-quick-prompts" class="ai-quick-prompts"></div>
@@ -1643,70 +1734,70 @@
 
         <div class="ai-queue-section">
             <div class="ai-queue-head">
-                <span>Executable 3D Action Plan</span>
+                <span>Uygulanabilir 3B Eylem Planı</span>
                 <div class="ai-queue-btns">
-                    <button type="button" id="ai-undo-btn" class="studio-btn-ghost">Undo</button>
-                    <button type="button" id="ai-apply-all" class="studio-btn-primary">Apply All</button>
+                    <button type="button" id="ai-undo-btn" class="studio-btn-ghost">Geri Al</button>
+                    <button type="button" id="ai-apply-all" class="studio-btn-primary">Tümünü Uygula</button>
                 </div>
             </div>
             <div id="ai-action-queue" class="ai-action-queue"></div>
         </div>
 
         <div class="ai-composer">
-            <textarea id="ai-prompt-input" rows="2" placeholder="Describe a planning goal (e.g. 'Add tram boulevard, raise mixed-use to 7 floors, add cooling park')..."></textarea>
+            <textarea id="ai-prompt-input" rows="2" placeholder="Bir planlama hedefi yazın (ör. 'Yaya öncelikli meydan ekle, yeşil alan oranını artır')..."></textarea>
             <div class="ai-composer-actions">
-                <button type="button" id="ai-orchestrate-btn" class="studio-btn-secondary">Run All 4 Agents</button>
-                <button type="button" id="ai-send-btn" class="studio-btn-primary">Ask Design</button>
+                <button type="button" id="ai-orchestrate-btn" class="studio-btn-secondary">4 Ajanı Çalıştır</button>
+                <button type="button" id="ai-send-btn" class="studio-btn-primary">Ajana Sor</button>
             </div>
         </div>
     </aside>
 
-    <!-- REAL-WORLD GIS IMPORTER DRAWER (OSM OVERPASS + LOCAL GEOJSON) -->
-    <aside id="gis-import-panel" class="studio-drawer hidden" aria-label="Real-World GIS Site Import">
+    <!-- GERÇEK DÜNYA CBS İÇE AKTARIM PANELİ -->
+    <aside id="gis-import-panel" class="studio-drawer hidden" aria-label="CBS Alan İçe Aktarım">
         <div class="drawer-head">
             <div>
-                <h2 class="drawer-title">Real-World GIS Site Import</h2>
-                <div class="drawer-sub">OpenStreetMap Vectors (Nominatim &amp; Overpass) + Local GeoJSON</div>
+                <h2 class="drawer-title">Gerçek Dünya CBS İçe Aktarım</h2>
+                <div class="drawer-sub">OpenStreetMap Vektörleri (Nominatim &amp; Overpass) + Yerel GeoJSON</div>
             </div>
-            <button type="button" id="gis-close" class="drawer-close" title="Close GIS Import">×</button>
+            <button type="button" id="gis-close" class="drawer-close" title="CBS Panelini Kapat">×</button>
         </div>
 
         <div class="drawer-body">
             <div class="drawer-section">
-                <div class="drawer-sec-title">Search Real-World Location</div>
+                <div class="drawer-sec-title">Konum Ara</div>
                 <div class="gis-search-row">
-                    <input type="text" id="gis-search-input" placeholder="e.g. Kadikoy Istanbul, Eixample Barcelona...">
-                    <button type="button" id="gis-search-btn" class="studio-btn-secondary">Search</button>
+                    <input type="text" id="gis-search-input" placeholder="ör. Kadıköy İstanbul, Alsancak İzmir...">
+                    <button type="button" id="gis-search-btn" class="studio-btn-secondary">Ara</button>
                 </div>
                 <div id="gis-search-results" class="gis-search-results"></div>
-                <div class="drawer-sec-title" style="margin-top:10px;">Iconic Urban Presets</div>
+                <div class="drawer-sec-title" style="margin-top:10px;">Örnek Kentsel Bölgeler</div>
                 <div id="gis-preset-cities" class="gis-presets"></div>
             </div>
 
             <div class="drawer-section">
-                <div class="drawer-sec-title">Extraction Parameters</div>
+                <div class="drawer-sec-title">Çekim Parametreleri</div>
                 <div class="gis-coords-grid">
-                    <label><span>Latitude</span><input type="number" id="gis-lat-input" step="0.0001" value="41.3917"></label>
-                    <label><span>Longitude</span><input type="number" id="gis-lon-input" step="0.0001" value="2.1649"></label>
+                    <label><span>Enlem</span><input type="number" id="gis-lat-input" step="0.0001" value="41.0256"></label>
+                    <label><span>Boylam</span><input type="number" id="gis-lon-input" step="0.0001" value="28.9742"></label>
                 </div>
                 <label class="gis-range-row">
-                    <span>Site Radius <b id="gis-radius-val">320 m</b></span>
+                    <span>Alan Yarıçapı <b id="gis-radius-val">320 m</b></span>
                     <input type="range" id="gis-radius-slider" min="180" max="650" step="20" value="320">
                 </label>
-                <button type="button" id="gis-import-osm-btn" class="studio-btn-primary studio-btn-full">Load into 3D Scene</button>
+                <button type="button" id="gis-import-osm-btn" class="studio-btn-primary studio-btn-full">3B Sahneye Yükle</button>
                 <div id="gis-import-status" class="gis-status"></div>
             </div>
 
             <div class="drawer-section">
-                <div class="drawer-sec-title">Upload Local GeoJSON Layer</div>
+                <div class="drawer-sec-title">Yerel GeoJSON Katmanı Yükle</div>
                 <div class="gis-upload-grid">
                     <select id="gis-geojson-layer">
-                        <option value="buildingsFc">Buildings Layer</option>
-                        <option value="roadsFc">Roads Layer</option>
-                        <option value="blocksFc">Blocks / Parks Layer</option>
-                        <option value="parcelsFc">Parcels Layer</option>
-                        <option value="treesFc">Trees Layer</option>
-                        <option value="waterlines">Waterlines Layer</option>
+                        <option value="buildingsFc">Binalar Katmanı</option>
+                        <option value="roadsFc">Yollar Katmanı</option>
+                        <option value="blocksFc">Adalar / Parklar Katmanı</option>
+                        <option value="parcelsFc">Parseller Katmanı</option>
+                        <option value="treesFc">Ağaçlar Katmanı</option>
+                        <option value="waterlines">Su Hatları Katmanı</option>
                     </select>
                     <input type="file" id="gis-geojson-file" accept=".geojson,.json">
                 </div>
@@ -1714,41 +1805,58 @@
         </div>
     </aside>
 
-    <!-- SERVER PROJECT LIBRARY & EXECUTIVE EXPORT DRAWER -->
-    <aside id="projects-panel" class="studio-drawer hidden" aria-label="Projects &amp; Export Hub">
+    <!-- PROJELER VE DIŞA AKTARIM PANELİ -->
+    <aside id="projects-panel" class="studio-drawer hidden" aria-label="Projeler ve Çıktılar">
         <div class="drawer-head">
             <div>
-                <h2 class="drawer-title">Projects &amp; Deliverables</h2>
-                <div class="drawer-sub">Server-Backed Masterplan Library · PDF, CAD DXF, GeoJSON &amp; CityJSON</div>
+                <h2 class="drawer-title">Projeler ve Plan Çıktıları</h2>
+                <div class="drawer-sub">Sunucu Proje Arşivi · PDF Rapor, CAD DXF, GeoJSON ve CityJSON</div>
             </div>
-            <button type="button" id="proj-close" class="drawer-close" title="Close Projects">×</button>
+            <button type="button" id="proj-close" class="drawer-close" title="Projeleri Kapat">×</button>
         </div>
 
         <div class="drawer-body">
             <div class="drawer-section">
-                <div class="drawer-sec-title">Save Active Masterplan to Server</div>
-                <input type="text" id="proj-name-input" class="studio-input" placeholder="Project name (e.g. Harbor TOD Phase 1)">
-                <input type="text" id="proj-desc-input" class="studio-input" placeholder="Short design notes (optional)">
-                <button type="button" id="proj-save-btn" class="studio-btn-primary studio-btn-full">Save Project</button>
+                <div class="drawer-sec-title">Aktif Planı Sunucuya Kaydet</div>
+                <input type="text" id="proj-name-input" class="studio-input" placeholder="Proje adı (ör. Galata–Karaköy Revizyon Planı)">
+                <input type="text" id="proj-desc-input" class="studio-input" placeholder="Kısa plan notu (isteğe bağlı)">
+                <button type="button" id="proj-save-btn" class="studio-btn-primary studio-btn-full">Projeyi Kaydet</button>
             </div>
 
             <div class="drawer-section">
-                <div class="drawer-sec-title">Executive &amp; CAD Exports</div>
+                <div class="drawer-sec-title">Rapor ve CAD Dışa Aktarım</div>
                 <div class="export-grid">
-                    <button type="button" id="proj-export-pdf" class="studio-btn-primary">Executive PDF Report</button>
-                    <button type="button" id="proj-export-dxf" class="studio-btn-secondary">CAD Drawing (.dxf)</button>
-                    <button type="button" id="proj-export-geojson" class="studio-btn-secondary">Masterplan (.geojson)</button>
+                    <button type="button" id="proj-export-pdf" class="studio-btn-primary">Yönetici PDF Raporu</button>
+                    <button type="button" id="proj-export-dxf" class="studio-btn-secondary">CAD Çizimi (.dxf)</button>
+                    <button type="button" id="proj-export-geojson" class="studio-btn-secondary">İmar Planı (.geojson)</button>
                     <button type="button" id="proj-export-cityjson" class="studio-btn-secondary">CityJSON 2.0 (.json)</button>
                 </div>
             </div>
 
             <div class="drawer-section">
-                <div class="drawer-sec-title">Saved Server Projects</div>
+                <div class="drawer-sec-title">Kayıtlı Projeler</div>
                 <div id="proj-saved-list" class="proj-saved-list"></div>
             </div>
         </div>
     </aside>
 
-    <script type="module" src="app.js?v=0.9.0"></script>
+    <!-- A3 İmar Paftası Önizleme Modalı -->
+    <div id="zp-sheet-modal" class="modal-overlay hidden">
+        <div class="glass-modal zp-sheet-modal-box">
+            <div class="zp-sheet-modal-head">
+                <strong>1/1000 Uygulama İmar Planı Paftası (A3 Yatay)</strong>
+                <div style="display:flex;gap:8px;align-items:center;">
+                    <button type="button" id="zp-modal-dl-png" class="zp-mini-btn zp-mini-accent">PNG İndir</button>
+                    <button type="button" id="zp-modal-dl-pdf" class="zp-mini-btn zp-mini-accent">PDF İndir (A3)</button>
+                    <button type="button" id="zp-sheet-modal-close" class="zp-mini-btn" style="font-size:15px;padding:3px 9px;color:#0f172a;border:1px solid #cbd5e1;background:#f8fafc;">×</button>
+                </div>
+            </div>
+            <div class="zp-sheet-modal-body">
+                <img id="zp-sheet-preview-img" alt="A3 Yatay 1/1000 İmar Paftası Önizlemesi">
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="app.js?v=0.9.4"></script>
 </body>
 </html>

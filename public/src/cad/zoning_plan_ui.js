@@ -1,10 +1,10 @@
-// Interactive Zoning Plan (Imar Plani) Vertical Tab & Urban Block TAKS / KAKS Studio.
-// Grounded directly in the main viewport's real Urban Blocks (Imar Adalari):
-//   - Automatically extracts road-bounded Urban Blocks from the existing city without altering geometry
-//   - Opening Zoning preserves Realistic 3D view; user can switch to 1/1000 Schematic Colors anytime
-//   - Non-destructive Function Editing (Preserve existing buildings) OR reversible TAKS/KAKS Redevelopment
-//   - Multi-Plan Switcher (Base Plan — Existing Urban Blocks + "+ New Plan" alternatives)
-//   - Draw new Zoning Blocks on the 180 ha DEM, Paint block functions, or Auto-Zone along roads
+// İmar Planı (1/1000 Uygulama İmar Planı) Stüdyosu — Kentsel Ada Esaslı TAKS / KAKS Motoru
+// Tek doğruluk kaynağı (urban_metrics.js + zoning_plan_engine.js):
+//   - Yol ağı yüzlerinden üretilen kentsel adalar (0 sınır kesen bina, >= 200 m²)
+//   - 1/1000 2B plan görünümü: ada yüzeyi yönetmelik rengiyle dolu, binalar ince siyah kontur, yollar beyaz
+//   - Plan kararları vs Mevcut durum karşılaştırması ve aykırılık tespiti (kırmızı tarama + kırmızı bina konturu)
+//   - Çoklu plan yönetimi, localStorage kalıcılığı ve Baz Plana Göre Fark Görünümü
+//   - Polylabel etiket yerleştirme ve ekran uzayı çakışma engelleme (0 üst üste binen etiket)
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { state } from '../core/state.js';
@@ -17,6 +17,11 @@ import { rebuildSceneSafe } from '../core/scene_build.js';
 import { terrainLocalYAt } from '../terrain/terrain.js';
 import { buildingHitKey, buildingPickTargets } from '../building_batch.js';
 import { setStatus } from '../ui/status.js';
+import { updateDashboard } from '../ui/dashboard.js';
+import {
+  DEMOGRAPHY_PARAMS,
+  ORDER_LABELS_TR
+} from '../core/urban_metrics.js';
 import {
   pointInRing,
   ringArea,
@@ -28,9 +33,12 @@ import {
   ZONING_CODE_ORDER,
   autoGenerateZoningBlocksFromRoads,
   computeExistingBlockMetrics,
+  computePlanDiff,
+  computePolylabel,
   computeZoningPlanSummary,
   createZoningBlock,
   extractUrbanBlocksFromScene,
+  formatBlockPlanNote,
   generateSampleZoningDistrict,
   inferZoningClassFromBuilding,
   rezoneExistingBlockBuildings,
@@ -45,27 +53,53 @@ import {
   setCadTool,
   syncBuildingsToRoadNetwork
 } from './cad_studio.js';
+import {
+  buildTurkishZoningGeoJson,
+  buildSinglePageA3PdfFromJpeg,
+  renderA3PlanSheetCanvas
+} from './plan_sheet_export.js';
+import {
+  evaluateSilhouetteCorridors,
+  buildSilhouetteOverlayGroup
+} from './heritage_silhouette.js';
+
+const PLANS_STORAGE_KEY = 'planx_zoning_plans_v4';
 
 const _raycaster = new THREE.Raycaster();
 const _mouse = new THREE.Vector2();
 const _groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const _planeHit = new THREE.Vector3();
+const _projVec = new THREE.Vector3();
 
-// Dedicated 3D overlay groups for urban block pads, setback lines, stamps, and drafting preview
+// Dedicated 3D overlay groups for urban block pads, compliance hatches, stamps, and drafting preview
 const zoningOverlayGroup = new THREE.Group();
 zoningOverlayGroup.name = 'PlanX_ZoningPlan_Overlay';
 world.add(zoningOverlayGroup);
 
 const zonePadsGroup = new THREE.Group();
+const zoneViolationsGroup = new THREE.Group();
 const zoneStampsGroup = new THREE.Group();
 const zoneDraftGroup = new THREE.Group();
 const zoneHandlesGroup = new THREE.Group();
-zoningOverlayGroup.add(zonePadsGroup, zoneStampsGroup, zoneDraftGroup, zoneHandlesGroup);
+zoningOverlayGroup.add(zonePadsGroup, zoneViolationsGroup, zoneStampsGroup, zoneDraftGroup, zoneHandlesGroup);
+
+// B2: Galata Kulesi siluet koruma konileri & ihlal prizmaları
+const silhouetteOverlayGroup = new THREE.Group();
+silhouetteOverlayGroup.name = 'PlanX_Silhouette_Corridors';
+world.add(silhouetteOverlayGroup);
+
+// B3: Yan yana karşılaştırma sol panel (Baz Plan) katmanı
+const baseCompareGroup = new THREE.Group();
+baseCompareGroup.name = 'PlanX_ZoningPlan_BaseCompare';
+baseCompareGroup.visible = false;
+world.add(baseCompareGroup);
 
 const openListeners = [];
+let _hatchTextureCache = null;
 
 const zpState = {
   open: false,
+  collapsed: false,
   // select | draw | paint
   tool: 'select',
   activeCode: 'C1',
@@ -76,40 +110,79 @@ const zpState = {
   selectedZoneId: null,
   selectedBuildingIndex: -1,
   nextSeq: 1,
-  // True once existing scene Urban Blocks have been extracted for Base Plan
   initializedFromScene: false,
-  // Selectable Zoning Plans (Plan 1 = Base Existing Urban Blocks, plus user-created plans)
+  // Selectable Zoning Plans (Plan 1 = Mevcut Durum / Baz Plan + kullanıcı planları)
   plans: [],
   activePlanId: 'plan_base',
   nextPlanNum: 2,
-  // Immutable backup of initial extracted Base Plan for "Reset Base"
   baseSnapshot: null,
+  baseResults: new Map(),
+  diffViewActive: false,
+  // B2: Siluet koruma konileri
+  showSilhouetteCones: true,
+  silhouetteReport: null,
+  // B3: Senkron kameralı yan yana karşılaştırma
+  splitCompareActive: false,
+  splitFraction: 0.5,
   // Polygon drawing state
   draftPoints: [],
   cursor: null,
   pointerDownAt: null,
-  // Live corner-vertex dragging on selected zone
   draggingVertex: null,
-  // 2D Plan View vs 3D Massing camera state
+  // 2D 1/1000 Plan View vs 3D camera state
   isPlan2D: false,
   saved3DCam: null,
-  // Undo history for Zoning Plan edits
   undoStack: [],
   solveTimer: null,
-  showOverlayAlways: false
+  showOverlayAlways: false,
+  // Stamp entries for screen-space collision culling
+  stampEntries: []
 };
 
 let dockEl = null;
 let hudEl = null;
 let legendEl = null;
 
+function notifyPanelLayout() {
+  window.dispatchEvent(new CustomEvent('planx-panel-layout'));
+}
+
+function fmtTr(n) {
+  return Math.round(Number(n) || 0).toLocaleString('tr-TR');
+}
+
+function getViolationHatchTexture() {
+  if (_hatchTextureCache) return _hatchTextureCache;
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 64, 64);
+  ctx.strokeStyle = 'rgba(220, 38, 38, 0.92)';
+  ctx.lineWidth = 6;
+  for (let i = -64; i <= 128; i += 16) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i + 64, 64);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(0.08, 0.08);
+  tex.needsUpdate = true;
+  _hatchTextureCache = tex;
+  return tex;
+}
+
 function isPreservedExistingBlock(zone) {
   return Boolean(zone && zone.origin === 'existing' && zone.massingMode === 'preserve');
 }
 
-/** Sync current Urban Blocks into state.layerDataCache.urbanBlocksFc (used by Scenarios & Analytics). */
+/** Sync current Urban Blocks into shared state.urbanBlocks & layerDataCache.urbanBlocksFc. */
 function syncUrbanBlocksFeatureCollection() {
   const db = state.layerDataCache;
+  state.urbanBlocks = zpState.zones;
   if (!db) return;
   const features = zpState.zones.map((z) => {
     const cls = ZONING_CLASSES[z.code] || ZONING_CLASSES.R2;
@@ -128,8 +201,10 @@ function syncUrbanBlocksFeatureCollection() {
         massing_mode: z.massingMode || 'parametric',
         taks: z.taks,
         kaks: z.kaks,
+        hmax: z.hmax,
         gross_area_m2: m?.grossAreaM2 ?? Math.round(ringArea(z.ring)),
-        building_count: m?.buildingCount ?? 0
+        building_count: m?.buildingCount ?? 0,
+        is_compliant: m?.isCompliant !== false
       }
     };
   });
@@ -154,9 +229,136 @@ function recomputeResultsForZones(zonesList = zpState.zones) {
     }
   }
   syncUrbanBlocksFeatureCollection();
+  const items = zpState.zones.map((z) => ({ zone: z, metrics: zpState.results.get(z.id)?.metrics }));
+  state.zoningPlanSummary = computeZoningPlanSummary(items);
+  updateDashboard(db);
 }
 
-/** Capture a clean snapshot of current plan state for Plan Switcher or Undo. */
+/** Persist plans compactly to localStorage (Item 10: survive page reload!). */
+function persistPlansToStorage() {
+  try {
+    if (!zpState.plans.length) return;
+    const compactPlans = zpState.plans.map((p) => {
+      const snap = p.snapshot || {};
+      const compactZones = (snap.zones || []).map((z) => ({
+        id: z.id,
+        code: z.code,
+        originalCode: z.originalCode || z.code,
+        name: z.name,
+        ring: z.ring,
+        origin: z.origin,
+        massingMode: z.massingMode,
+        taks: z.taks,
+        kaks: z.kaks,
+        maxFloors: z.maxFloors,
+        hmax: z.hmax,
+        frontSetback: z.frontSetback,
+        sideSetback: z.sideSetback,
+        rearSetback: z.rearSetback,
+        order: z.order,
+        roofShape: z.roofShape,
+        isProtectedHeritage: Boolean(z.isProtectedHeritage),
+        heritageNote: z.heritageNote || '',
+        buildingIndices: z.buildingIndices || [],
+        grossAreaM2: z.grossAreaM2,
+        polylabel: z.polylabel
+      }));
+      return {
+        id: p.id,
+        name: p.name,
+        isBase: Boolean(p.isBase),
+        zones: compactZones,
+        selectedZoneId: snap.selectedZoneId || null,
+        nextSeq: snap.nextSeq || 1
+      };
+    });
+    localStorage.setItem(PLANS_STORAGE_KEY, JSON.stringify({
+      activePlanId: zpState.activePlanId,
+      nextPlanNum: zpState.nextPlanNum,
+      plans: compactPlans
+    }));
+  } catch (err) {
+    console.warn('İmar planları kaydedilemedi:', err);
+  }
+}
+
+/** Restore user-created plans from localStorage if compatible with current city blocks. */
+function restorePersistedPlans(baseSnap) {
+  try {
+    const raw = localStorage.getItem(PLANS_STORAGE_KEY);
+    if (!raw) return false;
+    const saved = JSON.parse(raw);
+    if (!saved || !Array.isArray(saved.plans) || !saved.plans.length) return false;
+
+    const restoredPlans = [];
+    for (const sp of saved.plans) {
+      if (!sp?.id || !Array.isArray(sp.zones) || !sp.zones.length) continue;
+      // Clean up legacy empty test plan "Zoning Plan 2 (Proposed)" requested by user
+      if (!sp.isBase && /^Zoning Plan 2 \(Proposed\)$/i.test(String(sp.name || ''))) {
+        const baseMap = new Map(baseSnap.zones.map((z) => [z.id, z]));
+        const hasDiff = sp.zones.length !== baseSnap.zones.length || sp.zones.some((z) => {
+          const bz = baseMap.get(z.id);
+          return !bz || bz.code !== z.code || bz.taks !== z.taks || bz.kaks !== z.kaks || bz.maxFloors !== z.maxFloors;
+        });
+        if (!hasDiff) continue;
+      }
+      if (sp.isBase) {
+        // Always keep Base Plan synced with latest sanitized geometry, while preserving user base edits if same block count
+        const zones = sp.zones.length === baseSnap.zones.length ? sp.zones : structuredClone(baseSnap.zones);
+        restoredPlans.push({
+          id: 'plan_base',
+          name: 'Baz Plan — Mevcut Kentsel Adalar',
+          isBase: true,
+          snapshot: {
+            ...structuredClone(baseSnap),
+            zones,
+            selectedZoneId: sp.selectedZoneId || null,
+            nextSeq: sp.nextSeq || 1
+          }
+        });
+      } else {
+        restoredPlans.push({
+          id: sp.id,
+          name: sp.name,
+          isBase: false,
+          snapshot: {
+            ...structuredClone(baseSnap),
+            zones: sp.zones,
+            selectedZoneId: sp.selectedZoneId || null,
+            nextSeq: sp.nextSeq || 1
+          }
+        });
+      }
+    }
+    if (!restoredPlans.some((p) => p.isBase)) return false;
+
+    zpState.plans = restoredPlans;
+    const validActive = restoredPlans.some((p) => p.id === saved.activePlanId) ? saved.activePlanId : 'plan_base';
+    zpState.activePlanId = validActive;
+    zpState.nextPlanNum = Math.max(2, Number(saved.nextPlanNum) || (restoredPlans.length + 1));
+
+    const active = restoredPlans.find((p) => p.id === validActive);
+    if (active) {
+      zpState.zones = structuredClone(active.snapshot.zones);
+      zpState.selectedZoneId = active.snapshot.selectedZoneId || null;
+      zpState.nextSeq = active.snapshot.nextSeq || 1;
+      // Re-apply rezoned block labels onto buildingsFc non-destructively
+      const db = state.layerDataCache;
+      if (db?.buildingsFc) {
+        for (const z of zpState.zones) {
+          if (z.origin === 'existing' && z.originalCode && z.code !== z.originalCode) {
+            rezoneExistingBlockBuildings(z, db.buildingsFc, metersToLocal);
+          }
+        }
+      }
+    }
+    return true;
+  } catch (err) {
+    console.warn('Kayıtlı imar planları okunamadı:', err);
+    return false;
+  }
+}
+
 function captureCurrentPlanSnapshot() {
   const db = state.layerDataCache;
   return {
@@ -169,17 +371,17 @@ function captureCurrentPlanSnapshot() {
   };
 }
 
-/** Persist latest edits back into the currently active plan entry in zpState.plans. */
 function saveActivePlanSnapshot() {
   if (!zpState.plans.length || !state.layerDataCache) return;
   const plan = zpState.plans.find((p) => p.id === zpState.activePlanId);
   if (!plan) return;
   plan.snapshot = captureCurrentPlanSnapshot();
+  persistPlansToStorage();
 }
 
 /**
- * Extract real Urban Blocks from the main scene's road network & existing buildings
- * once when the city data is ready. Preserves 100% of existing building geometry!
+ * Initialize Urban Blocks from the main scene's shared urbanBlocks engine (Item 1, 4, 5).
+ * Preserves 100% of existing building geometry!
  */
 export function ensureUrbanBlocksInitialized(force = false) {
   const db = state.layerDataCache;
@@ -187,24 +389,30 @@ export function ensureUrbanBlocksInitialized(force = false) {
   if (zpState.initializedFromScene && !force) return true;
 
   const floorH = Number(settings.floorHeight) || 3.2;
-  const extracted = extractUrbanBlocksFromScene({
-    roadsFc: db.roadsFc,
-    pedestrianPathsFc: db.pedestrianPathsFc,
-    buildingsFc: db.buildingsFc,
-    blocksFc: db.blocksFc,
-    toLocal: metersToLocal,
-    floorHeight: floorH
-  });
+  const extracted = (!force && Array.isArray(state.urbanBlocks) && state.urbanBlocks.length)
+    ? structuredClone(state.urbanBlocks)
+    : extractUrbanBlocksFromScene({
+      roadsFc: db.roadsFc,
+      pedestrianPathsFc: db.pedestrianPaths,
+      buildingsFc: db.buildingsFc,
+      blocksFc: db.blocksFc,
+      toLocal: metersToLocal,
+      floorHeight: floorH
+    });
 
-  // Tag each existing building with its exclusive urban_block_id (non-destructive)
   const feats = db.buildingsFc?.features || [];
   for (const z of extracted) {
-    z.originalCode = z.code;
+    z.originalCode = z.originalCode || z.code;
+    if (!z.polylabel) z.polylabel = computePolylabel(z.ring, 0.8);
     if (Array.isArray(z.buildingIndices)) {
       for (const bi of z.buildingIndices) {
         const f = feats[bi];
         if (f) {
-          f.properties = { ...(f.properties || {}), urban_block_id: z.id };
+          f.properties = {
+            ...(f.properties || {}),
+            urban_block_id: z.id,
+            original_zoning_code: f.properties?.original_zoning_code || f.properties?.zoning_code || z.code
+          };
         }
       }
     }
@@ -221,16 +429,26 @@ export function ensureUrbanBlocksInitialized(force = false) {
 
   const baseSnap = captureCurrentPlanSnapshot();
   zpState.baseSnapshot = structuredClone(baseSnap);
-  zpState.plans = [
-    {
-      id: 'plan_base',
-      name: 'Base Plan — Existing Urban Blocks',
-      isBase: true,
-      snapshot: structuredClone(baseSnap)
-    }
-  ];
-  zpState.activePlanId = 'plan_base';
-  zpState.nextPlanNum = 2;
+  zpState.baseResults = new Map();
+  for (const [k, v] of zpState.results.entries()) {
+    zpState.baseResults.set(k, { metrics: structuredClone(v.metrics) });
+  }
+
+  if (!restorePersistedPlans(baseSnap)) {
+    zpState.plans = [
+      {
+        id: 'plan_base',
+        name: 'Baz Plan — Mevcut Kentsel Adalar',
+        isBase: true,
+        snapshot: structuredClone(baseSnap)
+      }
+    ];
+    zpState.activePlanId = 'plan_base';
+    zpState.nextPlanNum = 2;
+    persistPlansToStorage();
+  } else {
+    recomputeResultsForZones(zpState.zones);
+  }
   return true;
 }
 
@@ -243,18 +461,18 @@ function createNewZoningPlan() {
   const num = zpState.nextPlanNum++;
   const newPlan = {
     id: `plan_${Date.now()}_${num}`,
-    name: `Zoning Plan ${num} (Proposed)`,
+    name: `Öneri İmar Planı ${num}`,
     isBase: false,
     snapshot: structuredClone(curPlan ? curPlan.snapshot : captureCurrentPlanSnapshot())
   };
   zpState.plans.push(newPlan);
   zpState.activePlanId = newPlan.id;
   zpState.undoStack = [];
+  persistPlansToStorage();
   syncUi();
-  setStatus(`Created "${newPlan.name}" — edits here stay separate from the Base Plan.`);
+  setStatus(`"${newPlan.name}" oluşturuldu — değişiklikler Baz Plandan ayrı saklanır.`);
 }
 
-/** Switch between saved Zoning Plans, restoring that plan's blocks, functions, and massing. */
 async function switchZoningPlan(planId) {
   if (!state.layerDataCache || planId === zpState.activePlanId) return;
   const target = zpState.plans.find((p) => p.id === planId);
@@ -275,26 +493,27 @@ async function switchZoningPlan(planId) {
   state.layerDataCache.roadsFc = snap.roadsFc;
 
   recomputeResultsForZones(zpState.zones);
+  persistPlansToStorage();
   renderZoneOverlays();
   syncUi();
-  setStatus(`Switched active plan to "${target.name}".`);
+  setStatus(`Aktif plan değiştirildi: "${target.name}".`);
   await rebuildSceneSafe();
   renderZoneOverlays();
   requestRender(600);
 }
 
-/** Delete the currently selected custom Zoning Plan and return to Base Plan. */
 async function deleteActiveZoningPlan() {
   const cur = zpState.plans.find((p) => p.id === zpState.activePlanId);
   if (!cur || cur.isBase) {
-    setStatus('Base Plan cannot be deleted. Use Reset Base to restore original blocks.');
+    setStatus('Baz Plan silinemez. Orijinal adalara dönmek için "Baz Plana Dön" düğmesini kullanın.');
     return;
   }
   const removedName = cur.name;
   zpState.plans = zpState.plans.filter((p) => p.id !== cur.id);
   zpState.activePlanId = '';
+  persistPlansToStorage();
   await switchZoningPlan(zpState.plans[0].id);
-  setStatus(`Deleted "${removedName}" and returned to Base Plan.`);
+  setStatus(`"${removedName}" silindi ve Baz Plana dönüldü.`);
 }
 
 function pushZpUndo() {
@@ -305,7 +524,7 @@ function pushZpUndo() {
 
 async function undoZp() {
   if (!zpState.undoStack.length || !state.layerDataCache) {
-    setStatus('Nothing to undo in Zoning Plan.');
+    setStatus('Geri alınacak imar planı işlemi yok.');
     return;
   }
   const snap = zpState.undoStack.pop();
@@ -321,7 +540,7 @@ async function undoZp() {
   saveActivePlanSnapshot();
   renderZoneOverlays();
   syncUi();
-  setStatus('Undid last Zoning Plan action.');
+  setStatus('Son imar planı işlemi geri alındı.');
   await rebuildSceneSafe();
   renderZoneOverlays();
   requestRender(600);
@@ -334,8 +553,8 @@ function disposeGroup(group) {
       if (obj.element?.parentNode) obj.element.parentNode.removeChild(obj.element);
       if (obj.geometry) obj.geometry.dispose();
       if (obj.material) {
-        if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
-        else obj.material.dispose();
+        if (Array.isArray(obj.material)) obj.material.forEach((m) => { if (m.map !== _hatchTextureCache) m.map?.dispose?.(); m.dispose(); });
+        else { if (obj.material.map !== _hatchTextureCache) obj.material.map?.dispose?.(); obj.material.dispose(); }
       }
     });
   }
@@ -357,7 +576,7 @@ function setHud(text, visible = true, actions = null) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'cad-hud-btn finish';
-    btn.textContent = actions.finishLabel || 'Finish Zone (Enter)';
+    btn.textContent = actions.finishLabel || 'Adayı Tamamla (Enter)';
     btn.addEventListener('click', (e) => { e.stopPropagation(); actions.onFinish(); });
     hudEl.appendChild(btn);
   }
@@ -365,7 +584,7 @@ function setHud(text, visible = true, actions = null) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'cad-hud-btn cancel';
-    btn.textContent = 'Cancel (Esc)';
+    btn.textContent = 'İptal (Esc)';
     btn.addEventListener('click', (e) => { e.stopPropagation(); actions.onCancel(); });
     hudEl.appendChild(btn);
   }
@@ -418,11 +637,8 @@ function raycastZoneHandle(clientX, clientY) {
   return hits[0].object?.userData || null;
 }
 
-/**
- * Build a subdivided terrain-conforming pad mesh draped cleanly at LAYER.parcel
- * (strictly above terrain/islands and strictly below LAYER.road asphalt!).
- */
-function buildDrapedZonePad(ring, colorHex, opacity = 0.42, yOffset = 0) {
+/** Build a terrain-conforming pad mesh draped cleanly on the urban block surface. */
+function buildDrapedZonePad(ring, colorHex, opacity = 0.42, yOffset = 0, useHatch = false) {
   if (!ring || ring.length < 3) return null;
   const shape = new THREE.Shape();
   shape.moveTo(ring[0][0], -ring[0][1]);
@@ -438,27 +654,38 @@ function buildDrapedZonePad(ring, colorHex, opacity = 0.42, yOffset = 0) {
   for (let i = 0; i < pos.count; i++) {
     const vx = pos.getX(i);
     const vz = pos.getZ(i);
-    pos.setY(i, terrainLocalYAt(vx, vz) + LAYER.parcel + 0.14 + yOffset);
+    pos.setY(i, terrainLocalYAt(vx, vz) + LAYER.parcel + 0.16 + yOffset);
   }
   pos.needsUpdate = true;
   geo.computeVertexNormals();
 
-  const mat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(colorHex),
-    transparent: true,
-    opacity,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -3,
-    polygonOffsetUnits: -3
-  });
+  const mat = useHatch
+    ? new THREE.MeshBasicMaterial({
+      map: getViolationHatchTexture(),
+      transparent: true,
+      opacity: 0.78,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4
+    })
+    : new THREE.MeshBasicMaterial({
+      color: new THREE.Color(colorHex),
+      transparent: true,
+      opacity,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3
+    });
   const mesh = new THREE.Mesh(geo, mat);
-  mesh.renderOrder = 32;
+  mesh.renderOrder = useHatch ? 35 : 32;
   return mesh;
 }
 
-/** Build a terrain-conforming polyline loop (solid or dashed) for block border / setback line. */
+/** Build a terrain-conforming polyline loop (solid or dashed) for block border / setback / violating building contour. */
 function buildDrapedLoopLine(ring, colorHex, yLift = 0.22, dashed = false, depthTest = true) {
   if (!ring || ring.length < 3) return null;
   const pts = [];
@@ -478,43 +705,250 @@ function buildDrapedLoopLine(ring, colorHex, yLift = 0.22, dashed = false, depth
   pts.push(pts[0].clone());
   const geo = new THREE.BufferGeometry().setFromPoints(pts);
   const mat = dashed
-    ? new THREE.LineDashedMaterial({ color: colorHex, dashSize: 2.2, gapSize: 1.5, transparent: true, opacity: 0.85, depthTest })
-    : new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: depthTest ? 0.85 : 0.96, depthTest });
+    ? new THREE.LineDashedMaterial({ color: colorHex, dashSize: 2.2, gapSize: 1.5, transparent: true, opacity: 0.9, depthTest })
+    : new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: depthTest ? 0.9 : 0.98, depthTest });
   const line = new THREE.Line(geo, mat);
   if (dashed) line.computeLineDistances();
-  line.renderOrder = depthTest ? 38 : (dashed ? 185 : 190);
+  line.renderOrder = depthTest ? 40 : (dashed ? 185 : 192);
   return line;
 }
 
-/** Refresh 3D Urban Block overlays, setback envelopes, floating stamps, and corner handles. */
+/**
+ * Item 11: Screen-space collision culling for Polylabel stamps!
+ * Projects every block's polylabel into 2D viewport pixels, prioritizes selected > non-compliant > diff > area,
+ * and hides any lower-priority stamp that would collide with an already-placed stamp. Zero overlaps!
+ */
+export function updateVisibleZoneStamps() {
+  if (!zpState.stampEntries.length || !zoningOverlayGroup.visible) return;
+  if (zpState.splitCompareActive) {
+    for (const entry of zpState.stampEntries) {
+      if (entry.labelObj) entry.labelObj.visible = false;
+      if (entry.el) entry.el.style.display = 'none';
+    }
+    return;
+  }
+  const rect = renderer.domElement.getBoundingClientRect();
+  const w = rect.width || window.innerWidth;
+  const h = rect.height || window.innerHeight;
+  const leftGuard = state.leftPanelOffsetPx ? state.leftPanelOffsetPx + 12 : 68;
+  const placed = [];
+
+  for (const entry of zpState.stampEntries) {
+    const el = entry.el;
+    const obj = entry.labelObj;
+    if (!el) continue;
+    _projVec.copy(entry.worldPos).project(camera);
+    if (_projVec.z < -1 || _projVec.z > 1) {
+      if (obj) obj.visible = false;
+      el.style.display = 'none';
+      continue;
+    }
+    const sx = (_projVec.x * 0.5 + 0.5) * w;
+    const sy = (-_projVec.y * 0.5 + 0.5) * h;
+
+    if (sx < leftGuard || sx > w - 30 || sy < 62 || sy > h - 68) {
+      if (obj) obj.visible = false;
+      el.style.display = 'none';
+      continue;
+    }
+    const rectElW = el.offsetWidth || (entry.compact ? 128 : 220);
+    const rectElH = el.offsetHeight || (entry.compact ? 30 : 36);
+    const halfW = Math.max(entry.compact ? 64 : 108, rectElW * 0.5) + 8;
+    const halfH = Math.max(entry.compact ? 16 : 20, rectElH * 0.5) + 6;
+    const box = { x0: sx - halfW, x1: sx + halfW, y0: sy - halfH, y1: sy + halfH };
+    let collides = false;
+    for (const p of placed) {
+      if (box.x0 < p.x1 && box.x1 > p.x0 && box.y0 < p.y1 && box.y1 > p.y0) {
+        collides = true;
+        break;
+      }
+    }
+    if (collides) {
+      if (obj) obj.visible = false;
+      el.style.display = 'none';
+    } else {
+      if (obj) obj.visible = true;
+      el.style.display = '';
+      placed.push(box);
+    }
+  }
+}
+
+/** B2: Galata Kulesi siluet koruma konilerini (Karaköy Rıhtımı & Şişhane) yeniden değerlendirir. */
+function recomputeSilhouetteReport(isPlan2D = false) {
+  const db = state.layerDataCache;
+  const report = evaluateSilhouetteCorridors({
+    zones: zpState.zones,
+    results: zpState.results,
+    buildingsFc: db?.buildingsFc || null,
+    toLocal: metersToLocal,
+    terrainYFn: terrainLocalYAt
+  });
+  zpState.silhouetteReport = report;
+  state.silhouetteReport = report;
+
+  const shouldShow = zoningOverlayGroup.visible && (zpState.showSilhouetteCones || report.violationCount > 0);
+  silhouetteOverlayGroup.visible = shouldShow;
+  if (shouldShow) {
+    buildSilhouetteOverlayGroup({
+      group: silhouetteOverlayGroup,
+      report,
+      zones: zpState.zones,
+      terrainYFn: terrainLocalYAt,
+      showCones: zpState.showSilhouetteCones,
+      plan2D: isPlan2D
+    });
+  } else {
+    disposeGroup(silhouetteOverlayGroup);
+  }
+  return report;
+}
+
+/** B3: Yan Yana karşılaştırmanın sol paneli için Baz Plan (Mevcut Kentsel Adalar) katmanını çizer. */
+function renderBaseCompareGroup(isPlan2D, isSchematic) {
+  disposeGroup(baseCompareGroup);
+  if (!zpState.splitCompareActive || !zpState.baseSnapshot?.zones?.length) {
+    baseCompareGroup.visible = false;
+    return;
+  }
+  const baseZones = zpState.baseSnapshot.zones;
+  for (const zone of baseZones) {
+    const cls = ZONING_CLASSES[zone.code] || ZONING_CLASSES.R2;
+    const isSel = zone.id === zpState.selectedZoneId;
+    const padOpacity = isPlan2D ? (isSel ? 0.90 : 0.80) : (isSchematic ? (isSel ? 0.70 : 0.50) : (isSel ? 0.50 : 0.34));
+    const pad = buildDrapedZonePad(zone.ring, cls.padColor || cls.color, padOpacity, isSel ? 0.05 : 0.0, false);
+    if (pad) baseCompareGroup.add(pad);
+
+    const borderColor = isSel ? 0x0284c7 : (isPlan2D || isSchematic ? 0x1e293b : cls.color);
+    const border = buildDrapedLoopLine(zone.ring, borderColor, isSel ? 0.32 : 0.20, false, !isSel);
+    if (border) {
+      border.renderOrder = isSel ? 195 : (isPlan2D ? 36 : 40);
+      baseCompareGroup.add(border);
+    }
+  }
+  baseCompareGroup.visible = false; // renderZoningSplitView() sol paneli çizerken açar
+}
+
+/** B3: Bölünmüş görünüm ayırıcı çizgisini açık sol panelin sağındaki kullanılabilir alana hizalar. */
+function positionSplitDivider() {
+  const divider = document.getElementById('zp-split-divider');
+  if (!divider) return;
+  if (!zpState.splitCompareActive) {
+    divider.classList.add('hidden');
+    return;
+  }
+  const w = Math.max(1, window.innerWidth);
+  const leftOffset = Math.max(0, Math.min(Math.round(w * 0.45), Math.round(state.leftPanelOffsetPx || 0)));
+  const availW = Math.max(80, w - leftOffset);
+  const frac = Math.max(0.25, Math.min(0.75, zpState.splitFraction));
+  const splitX = Math.round(leftOffset + availW * frac);
+  divider.style.left = `${splitX}px`;
+  divider.classList.remove('hidden');
+
+  const activePlan = zpState.plans.find((p) => p.id === zpState.activePlanId);
+  const leftLbl = document.getElementById('zp-split-label-left');
+  const rightLbl = document.getElementById('zp-split-label-right');
+  if (leftLbl) leftLbl.textContent = 'BAZ PLAN (MEVCUT)';
+  if (rightLbl) rightLbl.textContent = (activePlan?.name || 'ÖNERİ PLAN').toUpperCase();
+}
+
+/** B3: Alt özet tablosunu Fark Görünümü ile birebir aynı hesaplamadan doldurur. */
+function updateSplitSummaryBar() {
+  const bar = document.getElementById('zp-split-summary');
+  if (!bar) return;
+  if (!zpState.splitCompareActive || !zpState.baseSnapshot) {
+    bar.classList.add('hidden');
+    bar.innerHTML = '';
+    return;
+  }
+  const diff = computePlanDiff(zpState.baseSnapshot.zones, zpState.baseResults, zpState.zones, zpState.results);
+  const items = zpState.zones.map((z) => ({ zone: z, metrics: zpState.results.get(z.id)?.metrics }));
+  const summary = computeZoningPlanSummary(items);
+  const silCount = zpState.silhouetteReport?.violationCount || 0;
+  const activePlan = zpState.plans.find((p) => p.id === zpState.activePlanId);
+  const sign = (n) => (n > 0 ? `+${fmtTr(n)}` : fmtTr(n));
+  const signF = (n) => (n > 0 ? `+${n.toFixed(2)}` : n.toFixed(2));
+  const leftOffset = Math.max(0, Math.round(state.leftPanelOffsetPx || 0));
+
+  bar.style.left = `${leftOffset + 12}px`;
+  bar.classList.remove('hidden');
+  bar.innerHTML =
+    `<div class="zp-split-sum-head">` +
+    `<strong>Yan Yana Plan Karşılaştırması</strong>` +
+    `<span>Baz Plan ⇄ ${activePlan?.name || 'Öneri Plan'} (${diff.changedCount} değişen ada)</span>` +
+    `</div>` +
+    `<div class="zp-split-sum-grid">` +
+    `<div><span>Δ İnşaat Alanı</span><b class="${diff.deltaGfaM2 >= 0 ? 'pos' : 'neg'}">${sign(diff.deltaGfaM2)} m²</b></div>` +
+    `<div><span>Δ Nüfus</span><b class="${diff.deltaPopulation >= 0 ? 'pos' : 'neg'}">${sign(diff.deltaPopulation)} kişi</b></div>` +
+    `<div><span>Δ Konut</span><b class="${diff.deltaDwellings >= 0 ? 'pos' : 'neg'}">${sign(diff.deltaDwellings)}</b></div>` +
+    `<div><span>Δ Yeşil / Kişi</span><b class="${diff.deltaGreenPerCapitaM2 >= 0 ? 'pos' : 'neg'}">${signF(diff.deltaGreenPerCapitaM2)} m²/kişi</b></div>` +
+    `<div><span>Aykırı Ada / Bina</span><b class="${summary.nonCompliantBlockCount > 0 ? 'neg' : 'pos'}">${summary.nonCompliantBlockCount} ada · ${summary.nonCompliantBuildingCount} bina</b></div>` +
+    `<div><span>Siluet İhlali</span><b class="${silCount > 0 ? 'neg' : 'pos'}">${silCount} ada</b></div>` +
+    `</div>`;
+}
+
+/** B3: Senkron kameralı yan yana karşılaştırma modunu açar/kapatır. */
+function setSplitCompareActive(active) {
+  const next = Boolean(active && zpState.baseSnapshot);
+  zpState.splitCompareActive = next;
+  if (next) {
+    zpState.diffViewActive = false;
+    state.zoningSplit = {
+      active: true,
+      fraction: zpState.splitFraction,
+      baseGroup: baseCompareGroup,
+      proposedGroup: zoningOverlayGroup,
+      silhouetteGroup: silhouetteOverlayGroup
+    };
+  } else {
+    state.zoningSplit = { active: false, fraction: zpState.splitFraction, baseGroup: null, proposedGroup: null, silhouetteGroup: null };
+    baseCompareGroup.visible = false;
+    disposeGroup(baseCompareGroup);
+  }
+  renderZoneOverlays();
+  syncUi();
+  positionSplitDivider();
+  updateSplitSummaryBar();
+  requestRender(600);
+}
+
+/** Refresh 3D/2D Urban Block overlays, compliance hatches, red building contours, stamps, and corner handles. */
 function renderZoneOverlays() {
   disposeGroup(zonePadsGroup);
+  disposeGroup(zoneViolationsGroup);
   disposeGroup(zoneStampsGroup);
   disposeGroup(zoneHandlesGroup);
+  zpState.stampEntries = [];
 
-  const visible = zpState.open || settings.zoningPlanView || (zpState.showOverlayAlways && zpState.zones.length > 0);
+  const visible = zpState.open || settings.zoningPlanView || settings.plan2DMode || (zpState.showOverlayAlways && zpState.zones.length > 0);
   zoningOverlayGroup.visible = visible;
-  if (!visible) return;
+  if (!visible) {
+    silhouetteOverlayGroup.visible = false;
+    baseCompareGroup.visible = false;
+    return;
+  }
 
   const isSchematic = Boolean(settings.zoningPlanView);
+  const isPlan2D = Boolean(settings.plan2DMode || zpState.isPlan2D);
   const showStamps = Boolean(settings.zoningShowStamps);
-  const denseCity = zpState.zones.length > 18;
 
-  // In dense city schematic mode, show stamps on top 5 well-spaced large blocks + selected/modified/custom
-  let topLargeIds = null;
-  if (denseCity && isSchematic && showStamps) {
-    const sorted = [...zpState.zones].sort(
-      (a, b) => (zpState.results.get(b.id)?.metrics?.grossAreaM2 || 0) - (zpState.results.get(a.id)?.metrics?.grossAreaM2 || 0)
-    );
-    const picked = [];
-    for (const z of sorted) {
-      if (picked.length >= 5) break;
-      const [cx, cz] = ringCentroid(z.ring);
-      if (picked.some((p) => Math.hypot(p.cx - cx, p.cz - cz) < 110)) continue;
-      picked.push({ id: z.id, cx, cz });
-    }
-    topLargeIds = new Set(picked.map((p) => p.id));
+  // B2: Galata Kulesi siluet koruma denetimini canlı güncelle
+  recomputeSilhouetteReport(isPlan2D);
+  // B3: Yan yana mod açıksa sol Baz Plan katmanını senkronize et
+  if (zpState.splitCompareActive) {
+    renderBaseCompareGroup(isPlan2D, isSchematic);
+    positionSplitDivider();
+    updateSplitSummaryBar();
   }
+
+  // Compute plan diff when Diff View is active (Item 10)
+  const diffInfo = zpState.diffViewActive && zpState.baseSnapshot
+    ? computePlanDiff(zpState.baseSnapshot.zones, zpState.baseResults, zpState.zones, zpState.results)
+    : null;
+
+  const db = state.layerDataCache;
+  const bldFeats = db?.buildingsFc?.features || [];
+  const stampCandidates = [];
 
   for (const zone of zpState.zones) {
     const cls = ZONING_CLASSES[zone.code] || ZONING_CLASSES.R2;
@@ -522,27 +956,68 @@ function renderZoneOverlays() {
     const isCustomOrRedev = !isPreservedExistingBlock(zone);
     const isRezoned = zone.origin === 'existing' && zone.originalCode && zone.code !== zone.originalCode;
     const solved = zpState.results.get(zone.id);
+    const m = solved?.metrics;
+    const isNonCompliant = Boolean(m && m.isCompliant === false);
+    const diffEntry = diffInfo?.changedBlocks?.get(zone.id) || null;
 
-    // Subtle translucent pads in Realistic 3D mode so real facades & streets remain crisp; vivid pads in Schematic mode
-    const padOpacity = isSchematic
-      ? (isSel ? 0.66 : (isCustomOrRedev || isRezoned ? 0.54 : 0.40))
-      : (isSel ? 0.44 : (isCustomOrRedev || isRezoned ? 0.30 : 0.16));
+    // Item 6: In 2D 1/1000 plan view, urban block surface is vibrantly filled with official Turkish Yönetmelik color!
+    let padOpacity;
+    if (zpState.diffViewActive && diffInfo) {
+      padOpacity = diffEntry ? (isSel ? 0.88 : 0.78) : 0.14;
+    } else if (isPlan2D) {
+      padOpacity = isSel ? 0.90 : 0.80;
+    } else if (isSchematic) {
+      padOpacity = isSel ? 0.70 : (isCustomOrRedev || isRezoned ? 0.56 : 0.44);
+    } else {
+      padOpacity = isSel ? 0.46 : (isNonCompliant ? 0.36 : (isCustomOrRedev || isRezoned ? 0.32 : 0.18));
+    }
 
-    const pad = buildDrapedZonePad(zone.ring, cls.padColor || cls.color, padOpacity, isSel ? 0.05 : 0.0);
+    const padColor = zpState.diffViewActive && !diffEntry ? '#cbd5e1' : (cls.padColor || cls.color);
+    const pad = buildDrapedZonePad(zone.ring, padColor, padOpacity, isSel ? 0.05 : 0.0, false);
     if (pad) zonePadsGroup.add(pad);
 
-    const borderColor = isSel ? 0x0284c7 : (isSchematic ? 0x0f172a : cls.color);
-    // Keep depthTest: true on unselected blocks so outlines hug the ground & streets instead of X-raying across 3D roofs!
-    const border = buildDrapedLoopLine(zone.ring, borderColor, isSel ? 0.36 : 0.22, false, !isSel);
-    if (border) zonePadsGroup.add(border);
+    // Item 8: Non-compliant block diagonal red hatch + crimson border + red violating building contours!
+    if (isNonCompliant) {
+      const hatch = buildDrapedZonePad(zone.ring, '#dc2626', isPlan2D ? 0.85 : 0.75, isPlan2D ? 0.36 : 0.09, true);
+      if (hatch) {
+        hatch.renderOrder = 62;
+        zoneViolationsGroup.add(hatch);
+      }
 
-    // Setback dashed envelope only for selected or parametric blocks
-    if ((isSel || isCustomOrRedev) && solved?.setbackRing && solved.setbackRing.length >= 3 && zone.code !== 'G1') {
-      const sbLine = buildDrapedLoopLine(solved.setbackRing, isSel ? 0xffffff : 0x334155, 0.26, true, !isSel);
+      const violBlds = m.nonCompliantBuildingIndices || m.violatingBuildingIndices || [];
+      for (const bi of violBlds) {
+        const bf = bldFeats[bi];
+        if (!bf?.geometry) continue;
+        const raw = bf.geometry.type === 'Polygon'
+          ? bf.geometry.coordinates?.[0]
+          : bf.geometry.type === 'MultiPolygon'
+            ? bf.geometry.coordinates?.[0]?.[0]
+            : null;
+        if (!raw || raw.length < 3) continue;
+        const bRing = raw.map((c) => metersToLocal(c[0], c[1]));
+        const bLine = buildDrapedLoopLine(bRing, 0xdc2626, isPlan2D ? 0.52 : 0.42, false, false);
+        if (bLine) {
+          bLine.renderOrder = 66;
+          zoneViolationsGroup.add(bLine);
+        }
+      }
+    }
+
+    const borderColor = isSel
+      ? 0x0284c7
+      : (diffEntry ? 0xd97706 : (isNonCompliant ? 0xdc2626 : (isPlan2D || isSchematic ? 0x1e293b : cls.color)));
+    const border = buildDrapedLoopLine(zone.ring, borderColor, isSel ? 0.32 : (isNonCompliant || diffEntry ? 0.28 : 0.20), false, !(isSel || isNonCompliant || diffEntry));
+    if (border) {
+      // Keep regular 2D block borders below pure-white roads (renderOrder 44) so zero dots/lines bleed onto roads (A5)
+      border.renderOrder = isSel ? 195 : (isNonCompliant || diffEntry ? 190 : (isPlan2D ? 36 : 40));
+      zonePadsGroup.add(border);
+    }
+
+    if ((isSel || isCustomOrRedev) && solved?.setbackRing && solved.setbackRing.length >= 3 && zone.code !== 'G1' && zone.code !== 'G2') {
+      const sbLine = buildDrapedLoopLine(solved.setbackRing, isSel ? 0xffffff : 0x334155, 0.28, true, !isSel);
       if (sbLine) zonePadsGroup.add(sbLine);
     }
 
-    // Live interactive corner drag handles on selected parametric/custom block (or any selected block)
     if (isSel && zpState.open && zpState.tool === 'select' && (!isPreservedExistingBlock(zone) || zone.ring.length <= 16)) {
       for (let vi = 0; vi < zone.ring.length; vi++) {
         const [vx, vz] = zone.ring[vi];
@@ -558,29 +1033,51 @@ function renderZoneOverlays() {
       }
     }
 
-    const shouldShowStamp = showStamps && solved?.metrics && (
-      !denseCity || isSel || isCustomOrRedev || isRezoned || (topLargeIds && topLargeIds.has(zone.id))
-    );
-    if (shouldShowStamp) {
-      const [cx, cz] = ringCentroid(zone.ring);
-      const baseY = terrainLocalYAt(cx, cz) + LAYER.content;
-      const floorH = Number(settings.floorHeight) || 3.2;
-      const topLift = Math.max(3.5, (solved.metrics.avgFloors || 1) * floorH + 3.2);
-
-      const div = document.createElement('div');
-      div.className = `zp-stamp${isSel ? ' is-selected' : ''}`;
-      div.style.borderColor = cls.color;
-      const taksShow = isPreservedExistingBlock(zone) ? solved.metrics.actualTaks : zone.taks;
-      const kaksShow = isPreservedExistingBlock(zone) ? solved.metrics.actualKaks : zone.kaks;
-      div.innerHTML =
-        `<span class="zp-stamp-code" style="background:${cls.color}">${zone.id} · ${cls.code}</span>` +
-        `<span class="zp-stamp-meta">T:${taksShow.toFixed(2)} · K:${kaksShow.toFixed(2)} · ${solved.metrics.derivedFloors}F</span>`;
-
-      const labelObj = new CSS2DObject(div);
-      labelObj.position.set(cx, baseY + topLift, cz);
-      zoneStampsGroup.add(labelObj);
+    // Item 6, 11 & A3: Collect candidate Polylabel stamps with ONE unified full format + ONE unified compact format
+    if (showStamps && m) {
+      const pl = zone.polylabel || computePolylabel(zone.ring, 0.8);
+      zone.polylabel = pl;
+      const areaM2 = m.grossAreaM2 || ringArea(zone.ring);
+      const compact = areaM2 < 1050 && !isSel && !isNonCompliant && !zone.isProtectedHeritage;
+      const priority = (isSel ? 1e9 : 0) + (zone.isProtectedHeritage ? 8e7 : 0) + (isNonCompliant ? 5e7 : 0) + (diffEntry ? 2e7 : 0) + (isRezoned || isCustomOrRedev ? 1e7 : 0) + areaM2;
+      stampCandidates.push({ zone, cls, m, pl, compact, isSel, isNonCompliant, diffEntry, priority });
     }
   }
+
+  // Sort stamps highest priority first so collision culling keeps most important blocks visible
+  stampCandidates.sort((a, b) => b.priority - a.priority);
+  const floorH = Number(settings.floorHeight) || 3.2;
+
+  for (const cand of stampCandidates) {
+    const { zone, cls, m, pl, compact, isSel, isNonCompliant, diffEntry } = cand;
+    const [px, pz] = pl;
+    const baseY = terrainLocalYAt(px, pz) + LAYER.content;
+    const topLift = isPlan2D ? 1.8 : Math.max(3.5, (m.avgFloors || 1) * floorH + 2.8);
+
+    const div = document.createElement('div');
+    div.className = `zp-stamp${isSel ? ' is-selected' : ''}${isNonCompliant ? ' is-violation' : ''}${diffEntry ? ' is-diff' : ''}${compact ? ' is-compact' : ''}`;
+    div.style.borderColor = isNonCompliant ? '#dc2626' : (diffEntry ? '#d97706' : cls.color);
+
+    const planNote = formatBlockPlanNote(zone, compact);
+    const warnIcon = isNonCompliant ? '⚠ ' : '';
+    if (compact) {
+      div.innerHTML =
+        `<span class="zp-stamp-code" style="background:${isNonCompliant ? '#dc2626' : cls.color}">${warnIcon}${zone.id} · ${cls.planLabel}</span>` +
+        `<span class="zp-stamp-meta">${planNote}</span>`;
+    } else {
+      div.innerHTML =
+        `<span class="zp-stamp-code" style="background:${isNonCompliant ? '#dc2626' : cls.color}">${warnIcon}${zone.id} · ${cls.short}</span>` +
+        `<span class="zp-stamp-meta">${planNote}</span>`;
+    }
+
+    const worldPos = new THREE.Vector3(px, baseY + topLift, pz);
+    const labelObj = new CSS2DObject(div);
+    labelObj.position.copy(worldPos);
+    zoneStampsGroup.add(labelObj);
+    zpState.stampEntries.push({ id: zone.id, el: div, labelObj, worldPos, compact, priority: cand.priority });
+  }
+
+  updateVisibleZoneStamps();
   requestRender();
 }
 
@@ -616,11 +1113,11 @@ function renderDraftPreview() {
 
   const area = pts.length >= 3 ? Math.round(ringArea(pts)) : 0;
   const actions = zpState.draftPoints.length >= 3 ? {
-    finishLabel: `Create ${cls.code} Zone (${area} m²)`,
+    finishLabel: `${cls.short} Adası Oluştur (${fmtTr(area)} m²)`,
     onFinish: () => commitDraftZone(),
     onCancel: () => cancelDraft()
   } : { onCancel: () => cancelDraft() };
-  setHud(`Draw ${cls.code} (${cls.short}) Zoning Block · ${zpState.draftPoints.length} pts · ${area} m²`, true, actions);
+  setHud(`Ada Çiz (${cls.short} · ${cls.code}) · ${zpState.draftPoints.length} köşe · ${fmtTr(area)} m²`, true, actions);
   requestRender();
 }
 
@@ -629,17 +1126,13 @@ function cancelDraft() {
   disposeGroup(zoneDraftGroup);
   if (zpState.tool === 'draw') {
     const cls = ZONING_CLASSES[zpState.activeCode] || ZONING_CLASSES.R2;
-    setHud(`Draw ${cls.code} (${cls.short}) Zoning Block: Click 3+ corners on terrain · Double-click or Enter to finish`, true);
+    setHud(`Ada Çiz (${cls.short}): Arazide 3+ köşe tıklayın · Çift tık veya Enter ile tamamlayın`, true);
   } else {
     setHud('', false);
   }
   requestRender();
 }
 
-/**
- * Solve parametric zones into buildingsFc & treesFc, while keeping 'preserve' existing Urban Blocks
- * 100% untouched (updating only their metrics and block function properties).
- */
 function solveZonesIntoSceneData(zoneIds = null) {
   const db = state.layerDataCache;
   if (!db) return;
@@ -654,7 +1147,6 @@ function solveZonesIntoSceneData(zoneIds = null) {
   const preservedZones = targetZones.filter((z) => isPreservedExistingBlock(z));
   const parametricIdSet = new Set(parametricZones.map((z) => z.id));
 
-  // Only remove/regenerate buildings inside PARAMETRIC zones — never touch preserved historic blocks!
   if (parametricZones.length) {
     db.buildingsFc.features = db.buildingsFc.features.filter((f) => {
       const zid = f.properties?.zoning_zone_id;
@@ -694,6 +1186,9 @@ function solveZonesIntoSceneData(zoneIds = null) {
   }
 
   syncUrbanBlocksFeatureCollection();
+  const items = zpState.zones.map((z) => ({ zone: z, metrics: zpState.results.get(z.id)?.metrics }));
+  state.zoningPlanSummary = computeZoningPlanSummary(items);
+  updateDashboard(db);
   saveActivePlanSnapshot();
 }
 
@@ -708,28 +1203,45 @@ async function applySolvedZonesAndRebuild(zoneIds = null, statusMsg = '') {
   requestRender(800);
 }
 
-/** Non-destructively re-zone an existing Urban Block's function (preserving every building). */
+/** Non-destructively re-zone an existing Urban Block's function & plan targets (triggers compliance check!). */
 async function applyExistingBlockFunctionChange(zone, newCode) {
   const db = state.layerDataCache;
   if (!db || !zone) return;
   const cls = ZONING_CLASSES[newCode] || ZONING_CLASSES.R2;
   pushZpUndo();
   zone.code = cls.code;
-  zone.name = `${cls.code} · ${cls.short}`;
+  zone.name = `${zone.id} · ${cls.short}`;
+  // Update Plan decisions to the newly selected Turkish Yönetmelik class defaults so compliance catches violations (e.g. UB8 -> G1 Park!)
+  zone.taks = cls.defaultTaks;
+  zone.kaks = cls.defaultKaks;
+  zone.maxFloors = cls.defaultMaxFloors;
+  zone.hmax = cls.defaultHmax;
+  zone.frontSetback = cls.frontSetback;
+  zone.sideSetback = cls.sideSetback;
+  zone.rearSetback = cls.rearSetback;
+  zone.order = cls.order;
+
   const updated = rezoneExistingBlockBuildings(zone, db.buildingsFc, metersToLocal);
   const floorH = Number(settings.floorHeight) || 3.2;
-  zpState.results.set(zone.id, computeExistingBlockMetrics(zone, db.buildingsFc, metersToLocal, floorH));
+  const solved = computeExistingBlockMetrics(zone, db.buildingsFc, metersToLocal, floorH);
+  zpState.results.set(zone.id, solved);
   syncUrbanBlocksFeatureCollection();
+  const items = zpState.zones.map((z) => ({ zone: z, metrics: zpState.results.get(z.id)?.metrics }));
+  state.zoningPlanSummary = computeZoningPlanSummary(items);
+  updateDashboard(db);
   saveActivePlanSnapshot();
   renderZoneOverlays();
   syncUi();
-  setStatus(`Updated ${zone.id} function to ${cls.code} (${cls.short}) across ${updated} preserved buildings.`);
+
+  const warnMsg = solved.metrics?.isCompliant === false
+    ? ` ⚠ PLANA AYKIRI: ${solved.metrics.violations[0]}`
+    : '';
+  setStatus(`${zone.id} fonksiyonu ${cls.short} (${cls.code}) olarak güncellendi (${updated} bina).${warnMsg}`);
   await rebuildSceneSafe();
   renderZoneOverlays();
   requestRender(600);
 }
 
-/** Toggle an existing Urban Block between Function Only (Preserve) and Parametric Redevelopment (TAKS/KAKS). */
 async function setExistingBlockMode(zone, targetMode) {
   const db = state.layerDataCache;
   if (!db || !zone || zone.origin !== 'existing') return;
@@ -740,7 +1252,6 @@ async function setExistingBlockMode(zone, targetMode) {
   const cls = ZONING_CLASSES[zone.code] || ZONING_CLASSES.R2;
 
   if (next === 'parametric') {
-    // Back up original existing buildings belonging to this Urban Block so user can revert anytime!
     const origBlds = [];
     const feats = db.buildingsFc?.features || [];
     const indexSet = Array.isArray(zone.buildingIndices) ? new Set(zone.buildingIndices) : null;
@@ -759,10 +1270,9 @@ async function setExistingBlockMode(zone, targetMode) {
     zone.maxFloors = zone.maxFloors || cls.defaultMaxFloors;
     await applySolvedZonesAndRebuild(
       [zone.id],
-      `Switched ${zone.id} to TAKS / KAKS Redevelopment (${origBlds.length} original buildings safely backed up).`
+      `${zone.id} için TAKS/KAKS yeniden yapılandırma etkinleştirildi (${origBlds.length} mevcut bina yedeklendi).`
     );
   } else {
-    // Remove parametric buildings for this block and restore its original historic buildings with the updated function!
     db.buildingsFc.features = (db.buildingsFc?.features || []).filter(
       (f) => f.properties?.zoning_zone_id !== zone.id
     );
@@ -785,10 +1295,13 @@ async function setExistingBlockMode(zone, targetMode) {
     const floorH = Number(settings.floorHeight) || 3.2;
     zpState.results.set(zone.id, computeExistingBlockMetrics(zone, db.buildingsFc, metersToLocal, floorH));
     syncUrbanBlocksFeatureCollection();
+    const items = zpState.zones.map((z) => ({ zone: z, metrics: zpState.results.get(z.id)?.metrics }));
+    state.zoningPlanSummary = computeZoningPlanSummary(items);
+    updateDashboard(db);
     saveActivePlanSnapshot();
     renderZoneOverlays();
     syncUi();
-    setStatus(`Restored ${zone.id} original buildings with ${cls.code} (${cls.short}) function.`);
+    setStatus(`${zone.id} mevcut binaları ${cls.short} (${cls.code}) kararıyla geri yüklendi.`);
     await rebuildSceneSafe();
     renderZoneOverlays();
     requestRender(600);
@@ -799,35 +1312,46 @@ function scheduleLiveZoneSolve(zoneId) {
   if (zpState.solveTimer) clearTimeout(zpState.solveTimer);
   zpState.solveTimer = setTimeout(() => {
     zpState.solveTimer = null;
-    applySolvedZonesAndRebuild([zoneId]);
-  }, 110);
+    const z = zpState.zones.find((item) => item.id === zoneId);
+    if (!z) return;
+    if (isPreservedExistingBlock(z)) {
+      // Live Plan-vs-Actual compliance recalculation without rebuilding 3D buildings!
+      recomputeResultsForZones([z]);
+      saveActivePlanSnapshot();
+      renderZoneOverlays();
+      syncUi();
+    } else {
+      applySolvedZonesAndRebuild([zoneId]);
+    }
+  }, 90);
 }
 
 async function commitDraftZone() {
   if (zpState.draftPoints.length < 3) return;
   const ring = [...zpState.draftPoints];
   const area = ringArea(ring);
-  if (area < 60) {
-    setStatus('Zoning block area must be at least 60 m².', true);
+  if (area < 200) {
+    setStatus('Yeni imar adası en az 200 m² olmalıdır.', true);
     cancelDraft();
     return;
   }
   pushZpUndo();
   const id = `Z${zpState.nextSeq++}`;
   const zone = createZoningBlock(id, ring, zpState.activeCode, { origin: 'custom', massingMode: 'parametric' });
+  zone.polylabel = computePolylabel(zone.ring, 0.8);
   zpState.zones.unshift(zone);
   zpState.selectedZoneId = zone.id;
   zpState.selectedBuildingIndex = -1;
   zpState.draftPoints = [];
   disposeGroup(zoneDraftGroup);
   setZpTool('select');
-  await applySolvedZonesAndRebuild([zone.id], `Created ${zone.code} zoning block (${Math.round(area)} m² · TAKS ${zone.taks.toFixed(2)} / KAKS ${zone.kaks.toFixed(2)})`);
+  await applySolvedZonesAndRebuild([zone.id], `${zone.id} (${zone.code}) adası oluşturuldu (${fmtTr(area)} m² · TAKS ${zone.taks.toFixed(2)} / E=${zone.kaks.toFixed(2)})`);
 }
 
 async function runAutoZoneRoads() {
   const db = state.layerDataCache;
   if (!db?.roadsFc?.features?.length) {
-    setStatus('Draw roads first in CAD Studio, then click Auto-Zone Roads.', true);
+    setStatus('Önce CAD Stüdyosu ile yol çizin, ardından Yol Kenarı Ada Üret düğmesine basın.', true);
     return;
   }
   const created = autoGenerateZoningBlocksFromRoads({
@@ -838,24 +1362,21 @@ async function runAutoZoneRoads() {
     nextIdStart: zpState.nextSeq
   });
   if (!created.length) {
-    setStatus('All road corridors already have zoning blocks or draw new roads on open terrain.');
+    setStatus('Tüm yol koridorları dolu; açık arazide yeni yol çizebilirsiniz.');
     return;
   }
   pushZpUndo();
   zpState.nextSeq += created.length;
+  for (const z of created) z.polylabel = computePolylabel(z.ring, 0.8);
   zpState.zones.unshift(...created);
   zpState.selectedZoneId = created[0].id;
   zpState.selectedBuildingIndex = -1;
   await applySolvedZonesAndRebuild(
     created.map((z) => z.id),
-    `Auto-zoned ${created.length} new blocks along open road corridors.`
+    `Yol koridorları boyunca ${created.length} yeni imar adası üretildi.`
   );
 }
 
-/**
- * 1-click Sample Zoning District generator on the open Beyoglu highland plateau of the 180 ha DEM.
- * Drops a 7-road boulevard grid + 6 editable zoning blocks (R3, C1, M1, R2, G1, P1) without touching Galata.
- */
 async function runSampleDistrict() {
   const db = state.layerDataCache;
   if (!db) return;
@@ -885,7 +1406,10 @@ async function runSampleDistrict() {
     db.treesFc.features = (db.treesFc?.features || []).filter((f) => !prevSampleIds.has(f.properties?.zoning_zone_id));
   }
 
-  for (const z of district.zones) z.sampleDistrict = true;
+  for (const z of district.zones) {
+    z.sampleDistrict = true;
+    z.polylabel = computePolylabel(z.ring, 0.8);
+  }
   zpState.nextSeq += district.zones.length;
   zpState.zones.unshift(...district.zones);
   zpState.selectedZoneId = district.zones[0]?.id || null;
@@ -901,228 +1425,203 @@ async function runSampleDistrict() {
 
   await applySolvedZonesAndRebuild(
     district.zones.map((z) => z.id),
-    `Generated 6-block TAKS/KAKS Sample District (${district.roads.length} roads) on the highland plateau.`
+    `Kuzey yaylada 6 adalık örnek imar bölgesi (${district.roads.length} yol) üretildi.`
   );
 }
 
-/** Export all active Urban Blocks & Zoning Blocks with TAKS/KAKS metrics as GeoJSON. */
+/** B1: Türkçe alan adlarıyla (ada_no, fonksiyon, taks, emsal, hmax, nizam) standart GeoJSON dışa aktarımı. */
 function exportZoningGeoJson() {
   if (!zpState.zones.length) {
-    setStatus('No Urban Blocks available to export.', true);
+    setStatus('Dışa aktarılacak imar adası yok.', true);
     return;
   }
   const activePlan = zpState.plans.find((p) => p.id === zpState.activePlanId);
-  const features = zpState.zones.map((z) => {
-    const cls = ZONING_CLASSES[z.code] || ZONING_CLASSES.R2;
-    const m = zpState.results.get(z.id)?.metrics;
-    const ringMeters = z.ring.map(([x, zCoord]) => localToMeters(x, zCoord));
-    if (ringMeters.length) ringMeters.push([...ringMeters[0]]);
-    return {
-      type: 'Feature',
-      geometry: { type: 'Polygon', coordinates: [ringMeters] },
-      properties: {
-        id: z.id,
-        plan_name: activePlan?.name || 'Base Plan',
-        origin: z.origin || 'custom',
-        massing_mode: z.massingMode || 'parametric',
-        zoning_code: z.code,
-        zoning_name: cls.name,
-        function: cls.fn,
-        order: z.order,
-        target_taks: z.taks,
-        target_kaks: z.kaks,
-        max_floors: z.maxFloors,
-        front_setback_m: z.frontSetback,
-        side_setback_m: z.sideSetback,
-        gross_area_m2: m?.grossAreaM2 ?? Math.round(ringArea(z.ring)),
-        actual_taks: m?.actualTaks ?? 0,
-        actual_kaks: m?.actualKaks ?? 0,
-        derived_floors: m?.derivedFloors ?? 0,
-        footprint_m2: m?.actualFootprintM2 ?? 0,
-        gfa_m2: m?.actualGfaM2 ?? 0,
-        compliance_status: m?.complianceStatus || 'Compliant'
-      }
-    };
-  });
-  const fc = { type: 'FeatureCollection', name: 'PlanX_Zoning_Plan', features };
+  const fc = buildTurkishZoningGeoJson(zpState.zones, zpState.results, localToMeters, activePlan?.name || 'Baz Plan');
   const blob = new Blob([JSON.stringify(fc, null, 2)], { type: 'application/geo+json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'planx-zoning-plan.geojson';
+  a.download = 'planx-1000-imar-plani.geojson';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  setStatus(`Exported ${features.length} Urban Blocks to planx-zoning-plan.geojson.`);
+  setStatus(`${fc.features.length} kentsel ada Türkçe alan adlarıyla GeoJSON olarak indirildi.`);
 }
 
-/** Export a clean 1/1000 Architectural Presentation Plan Sheet PNG. */
-function exportPlanSheetPng() {
+/** B1: A3 Yatay (2480 × 1754 px) 1/1000 Uygulama İmar Planı Paftası tuvalini oluşturur. */
+function buildCurrentA3SheetCanvas() {
+  const prevSplit = zpState.splitCompareActive;
+  if (prevSplit && state.zoningSplit) state.zoningSplit.active = false;
   renderCleanFrame();
+  if (prevSplit && state.zoningSplit) state.zoningSplit.active = true;
+
   const glCanvas = renderer.domElement;
-  if (!glCanvas || !glCanvas.width || !glCanvas.height) {
-    setStatus('Viewport canvas is not ready for export.', true);
-    return;
-  }
-  const footerH = 104;
-  const out = document.createElement('canvas');
-  out.width = glCanvas.width;
-  out.height = glCanvas.height + footerH;
-  const ctx = out.getContext('2d');
-  if (!ctx) return;
-
-  ctx.fillStyle = '#f8fafc';
-  ctx.fillRect(0, 0, out.width, out.height);
-  ctx.drawImage(glCanvas, 0, 0, glCanvas.width, glCanvas.height);
-
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(1, 1, out.width - 2, out.height - 2);
-
-  const nx = out.width - 42;
-  const ny = 42;
-  ctx.save();
-  ctx.fillStyle = 'rgba(255,255,255,0.92)';
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.arc(nx, ny, 22, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#dc2626';
-  ctx.beginPath();
-  ctx.moveTo(nx, ny - 15);
-  ctx.lineTo(nx + 6, ny + 3);
-  ctx.lineTo(nx, ny - 1);
-  ctx.lineTo(nx - 6, ny + 3);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = '#0f172a';
-  ctx.font = 'bold 10px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('N', nx, ny + 15);
-  ctx.restore();
-
-  const y0 = glCanvas.height;
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, y0, out.width, footerH);
-  ctx.strokeStyle = '#cbd5e1';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(0, y0);
-  ctx.lineTo(out.width, y0);
-  ctx.stroke();
+  if (!glCanvas || !glCanvas.width || !glCanvas.height) return null;
 
   const items = zpState.zones.map((z) => ({ zone: z, metrics: zpState.results.get(z.id)?.metrics }));
-  const s = computeZoningPlanSummary(items);
+  const summary = computeZoningPlanSummary(items);
   const activePlan = zpState.plans.find((p) => p.id === zpState.activePlanId);
+  const planName = activePlan?.name || 'Baz Plan — Mevcut Kentsel Adalar';
+  const silhouetteViolations = zpState.silhouetteReport?.violationCount || 0;
+  const heritageCount = state.heritageStats?.count || 0;
 
-  ctx.fillStyle = '#0f172a';
-  ctx.font = 'bold 16px sans-serif';
-  ctx.fillText(`PLANX 3D CITY  ·  ${(activePlan?.name || 'ZONING PLAN').toUpperCase()}`, 20, y0 + 28);
-  ctx.fillStyle = '#475569';
-  ctx.font = '12px sans-serif';
-  ctx.fillText(
-    `Istanbul Galata–Beyoglu (180 ha DEM)  |  View: ${zpState.isPlan2D ? '2D Plan View' : '3D Massing'}  |  ` +
-    `Urban Blocks: ${s.zoneCount}  ·  Area: ${(s.totalParcelM2 / 10000).toFixed(2)} ha  ·  Avg TAKS: ${s.avgTaks.toFixed(2)}  ·  ` +
-    `Avg KAKS: ${s.avgKaks.toFixed(2)}  ·  GFA: ${s.totalGfaM2.toLocaleString('en-US')} m²`,
-    20, y0 + 50
-  );
+  const leftCropRatio = Math.max(0, (state.leftPanelOffsetPx || 0) / Math.max(1, window.innerWidth));
+  const canvas = renderA3PlanSheetCanvas({
+    mapImage: glCanvas,
+    zones: zpState.zones,
+    results: zpState.results,
+    summary,
+    planName,
+    silhouetteViolations,
+    heritageCount,
+    leftCropRatio
+  });
+  return { canvas, planName };
+}
 
-  let lx = 20;
-  const ly = y0 + 72;
-  ctx.font = 'bold 11px sans-serif';
-  for (const code of ZONING_CODE_ORDER) {
-    const cls = ZONING_CLASSES[code];
-    ctx.fillStyle = cls.color;
-    ctx.fillRect(lx, ly, 14, 14);
-    ctx.strokeStyle = '#1e293b';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(lx, ly, 14, 14);
-    ctx.fillStyle = '#0f172a';
-    const label = `${cls.code} ${cls.short}`;
-    ctx.fillText(label, lx + 19, ly + 11);
-    lx += ctx.measureText(label).width + 34;
-    if (lx > out.width - 120) break;
+function exportPlanSheetPng() {
+  const built = buildCurrentA3SheetCanvas();
+  if (!built) {
+    setStatus('Görüntü alanı pafta çıktısı için hazır değil.', true);
+    return;
   }
-
   const a = document.createElement('a');
-  a.href = out.toDataURL('image/png');
-  a.download = 'planx-1000-zoning-plan.png';
+  a.href = built.canvas.toDataURL('image/png');
+  a.download = 'planx-1000-imar-paftasi-a3.png';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  setStatus('Exported Zoning Plan Sheet PNG (planx-1000-zoning-plan.png).');
+  setStatus('1/1000 İmar Planı Paftası (A3 Yatay PNG) indirildi.');
 }
 
-/** Toggle between 1/1000 top-down 2D Plan View and oblique 3D Massing View. */
-function setPlanCameraMode(is2d) {
-  const next = Boolean(is2d);
-  if (next === zpState.isPlan2D) {
-    syncUi();
+function buildCurrentA3PdfBytes() {
+  const built = buildCurrentA3SheetCanvas();
+  if (!built) return null;
+  const jpegDataUrl = built.canvas.toDataURL('image/jpeg', 0.92);
+  const base64 = jpegDataUrl.split(',')[1] || '';
+  const bin = atob(base64);
+  const jpegBytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) jpegBytes[i] = bin.charCodeAt(i);
+  const pdfBytes = buildSinglePageA3PdfFromJpeg(jpegBytes, built.canvas.width, built.canvas.height);
+  return { pdfBytes, width: built.canvas.width, height: built.canvas.height };
+}
+
+function exportPlanSheetPdf() {
+  const built = buildCurrentA3PdfBytes();
+  if (!built) {
+    setStatus('PDF pafta oluşturulamadı.', true);
     return;
   }
+  const blob = new Blob([built.pdfBytes], { type: 'application/pdf' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'planx-1000-imar-paftasi-a3.pdf';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setStatus(`1/1000 İmar Planı Paftası tek sayfa A3 PDF olarak indirildi (${Math.round(built.pdfBytes.length / 1024)} KB).`);
+}
+
+function openPlanSheetPreview() {
+  const built = buildCurrentA3SheetCanvas();
+  if (!built) {
+    setStatus('Pafta önizlemesi hazırlanamadı.', true);
+    return null;
+  }
+  const dataUrl = built.canvas.toDataURL('image/png');
+  const modal = document.getElementById('zp-sheet-modal');
+  const img = document.getElementById('zp-sheet-preview-img');
+  if (img) img.src = dataUrl;
+  if (modal) modal.classList.remove('hidden');
+  setStatus('A3 Yatay 1/1000 İmar Paftası önizlemesi açıldı.');
+  return { width: built.canvas.width, height: built.canvas.height, bytes: dataUrl.length };
+}
+
+/**
+ * Item 6: Toggle between 1/1000 Uygulama İmar Planı 2D view (colored block surfaces, thin black building contours, white roads)
+ * and 3D oblique massing view!
+ */
+export async function setPlanCameraMode(is2d) {
+  const next = Boolean(is2d);
+  const changed = next !== zpState.isPlan2D || Boolean(settings.plan2DMode) !== next;
   const t = controls.target.clone();
   if (next) {
-    zpState.saved3DCam = { pos: camera.position.clone(), target: t.clone() };
-    const dist = Math.max(240, Math.min(920, camera.position.distanceTo(t) * 1.15));
-    camera.position.set(t.x, t.y + dist, t.z + 0.8);
+    if (!zpState.isPlan2D) {
+      zpState.saved3DCam = { pos: camera.position.clone(), target: t.clone() };
+    }
+    const dist = Math.max(320, Math.min(880, camera.position.distanceTo(t) * 1.15));
+    // North = +Z in local coordinates, so placing camera slightly at -Z keeps North strictly UP on screen!
+    camera.position.set(t.x, t.y + dist, t.z - 0.8);
     controls.target.copy(t);
     controls.update();
     zpState.isPlan2D = true;
-    setStatus('2D Plan View: Top-down zoning camera active.');
+    settings.plan2DMode = true;
+    settings.zoningPlanView = true;
+    setStatus('2B 1/1000 Uygulama İmar Planı: Adalar yönetmelik renginde, binalar ince siyah konturlu, yollar beyaz.');
   } else {
     if (zpState.saved3DCam) {
       camera.position.copy(zpState.saved3DCam.pos);
       controls.target.copy(zpState.saved3DCam.target);
     } else {
-      camera.position.set(t.x + 220, t.y + 210, t.z + 260);
+      camera.position.set(t.x + 220, t.y + 210, t.z - 260);
       controls.target.copy(t);
     }
     controls.update();
     zpState.isPlan2D = false;
-    setStatus('3D Massing View: Oblique architectural camera restored.');
+    settings.plan2DMode = false;
+    setStatus('3B Kütle Görünümü: Perspektif kamera geri yüklendi.');
   }
   syncUi();
-  requestRender(500);
+  if (changed) {
+    await rebuildSceneSafe();
+    renderZoneOverlays();
+  } else {
+    renderZoneOverlays();
+  }
+  requestRender(600);
 }
 
-/** Split the selected Zoning Block into two flush sub-parcels along its longest axis. */
 async function splitSelectedZone() {
   if (!zpState.selectedZoneId || !state.layerDataCache) return;
   const idx = zpState.zones.findIndex((z) => z.id === zpState.selectedZoneId);
   if (idx < 0) return;
   const orig = zpState.zones[idx];
   if (isPreservedExistingBlock(orig)) {
-    setStatus('Switch this existing Urban Block to "Redevelop TAKS" first before subdividing it.');
+    setStatus('Mevcut adayı bölmeden önce "TAKS/KAKS Yenile" moduna geçin.');
     return;
   }
   const halves = splitZoningBlockRing(orig.ring);
   if (!halves) {
-    setStatus('Parcel is too small to split further (minimum 55 m² per sub-parcel).', true);
+    setStatus('Ada bölünmek için çok küçük (alt parsel başına en az 55 m²).', true);
     return;
   }
   pushZpUndo();
   const [ringA, ringB] = halves;
   orig.ring = ringA;
+  orig.polylabel = computePolylabel(orig.ring, 0.8);
   const newId = `Z${zpState.nextSeq++}`;
   const sibling = createZoningBlock(newId, ringB, orig.code, {
     taks: orig.taks,
     kaks: orig.kaks,
     maxFloors: orig.maxFloors,
+    hmax: orig.hmax,
     frontSetback: orig.frontSetback,
     sideSetback: orig.sideSetback,
+    rearSetback: orig.rearSetback,
     order: orig.order,
     roofShape: orig.roofShape,
     origin: 'custom',
     massingMode: 'parametric'
   });
+  sibling.polylabel = computePolylabel(sibling.ring, 0.8);
   zpState.zones.splice(idx + 1, 0, sibling);
   zpState.selectedZoneId = sibling.id;
   await applySolvedZonesAndRebuild(
     [orig.id, sibling.id],
-    `Split ${orig.id} into ${orig.id} (${Math.round(ringArea(ringA))} m²) + ${sibling.id} (${Math.round(ringArea(ringB))} m²).`
+    `${orig.id} iki parsele bölündü: ${orig.id} (${fmtTr(ringArea(ringA))} m²) + ${sibling.id} (${fmtTr(ringArea(ringB))} m²).`
   );
 }
 
@@ -1131,11 +1630,9 @@ async function deleteSelectedZone() {
   const target = zpState.zones.find((z) => z.id === zpState.selectedZoneId);
   if (!target) return;
 
-  // For existing preserved blocks, deleting removes only the block overlay (not historic buildings!)
   pushZpUndo();
   const zid = target.id;
   if (target.origin === 'existing' && target.massingMode === 'parametric' && Array.isArray(target._originalBuildings)) {
-    // Restore original buildings before removing parametric redevelopment
     state.layerDataCache.buildingsFc.features = (state.layerDataCache.buildingsFc?.features || [])
       .filter((f) => f.properties?.zoning_zone_id !== zid);
     state.layerDataCache.buildingsFc.features.push(...structuredClone(target._originalBuildings));
@@ -1149,17 +1646,16 @@ async function deleteSelectedZone() {
   zpState.zones = zpState.zones.filter((z) => z.id !== zid);
   zpState.results.delete(zid);
   zpState.selectedZoneId = null;
-  syncUrbanBlocksFeatureCollection();
+  recomputeResultsForZones(zpState.zones);
   saveActivePlanSnapshot();
   renderZoneOverlays();
   syncUi();
-  setStatus(`Removed block ${zid} from active plan.`);
+  setStatus(`${zid} adası aktif plandan kaldırıldı.`);
   await rebuildSceneSafe();
   renderZoneOverlays();
   requestRender();
 }
 
-/** Reset the active plan back to the initial extracted Existing Urban Blocks. */
 async function resetToBaseUrbanBlocks() {
   if (!state.layerDataCache || !zpState.baseSnapshot) return;
   pushZpUndo();
@@ -1176,7 +1672,7 @@ async function resetToBaseUrbanBlocks() {
   saveActivePlanSnapshot();
   renderZoneOverlays();
   syncUi();
-  setStatus(`Reset active plan to ${zpState.zones.length} original Urban Blocks.`);
+  setStatus(`Aktif plan ${zpState.zones.length} orijinal kentsel adaya sıfırlandı.`);
   await rebuildSceneSafe();
   renderZoneOverlays();
   requestRender(600);
@@ -1185,7 +1681,6 @@ async function resetToBaseUrbanBlocks() {
 async function paintAt(clientX, clientY) {
   const cls = ZONING_CLASSES[zpState.activeCode] || ZONING_CLASSES.R2;
 
-  // 1. Check if clicking a building belonging to an Urban Block first (accurate on steep hills!)
   const bHit = raycastBuilding(clientX, clientY);
   const hitUbid = bHit?.feature?.properties?.urban_block_id || bHit?.feature?.properties?.zoning_zone_id;
   if (hitUbid) {
@@ -1198,21 +1693,22 @@ async function paintAt(clientX, clientY) {
       } else {
         pushZpUndo();
         z.code = cls.code;
-        z.name = `${cls.code} · ${cls.short}`;
+        z.name = `${z.id} · ${cls.short}`;
         z.taks = cls.defaultTaks;
         z.kaks = cls.defaultKaks;
         z.maxFloors = cls.defaultMaxFloors;
+        z.hmax = cls.defaultHmax;
         z.frontSetback = cls.frontSetback;
         z.sideSetback = cls.sideSetback;
+        z.rearSetback = cls.rearSetback;
         z.order = cls.order;
         z.roofShape = cls.roofShape;
-        await applySolvedZonesAndRebuild([z.id], `Re-zoned ${z.id} to ${cls.code} (${cls.short} · TAKS ${z.taks} / KAKS ${z.kaks})`);
+        await applySolvedZonesAndRebuild([z.id], `${z.id} adası ${cls.short} (${cls.code}) yapıldı.`);
       }
       return;
     }
   }
 
-  // 2. Check if clicking an Urban Block ground pad
   const gPt = raycastGround(clientX, clientY);
   if (gPt) {
     for (let i = zpState.zones.length - 1; i >= 0; i--) {
@@ -1225,32 +1721,29 @@ async function paintAt(clientX, clientY) {
         } else {
           pushZpUndo();
           z.code = cls.code;
-          z.name = `${cls.code} · ${cls.short}`;
+          z.name = `${z.id} · ${cls.short}`;
           z.taks = cls.defaultTaks;
           z.kaks = cls.defaultKaks;
           z.maxFloors = cls.defaultMaxFloors;
+          z.hmax = cls.defaultHmax;
           z.frontSetback = cls.frontSetback;
           z.sideSetback = cls.sideSetback;
+          z.rearSetback = cls.rearSetback;
           z.order = cls.order;
           z.roofShape = cls.roofShape;
-          await applySolvedZonesAndRebuild([z.id], `Re-zoned ${z.id} to ${cls.code} (${cls.short} · TAKS ${z.taks} / KAKS ${z.kaks})`);
+          await applySolvedZonesAndRebuild([z.id], `${z.id} adası ${cls.short} (${cls.code}) yapıldı.`);
         }
         return;
       }
     }
   }
 
-  // 3. Fallback: paint standalone building outside any block without altering its height
   if (bHit) {
     pushZpUndo();
     const f = bHit.feature;
-    f.properties = {
-      ...(f.properties || {}),
-      zoning_code: cls.code,
-      function: cls.fn
-    };
+    f.properties = { ...(f.properties || {}), zoning_code: cls.code, function: cls.fn };
     saveActivePlanSnapshot();
-    setStatus(`Re-zoned building function to ${cls.code} (${cls.short}).`);
+    setStatus(`Bina fonksiyonu ${cls.short} (${cls.code}) olarak güncellendi.`);
     await rebuildSceneSafe();
     requestRender();
   }
@@ -1258,15 +1751,19 @@ async function paintAt(clientX, clientY) {
 
 async function setDisplayMode(zoningView) {
   const next = Boolean(zoningView);
-  if (settings.zoningPlanView === next) {
+  if (settings.zoningPlanView === next && !settings.plan2DMode) {
     syncUi();
     renderZoneOverlays();
     return;
   }
   settings.zoningPlanView = next;
+  if (!next && settings.plan2DMode) {
+    settings.plan2DMode = false;
+    zpState.isPlan2D = false;
+  }
   savePersistedSettings();
   syncUi();
-  setStatus(next ? 'Zoning Plan Colors: 1/1000 schematic land-use view active.' : 'Realistic 3D View: Istanbul architectural facades active.');
+  setStatus(next ? 'İmar Planı Renkleri: 1/1000 şematik gösterim etkin.' : 'Gerçekçi 3B Görünüm: İstanbul mimari cepheleri etkin.');
   await rebuildSceneSafe();
   renderZoneOverlays();
   requestRender(600);
@@ -1278,10 +1775,10 @@ function setZpTool(tool) {
   disposeGroup(zoneDraftGroup);
   if (tool === 'draw') {
     const cls = ZONING_CLASSES[zpState.activeCode] || ZONING_CLASSES.R2;
-    setHud(`Draw ${cls.code} (${cls.short}) Zoning Block: Click 3+ corners on terrain · Double-click or Enter to finish`, true);
+    setHud(`Ada Çiz (${cls.short}): Arazide 3+ köşe tıklayın · Çift tık veya Enter ile tamamlayın`, true);
   } else if (tool === 'paint') {
     const cls = ZONING_CLASSES[zpState.activeCode] || ZONING_CLASSES.R2;
-    setHud(`Paint Function (${cls.code} ${cls.short}): Click any Urban Block on the map to change its function`, true);
+    setHud(`Fonksiyon Boya (${cls.short} · ${cls.code}): Fonksiyonunu değiştirmek için haritada bir adaya tıklayın`, true);
   } else {
     setHud('', false);
   }
@@ -1292,9 +1789,19 @@ function setZpTool(tool) {
 function syncUi() {
   if (!dockEl) return;
 
+  // Collapsible narrow-screen support (Item 24)
+  dockEl.classList.toggle('zp-collapsed', zpState.collapsed);
+  const colBtn = dockEl.querySelector('#zp-collapse');
+  if (colBtn) {
+    colBtn.textContent = zpState.collapsed ? '▶' : '◀';
+    colBtn.title = zpState.collapsed ? 'Paneli Genişlet' : 'Paneli Daralt';
+  }
+
   // Active Zoning Plan selector
   const planSel = dockEl.querySelector('#zp-plan-select');
   const planDelBtn = dockEl.querySelector('#zp-plan-del');
+  const diffToggleBtn = dockEl.querySelector('#zp-diff-toggle');
+  const splitToggleBtn = dockEl.querySelector('#zp-split-toggle');
   if (planSel && zpState.plans.length) {
     planSel.innerHTML = zpState.plans
       .map((p) => `<option value="${p.id}"${p.id === zpState.activePlanId ? ' selected' : ''}>${p.name}</option>`)
@@ -1302,6 +1809,69 @@ function syncUi() {
     planSel.value = zpState.activePlanId;
     const activePlan = zpState.plans.find((p) => p.id === zpState.activePlanId);
     if (planDelBtn) planDelBtn.classList.toggle('hidden', Boolean(!activePlan || activePlan.isBase));
+  }
+  const hasBaseSnap = Boolean(zpState.baseSnapshot);
+  if (diffToggleBtn) {
+    diffToggleBtn.classList.toggle('hidden', !hasBaseSnap);
+    diffToggleBtn.classList.toggle('active', Boolean(zpState.diffViewActive));
+  }
+  if (splitToggleBtn) {
+    splitToggleBtn.classList.toggle('hidden', !hasBaseSnap);
+    splitToggleBtn.classList.toggle('active', Boolean(zpState.splitCompareActive));
+  }
+
+  // B2: Galata Kulesi Siluet Koruma Durum Bandı
+  const silBanner = dockEl.querySelector('#zp-silhouette-banner');
+  if (silBanner) {
+    const rep = zpState.silhouetteReport;
+    const hCount = state.heritageStats?.count || 0;
+    if (rep && rep.violationCount > 0) {
+      silBanner.className = 'zp-silhouette-banner is-warn';
+      const detailList = rep.violations.slice(0, 3).map((v) =>
+        `<b>${v.zoneId}</b> (${v.corridorShort}: Hmax ${v.planHmaxM} m > ${v.allowedHmaxM} m)`
+      ).join(' · ');
+      silBanner.innerHTML =
+        `<div class="zp-sil-title">⚠ Galata Kulesi Siluet İhlali: ${rep.violationCount} ada bakış konisini kesiyor!</div>` +
+        `<div class="zp-sil-sub">${detailList}</div>`;
+    } else {
+      silBanner.className = 'zp-silhouette-banner is-ok';
+      silBanner.innerHTML =
+        `<div class="zp-sil-title">✓ Galata Siluet Koruması: 0 ihlal (Karaköy Rıhtımı &amp; Şişhane açık)</div>` +
+        `<div class="zp-sil-sub">Tescilli Yapılar: ${hCount} kültür varlığı korunuyor</div>`;
+    }
+  }
+
+  // Plan Diff Comparison Card (Item 10)
+  const diffCard = dockEl.querySelector('#zp-diff-card');
+  if (diffCard) {
+    if (zpState.diffViewActive && zpState.baseSnapshot) {
+      const diff = computePlanDiff(zpState.baseSnapshot.zones, zpState.baseResults, zpState.zones, zpState.results);
+      const sign = (n) => (n > 0 ? `+${fmtTr(n)}` : fmtTr(n));
+      const signF = (n) => (n > 0 ? `+${n.toFixed(2)}` : n.toFixed(2));
+      diffCard.classList.remove('hidden');
+      diffCard.innerHTML =
+        `<div class="zp-diff-head">Baz Plana Göre Fark (${diff.changedCount} değişen ada)</div>` +
+        `<div class="zp-diff-grid">` +
+        `<div><span>Δ İnşaat Alanı</span><b class="${diff.deltaGfaM2 >= 0 ? 'pos' : 'neg'}">${sign(diff.deltaGfaM2)} m²</b></div>` +
+        `<div><span>Δ Nüfus</span><b class="${diff.deltaPopulation >= 0 ? 'pos' : 'neg'}">${sign(diff.deltaPopulation)} kişi</b></div>` +
+        `<div><span>Δ Konut</span><b>${sign(diff.deltaDwellings)}</b></div>` +
+        `<div><span>Δ Yeşil / Kişi</span><b class="${diff.deltaGreenPerCapitaM2 >= 0 ? 'pos' : 'neg'}">${signF(diff.deltaGreenPerCapitaM2)} m²/kişi</b></div>` +
+        `</div>` +
+        (diff.changedCount > 0
+          ? `<div class="zp-diff-list">${diff.changedIds.slice(0, 6).map((id) => {
+            const info = diff.changedBlocks.get(id);
+            return `<span><b>${id}</b>: ${(info?.reasons || []).join(', ')}</span>`;
+          }).join('')}</div>`
+          : `<div class="zp-diff-empty">Bu planda henüz Baz Plandan farklı bir değişiklik yapılmadı.</div>`);
+    } else {
+      diffCard.classList.add('hidden');
+      diffCard.innerHTML = '';
+    }
+  }
+
+  if (zpState.splitCompareActive) {
+    positionSplitDivider();
+    updateSplitSummaryBar();
   }
 
   // Display mode & 2D/3D camera toggle buttons
@@ -1311,8 +1881,10 @@ function syncUi() {
   dockEl.querySelector('#zp-cam-3d')?.classList.toggle('active', !zpState.isPlan2D);
   const stampChk = dockEl.querySelector('#zp-show-stamps');
   if (stampChk) stampChk.checked = Boolean(settings.zoningShowStamps);
+  const silChk = dockEl.querySelector('#zp-show-silhouette');
+  if (silChk) silChk.checked = Boolean(zpState.showSilhouetteCones);
 
-  // Tool buttons
+  // Tool buttons (Item 25: strictly ONE active tool at a time!)
   dockEl.querySelectorAll('[data-zp-tool]').forEach((b) => {
     b.classList.toggle('active', b.dataset.zpTool === zpState.tool);
   });
@@ -1322,23 +1894,23 @@ function syncUi() {
     b.classList.toggle('active', b.dataset.zpCode === zpState.activeCode);
   });
 
-  // Undo button state & viewport 1/1000 legend strip visibility
+  // Undo button state & Turkish 1/1000 legend strip
   const undoBtn = dockEl.querySelector('#zp-undo');
   if (undoBtn) {
     undoBtn.disabled = zpState.undoStack.length === 0;
-    undoBtn.textContent = zpState.undoStack.length ? `Undo (${zpState.undoStack.length})` : 'Undo';
+    undoBtn.textContent = zpState.undoStack.length ? `Geri Al (${zpState.undoStack.length})` : 'Geri Al';
   }
   if (legendEl) {
-    const showLegend = Boolean(settings.zoningPlanView);
+    const showLegend = Boolean((zpState.open || zpState.isPlan2D) && (settings.zoningPlanView || zpState.isPlan2D));
     legendEl.classList.toggle('hidden', !showLegend);
-    legendEl.classList.toggle('dock-shifted', Boolean(zpState.open));
+    legendEl.classList.toggle('dock-shifted', Boolean(zpState.open && !zpState.collapsed));
     document.body.classList.toggle('zp-legend-active', showLegend);
     legendEl.querySelectorAll('[data-zp-legend]').forEach((item) => {
       item.classList.toggle('active', item.dataset.zpLegend === zpState.activeCode);
     });
   }
 
-  // Selected Urban Block Inspector OR Standalone Building Inspector
+  // Selected Urban Block Inspector (Item 7: Separate Plan Decisions vs Existing Actual + Item 8: Compliance Alert!)
   const selZone = zpState.zones.find((z) => z.id === zpState.selectedZoneId) || null;
   const selBld = (!selZone && zpState.selectedBuildingIndex >= 0)
     ? state.layerDataCache?.buildingsFc?.features?.[zpState.selectedBuildingIndex] || null
@@ -1358,18 +1930,18 @@ function syncUi() {
 
     const titleEl = dockEl.querySelector('#zp-sel-title');
     if (titleEl) {
-      titleEl.innerHTML = `<span class="zp-swatch-dot" style="background:${cls.color}"></span>${selZone.id} · ${cls.code} ${cls.short}`;
+      titleEl.innerHTML = `<span class="zp-swatch-dot" style="background:${cls.color}"></span>${selZone.id} · ${cls.short} <small>(${cls.code})</small>`;
     }
     const originEl = dockEl.querySelector('#zp-sel-origin');
     if (originEl) {
       if (isExisting && isPreserve) {
         const bCount = m?.buildingCount ?? 0;
-        const origNote = selZone.originalCode && selZone.originalCode !== selZone.code ? ` (was ${selZone.originalCode})` : '';
-        originEl.textContent = `Existing Urban Block · ${bCount} buildings preserved${origNote}`;
+        const origNote = selZone.originalCode && selZone.originalCode !== selZone.code ? ` (eski: ${ZONING_CLASSES[selZone.originalCode]?.short || selZone.originalCode})` : '';
+        originEl.textContent = `Mevcut Kentsel Ada · ${bCount} bina korunuyor${origNote}`;
       } else if (isExisting) {
-        originEl.textContent = `Existing Urban Block · TAKS / KAKS Redevelopment Active`;
+        originEl.textContent = `Mevcut Kentsel Ada · TAKS/KAKS Yeniden Yapılandırma`;
       } else {
-        originEl.textContent = `Proposed Zoning Block · Parametric TAKS / KAKS`;
+        originEl.textContent = `Öneri İmar Adası · Parametrik TAKS/KAKS`;
       }
     }
 
@@ -1378,38 +1950,87 @@ function syncUi() {
     const paramControls = dockEl.querySelector('#zp-parametric-controls');
     if (existingModeWrap) existingModeWrap.classList.toggle('hidden', !isExisting);
     if (preserveNote) preserveNote.classList.toggle('hidden', !isPreserve);
-    if (paramControls) paramControls.classList.toggle('hidden', isPreserve);
+    // Item 7: Plan kararları (TAKS, KAKS, Hmax, Kat, Nizam, Çekme) HER ADA İÇİN GÖRÜNÜR VE DÜZENLENEBİLİR!
+    if (paramControls) paramControls.classList.remove('hidden');
     dockEl.querySelector('#zp-mode-preserve')?.classList.toggle('active', isPreserve);
     dockEl.querySelector('#zp-mode-parametric')?.classList.toggle('active', !isPreserve);
 
     const setVal = (id, v) => { const el = dockEl.querySelector(`#${id}`); if (el) el.value = String(v); };
-    const setText = (id, t) => { const el = dockEl.querySelector(`#${id}`); if (el) el.textContent = t; };
+    const setText = (id, txt) => { const el = dockEl.querySelector(`#${id}`); if (el) el.textContent = txt; };
+
+    const planHmax = Number(selZone.hmax ?? (selZone.maxFloors * 3.1 + 0.5));
+    const rearSb = Number(selZone.rearSetback ?? 3);
 
     setVal('zp-sel-code', selZone.code);
     setVal('zp-sel-taks', selZone.taks);
-    setText('zp-sel-taks-val', `${selZone.taks.toFixed(2)} (${Math.round(selZone.taks * 100)}%)`);
+    setText('zp-sel-taks-val', `${selZone.taks.toFixed(2)} (%${Math.round(selZone.taks * 100)})`);
     setVal('zp-sel-kaks', selZone.kaks);
     setText('zp-sel-kaks-val', selZone.kaks.toFixed(2));
     setVal('zp-sel-maxf', selZone.maxFloors);
-    setText('zp-sel-maxf-val', `${selZone.maxFloors}F`);
+    setText('zp-sel-maxf-val', `${selZone.maxFloors} kat`);
+    setVal('zp-sel-hmax', planHmax.toFixed(1));
+    setText('zp-sel-hmax-val', selZone.isProtectedHeritage && selZone.code !== 'G1' && selZone.code !== 'G2' ? 'Tescilli yapı (koruma)' : `${planHmax.toFixed(1)} m`);
     setVal('zp-sel-front', selZone.frontSetback);
     setText('zp-sel-front-val', `${selZone.frontSetback} m`);
     setVal('zp-sel-side', selZone.sideSetback);
     setText('zp-sel-side-val', `${selZone.sideSetback} m`);
+    setVal('zp-sel-rear', rearSb);
+    setText('zp-sel-rear-val', `${rearSb} m`);
     setVal('zp-sel-order', selZone.order);
+
+    // Item 7, 8 & B2: Compliance Alert + Galata Tower Silhouette Alert
+    const alertEl = dockEl.querySelector('#zp-compliance-alert');
+    if (alertEl && m) {
+      const silViol = zpState.silhouetteReport?.violations?.find((v) => v.zoneId === selZone.id) || null;
+      const itemsHtml = [];
+      if (m.isCompliant === false && m.violations?.length) {
+        for (const v of m.violations) {
+          itemsHtml.push(`<li>${typeof v === 'string' ? v : (v?.label || '')}</li>`);
+        }
+      }
+      if (silViol) {
+        itemsHtml.push(
+          `<li><b>Galata Kulesi Siluet İhlali (${silViol.corridorShort}):</b> Plan Hmax ${silViol.planHmaxM} m > izin verilen ${silViol.allowedHmaxM} m (+${silViol.excessM} m görüş konisini kesiyor)</li>`
+        );
+      }
+      if (itemsHtml.length) {
+        alertEl.classList.remove('hidden');
+        const titleTxt = silViol && m.isCompliant !== false
+          ? '⚠ Galata Kulesi Siluet İhlali Tespit Edildi'
+          : `⚠ Plana Aykırılık Tespit Edildi (${m.nonCompliantBuildingCount || 0} aykırı bina${silViol ? ' + Siluet İhlali' : ''})`;
+        alertEl.innerHTML =
+          `<div class="zp-alert-title">${titleTxt}</div>` +
+          `<ul class="zp-alert-list">${itemsHtml.join('')}</ul>`;
+      } else {
+        alertEl.classList.add('hidden');
+        alertEl.innerHTML = '';
+      }
+    }
 
     const calcEl = dockEl.querySelector('#zp-sel-calc');
     if (calcEl && m) {
-      const statusText = m.complianceStatus || 'Compliant';
-      const statusClass = (statusText === 'Compliant' || statusText === 'Existing Fabric') ? 'zp-status-ok' : 'zp-status-warn';
+      const isOk = m.isCompliant !== false;
+      const statusClass = isOk ? 'zp-status-ok' : 'zp-status-warn';
+      const taksDiffCls = m.actualTaks > m.targetTaks + 0.03 ? 'zp-over' : '';
+      const kaksDiffCls = m.actualKaks > m.targetKaks + 0.08 ? 'zp-over' : '';
+      const isHeritageProtected = Boolean(selZone.isProtectedHeritage && selZone.code !== 'G1' && selZone.code !== 'G2');
+      const hDiffCls = !isHeritageProtected && m.actualMaxHeightM > m.planHmaxM + 0.6 ? 'zp-over' : '';
+      const orderTr = ORDER_LABELS_TR[selZone.order] || selZone.order;
+
       calcEl.innerHTML =
-        `<div class="zp-compliance-row ${statusClass}"><span>Block Status</span><b>${statusText}</b></div>` +
-        `<div><span>Block Area</span><b>${m.grossAreaM2.toLocaleString('en-US')} m²</b></div>` +
-        `<div><span>Buildings / Floors</span><b>${m.buildingCount} bld · avg ${m.avgFloors}F</b></div>` +
-        `<div><span>Actual TAKS</span><b>${m.actualTaks.toFixed(2)}${isPreserve ? '' : ` / ${m.targetTaks.toFixed(2)}`}</b></div>` +
-        `<div><span>Actual KAKS</span><b>${m.actualKaks.toFixed(2)}${isPreserve ? '' : ` / ${m.targetKaks.toFixed(2)}`}</b></div>` +
-        `<div><span>Footprint</span><b>${m.actualFootprintM2.toLocaleString('en-US')} m²</b></div>` +
-        `<div><span>Total GFA</span><b>${m.actualGfaM2.toLocaleString('en-US')} m²</b></div>`;
+        `<div class="zp-compliance-row ${statusClass}"><span>Plan Uygunluk</span><b>${isOk ? 'Plana Uygun' : 'Plana Aykırı'}</b></div>` +
+        `<div class="zp-cmp-header"><span>Ölçüt</span><span>Plan Kararı</span><span>Mevcut</span></div>` +
+        `<div class="zp-cmp-row"><span>TAKS</span><b>Plan ${m.targetTaks.toFixed(2)}</b><b class="${taksDiffCls}">Mevcut ${m.actualTaks.toFixed(2)}</b></div>` +
+        `<div class="zp-cmp-row"><span>KAKS / Emsal</span><b>Plan E=${m.targetKaks.toFixed(2)}</b><b class="${kaksDiffCls}">Mevcut E=${m.actualKaks.toFixed(2)}</b></div>` +
+        `<div class="zp-cmp-row"><span>Hmax / Yük.</span><b>${isHeritageProtected ? 'Tescilli yapı (koruma)' : `${m.planHmaxM.toFixed(1)} m`}</b><b class="${hDiffCls}">${m.actualMaxHeightM.toFixed(1)} m</b></div>` +
+        `<div class="zp-cmp-row"><span>Kat / Nizam</span><b>${selZone.maxFloors}K · ${orderTr}</b><b>${m.derivedFloors}K (ort ${m.avgFloors})</b></div>` +
+        `<div class="zp-cmp-row"><span>Çekme (Ö/Y/A)</span><b>${selZone.frontSetback}/${selZone.sideSetback}/${rearSb} m</b><b>—</b></div>` +
+        `<div><span>Ada Alanı</span><b>${fmtTr(m.grossAreaM2)} m²</b></div>` +
+        `<div><span>Mevcut Bina</span><b>${m.buildingCount} bina</b></div>` +
+        `<div><span>Taban Alanı</span><b>${fmtTr(m.actualFootprintM2)} m²</b></div>` +
+        `<div><span>İnşaat Alanı</span><b>${fmtTr(m.actualGfaM2)} m²</b></div>` +
+        `<div><span>Konut / Nüfus</span><b>${fmtTr(m.dwellings)} / ${fmtTr(m.population)}</b></div>` +
+        `<div><span>Plan Notu</span><b>${formatBlockPlanNote(selZone, false)}</b></div>`;
     }
   } else if (selBld && bldInspEl) {
     inspEl?.classList.add('hidden');
@@ -1424,7 +2045,7 @@ function syncUi() {
 
     const bTitle = dockEl.querySelector('#zp-bld-title');
     if (bTitle) {
-      const bName = props.name || props.building_id || `Building #${zpState.selectedBuildingIndex + 1}`;
+      const bName = props.name || props.id || `Bina #${zpState.selectedBuildingIndex + 1}`;
       bTitle.innerHTML = `<span class="zp-swatch-dot" style="background:${cls.color}"></span>${bName}`;
     }
     const bCodeSel = dockEl.querySelector('#zp-bld-code');
@@ -1432,14 +2053,14 @@ function syncUi() {
     const bFl = dockEl.querySelector('#zp-bld-floors');
     if (bFl) bFl.value = String(levels);
     const bFlVal = dockEl.querySelector('#zp-bld-floors-val');
-    if (bFlVal) bFlVal.textContent = `${levels}F (${(levels * (Number(settings.floorHeight) || 3.2)).toFixed(1)} m)`;
+    if (bFlVal) bFlVal.textContent = `${levels} kat (${(levels * (Number(settings.floorHeight) || 3.2)).toFixed(1)} m)`;
     const bCalc = dockEl.querySelector('#zp-bld-calc');
     if (bCalc) {
       bCalc.innerHTML =
-        `<div><span>Land Use</span><b>${cls.code} · ${cls.short}</b></div>` +
-        `<div><span>Footprint</span><b>${fpM2.toLocaleString('en-US')} m²</b></div>` +
-        `<div><span>Floors</span><b>${levels}F</b></div>` +
-        `<div><span>Est. GFA</span><b>${gfaM2.toLocaleString('en-US')} m²</b></div>`;
+        `<div><span>Kullanım</span><b>${cls.short} (${cls.code})</b></div>` +
+        `<div><span>Taban Alanı</span><b>${fmtTr(fpM2)} m²</b></div>` +
+        `<div><span>Kat Adedi</span><b>${levels} kat</b></div>` +
+        `<div><span>İnşaat Alanı</span><b>${fmtTr(gfaM2)} m²</b></div>`;
     }
   } else {
     inspEl?.classList.add('hidden');
@@ -1454,21 +2075,22 @@ function syncUi() {
   const listEl = dockEl.querySelector('#zp-zone-list');
   if (listEl) {
     if (!zpState.zones.length) {
-      listEl.innerHTML = '<div class="zp-empty-note">Waiting for city Urban Blocks… or click <b>Draw Block</b> on the 180 ha DEM.</div>';
+      listEl.innerHTML = '<div class="zp-empty-note">Kentsel adalar yükleniyor…</div>';
     } else {
       listEl.innerHTML = zpState.zones.map((z) => {
         const cls = ZONING_CLASSES[z.code] || ZONING_CLASSES.R2;
         const m = zpState.results.get(z.id)?.metrics;
         const active = z.id === zpState.selectedZoneId ? ' active' : '';
-        const taksTxt = isPreservedExistingBlock(z) && m ? m.actualTaks.toFixed(2) : z.taks.toFixed(2);
-        const kaksTxt = isPreservedExistingBlock(z) && m ? m.actualKaks.toFixed(2) : z.kaks.toFixed(2);
-        const tag = z.origin === 'existing'
-          ? (z.massingMode === 'parametric' ? ' · Redev' : (z.originalCode && z.code !== z.originalCode ? ' · Mod' : ''))
-          : ' · New';
-        return `<button type="button" class="zp-zone-row${active}" data-zp-select="${z.id}">` +
-          `<span class="zp-swatch-dot" style="background:${cls.color}"></span>` +
-          `<span class="zp-zr-name">${z.id} · ${cls.code}${tag}</span>` +
-          `<span class="zp-zr-meta">T ${taksTxt} / K ${kaksTxt} · ${m ? m.buildingCount : 0}b</span>` +
+        const isWarn = m && m.isCompliant === false;
+        const planE = Number(z.kaks ?? cls.defaultKaks).toFixed(2);
+        const curE = m ? m.actualKaks.toFixed(2) : '0.00';
+        const tag = isWarn ? ' · ⚠ Aykırı' : (z.isProtectedHeritage ? ' · Tescilli' : (z.origin === 'existing'
+          ? (z.massingMode === 'parametric' ? ' · Yenileme' : (z.originalCode && z.code !== z.originalCode ? ' · Değişti' : ''))
+          : ' · Yeni'));
+        return `<button type="button" class="zp-zone-row${active}${isWarn ? ' is-warn' : ''}" data-zp-select="${z.id}">` +
+          `<span class="zp-swatch-dot" style="background:${isWarn ? '#dc2626' : cls.color}"></span>` +
+          `<span class="zp-zr-name">${z.id} · ${cls.short} (${cls.code})${tag}</span>` +
+          `<span class="zp-zr-meta">Plan E=${planE} · Mevcut E=${curE} · ${m ? m.buildingCount : 0}b</span>` +
           `</button>`;
       }).join('');
       listEl.querySelectorAll('[data-zp-select]').forEach((btn) => {
@@ -1477,7 +2099,7 @@ function syncUi() {
           zpState.selectedBuildingIndex = -1;
           const z = zpState.zones.find((item) => item.id === zpState.selectedZoneId);
           if (z) {
-            const [cx, cz] = ringCentroid(z.ring);
+            const [cx, cz] = z.polylabel || ringCentroid(z.ring);
             const ty = terrainLocalYAt(cx, cz);
             controls.target.set(cx, ty, cz);
             controls.update();
@@ -1489,18 +2111,20 @@ function syncUi() {
     }
   }
 
-  // Live Masterplan Balance Sheet + Proportional Land-Use Mix Bar
+  // Live Masterplan Balance Sheet + Compliance Counts + Single-Source-of-Truth Demography
   const mixEl = dockEl.querySelector('#zp-mix-bar');
   const sumEl = dockEl.querySelector('#zp-summary');
   if (sumEl || mixEl) {
     const items = zpState.zones.map((z) => ({ zone: z, metrics: zpState.results.get(z.id)?.metrics }));
     const s = computeZoningPlanSummary(items);
+    state.zoningPlanSummary = s;
+
     if (mixEl) {
       if (s.mix.length > 0) {
         mixEl.classList.remove('hidden');
         mixEl.innerHTML =
-          `<div class="zp-mix-track">${s.mix.map((seg) => `<span class="zp-mix-seg" style="width:${seg.pct}%;background:${seg.color}" title="${seg.code} ${seg.short}: ${seg.pct}% (${seg.areaM2.toLocaleString('en-US')} m²)"></span>`).join('')}</div>` +
-          `<div class="zp-mix-labels">${s.mix.map((seg) => `<span><i style="background:${seg.color}"></i>${seg.code} ${Math.round(seg.pct)}%</span>`).join('')}</div>`;
+          `<div class="zp-mix-track">${s.mix.map((seg) => `<span class="zp-mix-seg" style="width:${seg.pct}%;background:${seg.color}" title="${seg.short} (${seg.code}): %${seg.pct} (${fmtTr(seg.areaM2)} m²)"></span>`).join('')}</div>` +
+          `<div class="zp-mix-labels">${s.mix.map((seg) => `<span><i style="background:${seg.color}"></i>${seg.short} %${Math.round(seg.pct)}</span>`).join('')}</div>`;
       } else {
         mixEl.classList.add('hidden');
         mixEl.innerHTML = '';
@@ -1509,14 +2133,17 @@ function syncUi() {
     if (sumEl) {
       const greenOk = s.greenPerCapitaM2 >= 10 || s.totalPopulation === 0;
       const greenCls = s.totalPopulation > 0 ? (greenOk ? 'zp-kpi-ok' : 'zp-kpi-warn') : '';
+      const violCls = s.nonCompliantBlockCount > 0 ? 'zp-kpi-warn' : 'zp-kpi-ok';
       sumEl.innerHTML =
-        `<div><span>Urban Blocks</span><b>${s.zoneCount}</b></div>` +
-        `<div><span>Total Area</span><b>${(s.totalParcelM2 / 10000).toFixed(2)} ha</b></div>` +
-        `<div><span>Avg TAKS</span><b>${s.avgTaks.toFixed(2)}</b></div>` +
-        `<div><span>Avg KAKS (FAR)</span><b>${s.avgKaks.toFixed(2)}</b></div>` +
-        `<div><span>Total GFA</span><b>${s.totalGfaM2.toLocaleString('en-US')} m²</b></div>` +
-        `<div><span>Est. Units / Pop</span><b>${s.totalDwellings} / ${s.totalPopulation}</b></div>` +
-        `<div class="zp-summary-wide ${greenCls}"><span>Green Space / Capita (Target ≥ 10 m²)</span><b>${s.greenPerCapitaM2.toFixed(1)} m²/p (${s.greenRatioPct}%)</b></div>`;
+        `<div><span>Kentsel Ada</span><b>${fmtTr(s.zoneCount)}</b></div>` +
+        `<div><span>Toplam Alan</span><b>${(s.totalParcelM2 / 10000).toFixed(2)} ha</b></div>` +
+        `<div><span>Ort. TAKS</span><b>${s.avgTaks.toFixed(2)}</b></div>` +
+        `<div><span>Ort. KAKS (Emsal)</span><b>${s.avgKaks.toFixed(2)}</b></div>` +
+        `<div><span>İnşaat Alanı</span><b>${fmtTr(s.totalGfaM2)} m²</b></div>` +
+        `<div><span>Konut / Nüfus</span><b>${fmtTr(s.totalDwellings)} / ${fmtTr(s.totalPopulation)}</b></div>` +
+        `<div class="zp-summary-wide ${violCls}"><span>Plana Aykırı Ada / Bina</span><b>${s.nonCompliantBlockCount} ada · ${s.nonCompliantBuildingCount} bina</b></div>` +
+        `<div class="zp-summary-wide ${greenCls}"><span>Kişi Başı Yeşil Alan (Hedef ≥ 10 m²)</span><b>${s.greenPerCapitaM2.toFixed(2)} m²/kişi (%${s.greenRatioPct})</b></div>` +
+        `<div class="zp-summary-wide zp-demo-note"><span>Hesap Parametreleri</span><b>${DEMOGRAPHY_PARAMS.householdSize.toLocaleString('tr-TR')} kişi/hane · ${DEMOGRAPHY_PARAMS.m2PerDwelling} m²/konut</b></div>`;
     }
   }
 }
@@ -1541,27 +2168,110 @@ export function setZoningPlanOpen(open) {
 
   if (next) {
     for (const cb of openListeners) cb();
-    // Extract real Urban Blocks from the existing city non-destructively (keeps Realistic 3D view intact!)
     const hadInit = zpState.initializedFromScene;
     ensureUrbanBlocksInitialized();
     renderZoneOverlays();
     syncUi();
     if (!hadInit && zpState.zones.length) {
-      setStatus(`Loaded ${zpState.zones.length} Urban Blocks from the main city view. Click any block to edit function or create a new plan.`);
+      setStatus(`${zpState.zones.length} kentsel ada yüklendi. Düzenlemek için haritadan bir adaya tıklayın.`);
     }
   } else {
     zpState.draftPoints = [];
     disposeGroup(zoneDraftGroup);
+    if (zpState.splitCompareActive) setSplitCompareActive(false);
     setHud('', false);
     renderZoneOverlays();
   }
+  notifyPanelLayout();
   requestRender();
+}
+
+/** Expose inspection helpers for automated QA & debugging. */
+export function getZoningDebugState() {
+  const items = zpState.zones.map((z) => ({ zone: z, metrics: zpState.results.get(z.id)?.metrics }));
+  const summary = computeZoningPlanSummary(items);
+  const visibleStamps = zpState.stampEntries.filter((e) => e.el && e.el.style.display !== 'none').length;
+  return {
+    open: zpState.open,
+    collapsed: zpState.collapsed,
+    isPlan2D: zpState.isPlan2D,
+    diffViewActive: zpState.diffViewActive,
+    splitCompareActive: zpState.splitCompareActive,
+    showSilhouetteCones: zpState.showSilhouetteCones,
+    silhouetteReport: zpState.silhouetteReport,
+    activePlanId: zpState.activePlanId,
+    plans: zpState.plans.map((p) => ({ id: p.id, name: p.name, isBase: p.isBase })),
+    zoneCount: zpState.zones.length,
+    selectedZoneId: zpState.selectedZoneId,
+    summary,
+    visibleStamps,
+    totalStamps: zpState.stampEntries.length,
+    selectBlockById: (id) => {
+      const z = zpState.zones.find((item) => item.id === id);
+      if (!z) return false;
+      zpState.selectedZoneId = z.id;
+      renderZoneOverlays();
+      syncUi();
+      return true;
+    },
+    setBlockCode: async (id, code) => {
+      const z = zpState.zones.find((item) => item.id === id);
+      if (!z) return false;
+      zpState.selectedZoneId = z.id;
+      await applyExistingBlockFunctionChange(z, code);
+      return zpState.results.get(z.id)?.metrics || null;
+    },
+    setBlockHmax: (id, hmax) => {
+      const z = zpState.zones.find((item) => item.id === id);
+      if (!z) return null;
+      zpState.selectedZoneId = z.id;
+      z.hmax = Number(hmax);
+      z.maxFloors = Math.max(1, Math.round((z.hmax - 0.5) / 3.1));
+      recomputeResultsForZones([z]);
+      saveActivePlanSnapshot();
+      renderZoneOverlays();
+      syncUi();
+      return {
+        zoneId: z.id,
+        hmax: z.hmax,
+        metrics: zpState.results.get(z.id)?.metrics || null,
+        silhouetteReport: zpState.silhouetteReport
+      };
+    },
+    getBlockMetrics: (id) => zpState.results.get(id)?.metrics || null,
+    createNewPlan: () => createNewZoningPlan(),
+    toggleDiffView: (v) => {
+      zpState.diffViewActive = v === undefined ? !zpState.diffViewActive : Boolean(v);
+      if (zpState.diffViewActive && zpState.splitCompareActive) setSplitCompareActive(false);
+      renderZoneOverlays();
+      syncUi();
+      return zpState.diffViewActive;
+    },
+    toggleSplitCompare: (v) => {
+      const next = v === undefined ? !zpState.splitCompareActive : Boolean(v);
+      setSplitCompareActive(next);
+      return zpState.splitCompareActive;
+    },
+    getPlanDiff: () => {
+      if (!zpState.baseSnapshot) return null;
+      return computePlanDiff(zpState.baseSnapshot.zones, zpState.baseResults, zpState.zones, zpState.results);
+    },
+    getTurkishGeoJson: () => {
+      const activePlan = zpState.plans.find((p) => p.id === zpState.activePlanId);
+      return buildTurkishZoningGeoJson(zpState.zones, zpState.results, localToMeters, activePlan?.name || 'Baz Plan');
+    },
+    previewPlanSheet: () => openPlanSheetPreview(),
+    buildPdfBytes: () => {
+      const res = buildCurrentA3PdfBytes();
+      return res ? { byteLength: res.pdfBytes.length, width: res.width, height: res.height } : null;
+    },
+    setPlan2D: (v) => setPlanCameraMode(v)
+  };
 }
 
 function handlePointerMove(e) {
   if (!zpState.open) return;
 
-  // Live corner-vertex dragging on selected Zoning Block
   if (zpState.draggingVertex) {
     const raw = raycastGround(e.clientX, e.clientY);
     if (!raw) return;
@@ -1575,6 +2285,7 @@ function handlePointerMove(e) {
       snapRadius: 5.0
     });
     z.ring[zpState.draggingVertex.vertexIdx] = [snapped.x, snapped.z];
+    z.polylabel = computePolylabel(z.ring, 0.8);
     renderZoneOverlays();
     return;
   }
@@ -1611,7 +2322,7 @@ function handlePointerDown(e) {
           origRing: z.ring.map((p) => [...p])
         };
         controls.enabled = false;
-        setHud(`Dragging ${z.id} corner #${hHit.vertexIdx + 1} · Release to update · Esc to cancel`, true);
+        setHud(`${z.id} köşe #${hHit.vertexIdx + 1} taşınıyor · Bırakınca güncellenir · Esc iptal`, true);
         renderZoneOverlays();
         return;
       }
@@ -1644,16 +2355,18 @@ async function handlePointerUp(e) {
     if (z) {
       if (ringArea(z.ring) < 60) {
         z.ring = drag.origRing;
-        setStatus('Block area must stay above 60 m² — reverted vertex.', true);
+        setStatus('Ada alanı 60 m² altına düşemez — köşe geri alındı.', true);
         renderZoneOverlays();
       } else if (isPreservedExistingBlock(z)) {
+        z.polylabel = computePolylabel(z.ring, 0.8);
         recomputeResultsForZones([z]);
         saveActivePlanSnapshot();
         renderZoneOverlays();
         syncUi();
-        setStatus(`Updated ${z.id} Urban Block boundary (${Math.round(ringArea(z.ring))} m²).`);
+        setStatus(`${z.id} ada sınırı güncellendi (${fmtTr(ringArea(z.ring))} m²).`);
       } else {
-        await applySolvedZonesAndRebuild([z.id], `Resized ${z.id} (${Math.round(ringArea(z.ring))} m²) and re-solved TAKS/KAKS.`);
+        z.polylabel = computePolylabel(z.ring, 0.8);
+        await applySolvedZonesAndRebuild([z.id], `${z.id} yeniden boyutlandırıldı (${fmtTr(ringArea(z.ring))} m²).`);
       }
     }
     return;
@@ -1670,7 +2383,6 @@ async function handlePointerUp(e) {
   }
 
   if (zpState.tool === 'select') {
-    // 1. Clicking any existing building selects its parent Urban Block directly!
     const bHit = raycastBuilding(e.clientX, e.clientY);
     const hitUbid = bHit?.feature?.properties?.urban_block_id || bHit?.feature?.properties?.zoning_zone_id;
     if (hitUbid) {
@@ -1683,7 +2395,6 @@ async function handlePointerUp(e) {
         return;
       }
     }
-    // 2. Otherwise test ground click inside any Urban Block polygon
     const gPt = raycastGround(e.clientX, e.clientY);
     if (gPt) {
       for (let i = zpState.zones.length - 1; i >= 0; i--) {
@@ -1696,7 +2407,6 @@ async function handlePointerUp(e) {
         }
       }
     }
-    // 3. Fallback: standalone building outside all blocks
     if (bHit) {
       zpState.selectedZoneId = null;
       zpState.selectedBuildingIndex = bHit.featureIndex;
@@ -1768,14 +2478,16 @@ export function initZoningPlanStudio() {
   hudEl = document.getElementById('zoning-plan-hud');
   legendEl = document.getElementById('zp-legend-strip');
 
+  // Item 9 & A3: Turkish Mekânsal Planlar Yapım Yönetmeliği legend strip + abbreviation key
   if (legendEl) {
-    legendEl.innerHTML = `<span class="zp-leg-title">1/1000 ZONING</span>` + ZONING_CODE_ORDER.map((code) => {
+    legendEl.innerHTML = `<span class="zp-leg-title">1/1000 İMAR LEJANTI</span>` + ZONING_CODE_ORDER.map((code) => {
       const cls = ZONING_CLASSES[code];
-      return `<button type="button" class="zp-leg-chip" data-zp-legend="${cls.code}" title="${cls.name} (TAKS ${cls.defaultTaks} / KAKS ${cls.defaultKaks})">` +
+      return `<button type="button" class="zp-leg-chip" data-zp-legend="${cls.code}" title="${cls.name} (${cls.planLabel}) · Plan TAKS ${cls.defaultTaks} / E=${cls.defaultKaks}">` +
         `<span class="zp-leg-dot" style="background:${cls.color}"></span>` +
-        `<b>${cls.code}</b><span>${cls.short}</span>` +
+        `<span>${cls.short}</span><b class="zp-leg-code">${cls.planLabel}</b>` +
         `</button>`;
-    }).join('');
+    }).join('') +
+    `<span class="zp-leg-abbr" title="Kısaltmalar: K-1/K-2/K-3 Konut, TİCK Ticaret+Konut, T Ticaret, SKT Sosyal/Kültürel, EĞT Eğitim, DİNİ Dini Tesis, B Bitişik, A Ayrık, İ İkiz, BL Blok">B:Bitişik · A:Ayrık · İ:İkiz · BL:Blok</span>`;
     legendEl.querySelectorAll('[data-zp-legend]').forEach((btn) => {
       btn.addEventListener('click', () => {
         zpState.activeCode = btn.dataset.zpLegend;
@@ -1785,7 +2497,6 @@ export function initZoningPlanStudio() {
     });
   }
 
-  // Vertical rail toggle button
   document.getElementById('zoning-plan-toggle')?.addEventListener('click', (e) => {
     e.preventDefault();
     document.querySelectorAll('.dock-panel').forEach((d) => d.classList.add('hidden'));
@@ -1793,22 +2504,42 @@ export function initZoningPlanStudio() {
   });
 
   if (dockEl) {
-    // Plan Switcher controls
+    // Collapsible toggle (Item 24)
+    dockEl.querySelector('#zp-collapse')?.addEventListener('click', () => {
+      zpState.collapsed = !zpState.collapsed;
+      syncUi();
+      notifyPanelLayout();
+      updateVisibleZoneStamps();
+    });
+
+    // Plan Switcher + Diff View + B3 Side-by-Side Split controls
     dockEl.querySelector('#zp-plan-new')?.addEventListener('click', createNewZoningPlan);
     dockEl.querySelector('#zp-plan-del')?.addEventListener('click', deleteActiveZoningPlan);
     dockEl.querySelector('#zp-plan-select')?.addEventListener('change', (e) => {
       switchZoningPlan(e.target.value);
     });
+    dockEl.querySelector('#zp-diff-toggle')?.addEventListener('click', () => {
+      zpState.diffViewActive = !zpState.diffViewActive;
+      if (zpState.diffViewActive && zpState.splitCompareActive) setSplitCompareActive(false);
+      renderZoneOverlays();
+      syncUi();
+      setStatus(zpState.diffViewActive ? 'Fark Görünümü etkin: Baz Plandan değişen adalar vurgulandı.' : 'Fark Görünümü kapatıldı.');
+    });
+    dockEl.querySelector('#zp-split-toggle')?.addEventListener('click', () => {
+      const next = !zpState.splitCompareActive;
+      setSplitCompareActive(next);
+      setStatus(next ? 'Yan Yana Karşılaştırma etkin: Sol = Baz Plan, Sağ = Öneri Plan (senkron kamera).' : 'Yan Yana Karşılaştırma kapatıldı.');
+    });
 
-    // Populate Zoning Code color palette buttons
+    // Turkish Mekânsal Planlar Yapım Yönetmeliği palette grid (Item 9)
     const palEl = dockEl.querySelector('#zp-palette');
     if (palEl) {
       palEl.innerHTML = ZONING_CODE_ORDER.map((code) => {
         const cls = ZONING_CLASSES[code];
-        return `<button type="button" class="zp-pal-btn" data-zp-code="${cls.code}" title="${cls.name} (TAKS ${cls.defaultTaks} / KAKS ${cls.defaultKaks})">` +
+        return `<button type="button" class="zp-pal-btn" data-zp-code="${cls.code}" title="${cls.name} (TAKS ${cls.defaultTaks} / E=${cls.defaultKaks})">` +
           `<span class="zp-pal-swatch" style="background:${cls.color}"></span>` +
-          `<span class="zp-pal-code">${cls.code}</span>` +
           `<span class="zp-pal-lbl">${cls.short}</span>` +
+          `<span class="zp-pal-code">${cls.code}</span>` +
           `</button>`;
       }).join('');
       palEl.querySelectorAll('[data-zp-code]').forEach((btn) => {
@@ -1820,12 +2551,11 @@ export function initZoningPlanStudio() {
       });
     }
 
-    // Populate Block Function / Zoning Code select dropdown inside inspector
     const codeSel = dockEl.querySelector('#zp-sel-code');
     if (codeSel) {
       codeSel.innerHTML = ZONING_CODE_ORDER.map((code) => {
         const cls = ZONING_CLASSES[code];
-        return `<option value="${cls.code}">${cls.code} — ${cls.name}</option>`;
+        return `<option value="${cls.code}">${cls.name} (${cls.code})</option>`;
       }).join('');
       codeSel.addEventListener('change', async () => {
         const z = zpState.zones.find((item) => item.id === zpState.selectedZoneId);
@@ -1837,12 +2567,14 @@ export function initZoningPlanStudio() {
         pushZpUndo();
         const cls = ZONING_CLASSES[codeSel.value] || ZONING_CLASSES.R2;
         z.code = cls.code;
-        z.name = `${cls.code} · ${cls.short}`;
+        z.name = `${z.id} · ${cls.short}`;
         z.taks = cls.defaultTaks;
         z.kaks = cls.defaultKaks;
         z.maxFloors = cls.defaultMaxFloors;
+        z.hmax = cls.defaultHmax;
         z.frontSetback = cls.frontSetback;
         z.sideSetback = cls.sideSetback;
+        z.rearSetback = cls.rearSetback;
         z.order = cls.order;
         z.roofShape = cls.roofShape;
         syncUi();
@@ -1850,7 +2582,6 @@ export function initZoningPlanStudio() {
       });
     }
 
-    // Existing Block Behavior toggle (Function Only vs Redevelop TAKS)
     dockEl.querySelector('#zp-mode-preserve')?.addEventListener('click', () => {
       const z = zpState.zones.find((item) => item.id === zpState.selectedZoneId);
       if (z) setExistingBlockMode(z, 'preserve');
@@ -1860,7 +2591,6 @@ export function initZoningPlanStudio() {
       if (z) setExistingBlockMode(z, 'parametric');
     });
 
-    // Display mode & 2D/3D camera switches
     dockEl.querySelector('#zp-mode-schematic')?.addEventListener('click', () => setDisplayMode(true));
     dockEl.querySelector('#zp-mode-realistic')?.addEventListener('click', () => setDisplayMode(false));
     dockEl.querySelector('#zp-cam-2d')?.addEventListener('click', () => setPlanCameraMode(true));
@@ -1870,8 +2600,12 @@ export function initZoningPlanStudio() {
       savePersistedSettings();
       renderZoneOverlays();
     });
+    dockEl.querySelector('#zp-show-silhouette')?.addEventListener('change', (e) => {
+      zpState.showSilhouetteCones = Boolean(e.target.checked);
+      renderZoneOverlays();
+      syncUi();
+    });
 
-    // Tool switches
     dockEl.querySelectorAll('[data-zp-tool]').forEach((btn) => {
       btn.addEventListener('click', () => {
         setZpTool(btn.dataset.zpTool);
@@ -1879,34 +2613,32 @@ export function initZoningPlanStudio() {
       });
     });
 
-    // Quick actions
     dockEl.querySelector('#zp-sample-district')?.addEventListener('click', runSampleDistrict);
     dockEl.querySelector('#zp-auto-roads')?.addEventListener('click', runAutoZoneRoads);
     dockEl.querySelector('#zp-edit-roads')?.addEventListener('click', () => {
       setZoningPlanOpen(false);
       setCadOpen(true);
       setCadTool('editroad');
-      setStatus('Road Edit active: drag or draw roads — parametric blocks auto-update around the new road shape.');
+      setStatus('Yol Düzenleme etkin: yolları sürükleyin veya düzenleyin.');
     });
     dockEl.querySelector('#zp-draw-road')?.addEventListener('click', () => {
       setZoningPlanOpen(false);
       setCadOpen(true);
       setCadTool('road');
-      setStatus('Draw Road active: click road points on terrain — buildings along the corridor adjust cleanly.');
+      setStatus('Yol Çizimi etkin: arazide yol noktalarını tıklayın.');
     });
     dockEl.querySelector('#zp-sync-roads')?.addEventListener('click', async () => {
       if (zpState.zones.length) {
-        await applySolvedZonesAndRebuild(null, 'Synced active Urban Blocks to the current road network.');
+        await applySolvedZonesAndRebuild(null, 'Aktif imar adaları yol ağıyla eşlendi.');
       }
       await syncBuildingsToRoadNetwork();
     });
 
-    // Standalone Building Inspector controls
     const bldCodeSel = dockEl.querySelector('#zp-bld-code');
     if (bldCodeSel) {
       bldCodeSel.innerHTML = ZONING_CODE_ORDER.map((code) => {
         const cls = ZONING_CLASSES[code];
-        return `<option value="${cls.code}">${cls.code} — ${cls.name}</option>`;
+        return `<option value="${cls.code}">${cls.name} (${cls.code})</option>`;
       }).join('');
       bldCodeSel.addEventListener('change', async () => {
         const feat = state.layerDataCache?.buildingsFc?.features?.[zpState.selectedBuildingIndex];
@@ -1916,7 +2648,7 @@ export function initZoningPlanStudio() {
         feat.properties = { ...(feat.properties || {}), zoning_code: cls.code, function: cls.fn };
         saveActivePlanSnapshot();
         syncUi();
-        setStatus(`Updated building function to ${cls.code} (${cls.short}).`);
+        setStatus(`Bina fonksiyonu ${cls.short} (${cls.code}) yapıldı.`);
         await rebuildSceneSafe();
         requestRender();
       });
@@ -1933,7 +2665,7 @@ export function initZoningPlanStudio() {
         delete feat.properties.height_m;
         saveActivePlanSnapshot();
         syncUi();
-        setStatus(`Updated building height to ${fl}F.`);
+        setStatus(`Bina yüksekliği ${fl} kat olarak güncellendi.`);
         await rebuildSceneSafe();
         requestRender();
       });
@@ -1945,10 +2677,10 @@ export function initZoningPlanStudio() {
       if (!zpState.zones.length) {
         const ty = terrainLocalYAt(0, 0);
         controls.target.set(0, ty, 0);
-        camera.position.set(0, ty + (zpState.isPlan2D ? 560 : 320), zpState.isPlan2D ? 0.8 : -420);
+        camera.position.set(0, ty + (zpState.isPlan2D ? 560 : 320), zpState.isPlan2D ? -0.8 : -420);
         controls.update();
         requestRender();
-        setStatus('Framed Galata–Karakoy historic core.');
+        setStatus('Galata–Karaköy tarihi merkezi kadrajlandı.');
         return;
       }
       let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
@@ -1964,28 +2696,84 @@ export function initZoningPlanStudio() {
       const ty = terrainLocalYAt(cx, cz);
       controls.target.set(cx, ty, cz);
       if (zpState.isPlan2D) {
-        camera.position.set(cx, ty + span * 1.05, cz + 0.8);
+        camera.position.set(cx, ty + span * 1.05, cz - 0.8);
       } else {
         camera.position.set(cx + span * 0.55, ty + span * 0.48, cz - span * 0.55);
       }
       controls.update();
+      updateVisibleZoneStamps();
       requestRender();
-      setStatus(`Framed ${zpState.zones.length} Urban Blocks.`);
+      setStatus(`${zpState.zones.length} kentsel ada kadrajlandı.`);
     });
     dockEl.querySelector('#zp-export-sheet')?.addEventListener('click', exportPlanSheetPng);
+    dockEl.querySelector('#zp-export-pdf')?.addEventListener('click', exportPlanSheetPdf);
     dockEl.querySelector('#zp-export-geojson')?.addEventListener('click', exportZoningGeoJson);
+    dockEl.querySelector('#zp-preview-sheet')?.addEventListener('click', openPlanSheetPreview);
     dockEl.querySelector('#zp-clear-zones')?.addEventListener('click', resetToBaseUrbanBlocks);
     dockEl.querySelector('#zp-sel-delete')?.addEventListener('click', deleteSelectedZone);
     dockEl.querySelector('#zp-close')?.addEventListener('click', () => setZoningPlanOpen(false));
 
-    // Parametric TAKS / KAKS / Setback / Order sliders (live regeneration for parametric blocks)
+    // B1: A3 Pafta Önizleme Modalı düğmeleri
+    document.getElementById('zp-modal-dl-png')?.addEventListener('click', exportPlanSheetPng);
+    document.getElementById('zp-modal-dl-pdf')?.addEventListener('click', exportPlanSheetPdf);
+    document.getElementById('zp-sheet-modal-close')?.addEventListener('click', () => {
+      document.getElementById('zp-sheet-modal')?.classList.add('hidden');
+    });
+
+    // B3: Yan Yana karşılaştırma ayırıcı sürükleme
+    const zpDivider = document.getElementById('zp-split-divider');
+    if (zpDivider) {
+      let dragging = false;
+      zpDivider.addEventListener('pointerdown', (e) => {
+        dragging = true;
+        zpDivider.setPointerCapture(e.pointerId);
+        e.stopPropagation();
+        e.preventDefault();
+      });
+      zpDivider.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        const w = Math.max(1, window.innerWidth);
+        const leftOffset = Math.max(0, Math.min(Math.round(w * 0.45), Math.round(state.leftPanelOffsetPx || 0)));
+        const availW = Math.max(80, w - leftOffset);
+        const frac = Math.max(0.25, Math.min(0.75, (e.clientX - leftOffset) / availW));
+        zpState.splitFraction = frac;
+        if (state.zoningSplit) state.zoningSplit.fraction = frac;
+        positionSplitDivider();
+        requestRender();
+      });
+      const stopDrag = () => { dragging = false; };
+      zpDivider.addEventListener('pointerup', stopDrag);
+      zpDivider.addEventListener('pointercancel', stopDrag);
+    }
+    window.addEventListener('resize', () => {
+      if (zpState.splitCompareActive) {
+        positionSplitDivider();
+        updateSplitSummaryBar();
+      }
+    });
+    window.addEventListener('planx-panel-layout', () => {
+      if (zpState.splitCompareActive) {
+        requestAnimationFrame(() => {
+          positionSplitDivider();
+          updateSplitSummaryBar();
+        });
+      }
+    });
+
+    // Item 7: Plan Decision sliders work on BOTH preserved existing blocks (for live compliance audit) AND parametric blocks!
     const bindZoneRange = (id, key, isFloat = true) => {
       const el = dockEl.querySelector(`#${id}`);
       if (!el) return;
       el.addEventListener('input', () => {
         const z = zpState.zones.find((item) => item.id === zpState.selectedZoneId);
-        if (!z || isPreservedExistingBlock(z)) return;
-        z[key] = isFloat ? parseFloat(el.value) : Math.round(Number(el.value));
+        if (!z) return;
+        const val = isFloat ? parseFloat(el.value) : Math.round(Number(el.value));
+        z[key] = val;
+        if (key === 'maxFloors') {
+          z.hmax = Number((val * 3.1 + 0.5).toFixed(1));
+        } else if (key === 'hmax') {
+          z.maxFloors = Math.max(1, Math.round((val - 0.5) / 3.1));
+        }
         syncUi();
         scheduleLiveZoneSolve(z.id);
       });
@@ -1993,26 +2781,33 @@ export function initZoningPlanStudio() {
     bindZoneRange('zp-sel-taks', 'taks', true);
     bindZoneRange('zp-sel-kaks', 'kaks', true);
     bindZoneRange('zp-sel-maxf', 'maxFloors', false);
+    bindZoneRange('zp-sel-hmax', 'hmax', true);
     bindZoneRange('zp-sel-front', 'frontSetback', true);
     bindZoneRange('zp-sel-side', 'sideSetback', true);
+    bindZoneRange('zp-sel-rear', 'rearSetback', true);
 
     const orderSel = dockEl.querySelector('#zp-sel-order');
     orderSel?.addEventListener('change', () => {
       const z = zpState.zones.find((item) => item.id === zpState.selectedZoneId);
-      if (!z || isPreservedExistingBlock(z)) return;
+      if (!z) return;
       z.order = orderSel.value;
       syncUi();
       scheduleLiveZoneSolve(z.id);
     });
   }
 
-  // Subscribe to CAD Studio road edits so parametric Zoning Blocks re-solve around new roads
-  // without touching preserved existing Urban Blocks!
   onRoadNetworkChanged(() => {
     if (!zpState.zones.length) return;
     solveZonesIntoSceneData(null);
     renderZoneOverlays();
     syncUi();
+  });
+
+  // Update screen-space stamp culling smoothly whenever camera orbits/zooms/pans
+  controls.addEventListener('change', () => {
+    if (zoningOverlayGroup.visible && zpState.stampEntries.length) {
+      updateVisibleZoneStamps();
+    }
   });
 
   const canvas = renderer.domElement;

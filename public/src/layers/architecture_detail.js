@@ -218,29 +218,30 @@ function buildGalataTowerLandmark(cx, cz, baseY, foundationDepth) {
     return m;
   };
 
+  // Real-world Galata Tower dimensions: ~16.0 m outer diameter (radius 8.0 m), ~62.6 m total height
   // 1. Deep hillside stone foundation plinth (zero floating corners on Galata ridge)
   const plinthH = Math.max(2.6, foundationDepth + 1.8);
-  addPart(new THREE.CylinderGeometry(8.55, 8.95, plinthH, 28), stoneMat, 1.2 - plinthH * 0.5);
+  addPart(new THREE.CylinderGeometry(8.0, 8.15, plinthH, 32), stoneMat, 1.2 - plinthH * 0.5);
 
-  // 2. Lower heavy battered medieval Genoese base collar
-  addPart(new THREE.CylinderGeometry(8.25, 8.55, 4.8, 28), stoneMat, 3.6);
+  // 2. Lower heavy battered medieval Genoese base collar (outer diameter 16.0 m)
+  addPart(new THREE.CylinderGeometry(7.85, 8.0, 4.8, 32), stoneMat, 3.6);
 
-  // 3. Main cylindrical medieval stone tower drum (height ~33.5 m)
-  addPart(new THREE.CylinderGeometry(7.65, 8.15, 33.5, 32), stoneMat, 6.0 + 16.75);
+  // 3. Main cylindrical medieval stone tower drum (height ~33.5 m, tapering slightly 7.85 -> 7.35 m)
+  addPart(new THREE.CylinderGeometry(7.35, 7.85, 33.5, 32), stoneMat, 6.0 + 16.75);
 
   // 4. Carved horizontal limestone string courses dividing the medieval stories
   for (const bandY of [14.5, 24.0, 33.2, 38.6]) {
-    addPart(new THREE.CylinderGeometry(8.02, 8.02, 0.55, 32), sharedMats.galataTrim, bandY);
+    addPart(new THREE.CylinderGeometry(7.72, 7.72, 0.5, 32), sharedMats.galataTrim, bandY);
   }
 
   // 5. Recessed medieval arched windows around the upper shaft
-  const slitGeo = new THREE.BoxGeometry(1.15, 2.35, 0.45);
+  const slitGeo = new THREE.BoxGeometry(1.05, 2.25, 0.42);
   for (const ringY of [20.5, 29.2]) {
     const count = 8;
     for (let i = 0; i < count; i++) {
       const ang = (i / count) * Math.PI * 2 + (ringY > 25 ? 0.39 : 0);
       const m = new THREE.Mesh(slitGeo, sharedMats.galataPavilionGlass);
-      m.position.set(Math.cos(ang) * 7.82, ringY, Math.sin(ang) * 7.82);
+      m.position.set(Math.cos(ang) * 7.52, ringY, Math.sin(ang) * 7.52);
       m.rotation.y = -ang + Math.PI * 0.5;
       g.add(m);
     }
@@ -248,69 +249,69 @@ function buildGalataTowerLandmark(cx, cz, baseY, foundationDepth) {
 
   // 6. Sculpted stone corbel bracket ring (machicolations supporting the 360° observation deck)
   const corbelY = 39.8;
-  const corbelGeo = new THREE.BoxGeometry(0.62, 1.55, 1.25);
+  const corbelGeo = new THREE.BoxGeometry(0.56, 1.48, 1.12);
   for (let i = 0; i < 24; i++) {
     const ang = (i / 24) * Math.PI * 2;
     const m = new THREE.Mesh(corbelGeo, sharedMats.galataTrim);
-    m.position.set(Math.cos(ang) * 8.1, corbelY, Math.sin(ang) * 8.1);
+    m.position.set(Math.cos(ang) * 7.75, corbelY, Math.sin(ang) * 7.75);
     m.rotation.y = -ang + Math.PI * 0.5;
     m.castShadow = true;
     g.add(m);
   }
 
-  // 7. Projecting 360° Observation Balcony Deck (y = 40.9 m)
-  addPart(new THREE.CylinderGeometry(8.85, 8.65, 0.72, 32), sharedMats.galataTrim, 40.9);
+  // 7. Projecting 360° Observation Balcony Deck (y = 40.9 m, outer diameter 16.7 m)
+  addPart(new THREE.CylinderGeometry(8.35, 8.15, 0.70, 32), sharedMats.galataTrim, 40.9);
 
   // 8. Ornate dark wrought-iron observation gallery balustrade (top ring + stanchion posts)
-  const railGeo = new THREE.TorusGeometry(8.68, 0.09, 8, 36);
+  const railGeo = new THREE.TorusGeometry(8.18, 0.085, 8, 36);
   const topRail = new THREE.Mesh(railGeo, sharedMats.ironRailing);
   topRail.rotation.x = Math.PI * 0.5;
-  topRail.position.y = 42.35;
+  topRail.position.y = 42.32;
   g.add(topRail);
   const midRail = new THREE.Mesh(railGeo, sharedMats.ironRailing);
   midRail.rotation.x = Math.PI * 0.5;
-  midRail.position.y = 41.80;
+  midRail.position.y = 41.78;
   g.add(midRail);
-  const postGeo = new THREE.CylinderGeometry(0.05, 0.05, 1.2, 6);
+  const postGeo = new THREE.CylinderGeometry(0.05, 0.05, 1.18, 6);
   for (let i = 0; i < 36; i++) {
     const ang = (i / 36) * Math.PI * 2;
     const p = new THREE.Mesh(postGeo, sharedMats.ironRailing);
-    p.position.set(Math.cos(ang) * 8.68, 41.82, Math.sin(ang) * 8.68);
+    p.position.set(Math.cos(ang) * 8.18, 41.80, Math.sin(ang) * 8.18);
     g.add(p);
   }
 
-  // 9. Upper recessed Arched Observation Pavilion Drum (y = 41.2 .. 48.2 m)
-  addPart(new THREE.CylinderGeometry(6.35, 6.45, 7.0, 28), sharedMats.galataTrim, 44.7);
+  // 9. Upper recessed Arched Observation Pavilion Drum (y = 41.2 .. 48.0 m)
+  addPart(new THREE.CylinderGeometry(6.0, 6.1, 6.8, 28), sharedMats.galataTrim, 44.6);
   // 14 tall arched panoramic pavilion windows around the gallery
-  const pavWinGeo = new THREE.BoxGeometry(1.42, 3.6, 0.35);
+  const pavWinGeo = new THREE.BoxGeometry(1.32, 3.45, 0.34);
   for (let i = 0; i < 14; i++) {
     const ang = (i / 14) * Math.PI * 2;
     const w = new THREE.Mesh(pavWinGeo, sharedMats.galataPavilionGlass);
-    w.position.set(Math.cos(ang) * 6.32, 44.5, Math.sin(ang) * 6.32);
+    w.position.set(Math.cos(ang) * 5.96, 44.4, Math.sin(ang) * 5.96);
     w.rotation.y = -ang + Math.PI * 0.5;
     g.add(w);
   }
   // Upper stone cornice collar beneath the conical spire
-  addPart(new THREE.CylinderGeometry(6.95, 6.55, 0.9, 28), sharedMats.galataTrim, 48.4);
+  addPart(new THREE.CylinderGeometry(6.55, 6.2, 0.85, 28), sharedMats.galataTrim, 48.2);
 
-  // 10. Iconic Steep Standing-Seam Lead Conical Spire (y = 48.8 .. 61.2 m)
-  addPart(new THREE.ConeGeometry(6.85, 12.6, 28, 1), leadMat, 48.8 + 6.3);
+  // 10. Iconic Steep Standing-Seam Lead Conical Spire (y = 48.6 .. 60.6 m)
+  addPart(new THREE.ConeGeometry(6.48, 12.0, 28, 1), leadMat, 48.6 + 6.0);
 
   // 11. Four small lead-roofed spire dormer vents around mid-cone
-  const dormerGeo = new THREE.BoxGeometry(0.95, 1.4, 1.15);
+  const dormerGeo = new THREE.BoxGeometry(0.88, 1.32, 1.05);
   for (let i = 0; i < 4; i++) {
     const ang = (i / 4) * Math.PI * 2 + Math.PI * 0.25;
     const d = new THREE.Mesh(dormerGeo, leadMat);
-    d.position.set(Math.cos(ang) * 4.5, 53.0, Math.sin(ang) * 4.5);
+    d.position.set(Math.cos(ang) * 4.2, 52.6, Math.sin(ang) * 4.2);
     d.rotation.y = -ang + Math.PI * 0.5;
     g.add(d);
   }
 
   // 12. Golden-bronze Ottoman Alem Finial crowning the 62.6 m peak
-  addPart(new THREE.CylinderGeometry(0.11, 0.18, 3.4, 10), sharedMats.brassGold, 62.4, false, false);
-  addPart(new THREE.SphereGeometry(0.46, 12, 10), sharedMats.brassGold, 61.7, false, false);
-  addPart(new THREE.SphereGeometry(0.32, 10, 8), sharedMats.brassGold, 62.6, false, false);
-  addPart(new THREE.SphereGeometry(0.20, 10, 8), sharedMats.brassGold, 63.3, false, false);
+  addPart(new THREE.CylinderGeometry(0.10, 0.16, 2.4, 10), sharedMats.brassGold, 61.4, false, false);
+  addPart(new THREE.SphereGeometry(0.42, 12, 10), sharedMats.brassGold, 60.9, false, false);
+  addPart(new THREE.SphereGeometry(0.28, 10, 8), sharedMats.brassGold, 61.7, false, false);
+  addPart(new THREE.SphereGeometry(0.18, 10, 8), sharedMats.brassGold, 62.4, false, false);
 
   return g;
 }

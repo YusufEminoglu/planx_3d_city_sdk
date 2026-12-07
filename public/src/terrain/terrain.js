@@ -3,6 +3,7 @@
 // base map), flattened block plateaus, and terrainLocalYAt(), the ground
 // height every layer stands on.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { t } from '../ui_text.js';
 import {
   LOCAL_X_SIGN, getPolygonRings, geometryBounds, mergeBounds, pointInLocalPolys, pointInRingLocal
@@ -884,127 +885,250 @@ function demExtentSidePolylines(width, depth) {
   return [north, east, south, west];
 }
 
+/** Convert loaded OSM water polygons (Haliç + Boğaz) to local (x, z) rings with bboxes. */
+function getWaterPolygonsLocal() {
+  const feats = state.layerDataCache?.waterFc?.features || [];
+  const polys = [];
+  for (const f of feats) {
+    for (const poly of getPolygonRings(f.geometry)) {
+      const outer = poly[0];
+      if (!outer || outer.length < 3) continue;
+      const ring = outer.map((c) => metersToLocal(c[0], c[1]));
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      for (const [x, z] of ring) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
+      const holes = [];
+      for (let h = 1; h < poly.length; h++) {
+        if (poly[h]?.length >= 3) holes.push(poly[h].map((c) => metersToLocal(c[0], c[1])));
+      }
+      polys.push({ ring, holes, minX, maxX, minZ, maxZ });
+    }
+  }
+  return polys;
+}
+
+function pointInWaterPolysLocal(x, z, waterPolys) {
+  for (let i = 0; i < waterPolys.length; i++) {
+    const wp = waterPolys[i];
+    if (x < wp.minX || x > wp.maxX || z < wp.minZ || z > wp.maxZ) continue;
+    if (!pointInRingLocal(x, z, wp.ring)) continue;
+    let inHole = false;
+    for (let h = 0; h < wp.holes.length; h++) {
+      if (pointInRingLocal(x, z, wp.holes[h])) { inHole = true; break; }
+    }
+    if (!inHole) return true;
+  }
+  return false;
+}
+
 function buildTerrainSideSkirt(width, depth, demMin, fallbackHeight) {
   clearGroup(terrainSideGroup);
-  if (!settings.showTerrainSides) return;
-  const baseY = demMin - Math.max(0, Number(settings.terrainSideDrop) || 0);
-  const positions = [];
-  const colors = [];
-  const indices = [];
-  const baseColor = new THREE.Color(settings.terrainSideColor || '#d9fbf5');
-  const lowerColor = baseColor.clone().lerp(new THREE.Color(0xffffff), 0.55);
+  const plan2D = Boolean(settings.plan2DMode);
 
-  const addVertex = (x, y, z, color) => {
-    positions.push(x, y, z);
-    colors.push(color.r, color.g, color.b);
-    return positions.length / 3 - 1;
-  };
-  const addStrip = (points) => {
-    let prevTop = null;
-    let prevBottom = null;
-    const topHeights = smoothSideLineHeights(points, fallbackHeight);
-    for (let i = 0; i < points.length; i++) {
-      const [x, z] = points[i];
-      const topY = topHeights[i];
-      const top = addVertex(x, topY, z, baseColor);
-      const bottom = addVertex(x, baseY, z, lowerColor);
-      if (prevTop !== null) {
-        indices.push(prevTop, top, prevBottom, top, bottom, prevBottom);
+  // In 2D 1/1000 Plan view, omit vertical model skirt walls & bottom slabs (A6: removes grey trapezium curtain).
+  if (!plan2D && settings.showTerrainSides) {
+    const baseY = demMin - Math.max(0, Number(settings.terrainSideDrop) || 0);
+    const positions = [];
+    const colors = [];
+    const indices = [];
+    const baseColor = new THREE.Color(settings.terrainSideColor || '#d9fbf5');
+    const lowerColor = baseColor.clone().lerp(new THREE.Color(0xffffff), 0.55);
+
+    const addVertex = (x, y, z, color) => {
+      positions.push(x, y, z);
+      colors.push(color.r, color.g, color.b);
+      return positions.length / 3 - 1;
+    };
+    const addStrip = (points) => {
+      let prevTop = null;
+      let prevBottom = null;
+      const topHeights = smoothSideLineHeights(points, fallbackHeight);
+      for (let i = 0; i < points.length; i++) {
+        const [x, z] = points[i];
+        const topY = topHeights[i];
+        const top = addVertex(x, topY, z, baseColor);
+        const bottom = addVertex(x, baseY, z, lowerColor);
+        if (prevTop !== null) {
+          indices.push(prevTop, top, prevBottom, top, bottom, prevBottom);
+        }
+        prevTop = top;
+        prevBottom = bottom;
       }
-      prevTop = top;
-      prevBottom = bottom;
-    }
-  };
+    };
 
-  const roiLines = roiSidePolylines();
-  const sideLines = roiLines.length ? roiLines : demExtentSidePolylines(width, depth);
-  sideLines.forEach(addStrip);
+    // Always follow outer DEM extent rather than interior ROI polygon so no curtain wall slices across terrain
+    const sideLines = demExtentSidePolylines(width, depth);
+    sideLines.forEach(addStrip);
 
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
-  const mat = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    transparent: false,
-    opacity: 1,
-    roughness: 0.88,
-    metalness: 0.0,
-    side: THREE.DoubleSide,
-    depthWrite: true
-  });
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.receiveShadow = true;
-  mesh.renderOrder = -40;
-  terrainSideGroup.add(mesh);
-
-  const addBottomPolygon = (rings) => {
-    if (!rings || !rings[0] || rings[0].length < 3) return;
-    const outer = rings[0].map((coord) => metersToLocal(coord[0], coord[1]));
-    const shape = new THREE.Shape();
-    outer.forEach(([x, z], idx) => { if (idx === 0) shape.moveTo(x, z); else shape.lineTo(x, z); });
-    for (let r = 1; r < rings.length; r++) {
-      const holePts = rings[r].map((coord) => metersToLocal(coord[0], coord[1]));
-      if (holePts.length < 3) continue;
-      const hole = new THREE.Path();
-      holePts.forEach(([x, z], idx) => { if (idx === 0) hole.moveTo(x, z); else hole.lineTo(x, z); });
-      shape.holes.push(hole);
-    }
-    const bottomGeo = new THREE.ShapeGeometry(shape);
-    const bottomPos = bottomGeo.attributes.position;
-    for (let i = 0; i < bottomPos.count; i++) {
-      const x = bottomPos.getX(i);
-      const z = bottomPos.getY(i);
-      bottomPos.setXYZ(i, x, baseY, z);
-    }
-    bottomGeo.computeVertexNormals();
-    const bottomMat = new THREE.MeshStandardMaterial({
-      color: baseColor,
-      roughness: 0.9,
-      metalness: 0,
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    const mat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      transparent: false,
+      opacity: 1,
+      roughness: 0.88,
+      metalness: 0.0,
       side: THREE.DoubleSide,
       depthWrite: true
     });
-    const bottomMesh = new THREE.Mesh(bottomGeo, bottomMat);
-    bottomMesh.receiveShadow = true;
-    bottomMesh.renderOrder = -41;
-    terrainSideGroup.add(bottomMesh);
-  };
-
-  const roiFeatures = state.layerDataCache?.roi?.features || [];
-  if (roiFeatures.length) {
-    roiFeatures.forEach((feature) => getPolygonRings(feature.geometry).forEach(addBottomPolygon));
-  } else {
-    addBottomPolygon([[
-      [state.bounds.minX, state.bounds.minY],
-      [state.bounds.maxX, state.bounds.minY],
-      [state.bounds.maxX, state.bounds.maxY],
-      [state.bounds.minX, state.bounds.maxY],
-      [state.bounds.minX, state.bounds.minY]
-    ]]);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.receiveShadow = true;
+    mesh.renderOrder = -40;
+    terrainSideGroup.add(mesh);
   }
 
-  // Translucent reflective coastal water plane when real DEM includes sea level (e.g., Golden Horn / Bosphorus)
-  if (Number.isFinite(demMin) && demMin <= 0.85 && width > 40 && depth > 40) {
-    const waterGeo = new THREE.PlaneGeometry(Math.max(10, width - 1.2), Math.max(10, depth - 1.2), 1, 1);
-    const waterMat = new THREE.MeshStandardMaterial({
-      color: 0x3b7391,
-      roughness: 0.16,
-      metalness: 0.24,
-      transparent: true,
-      opacity: 0.84,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1
-    });
-    const waterMesh = new THREE.Mesh(waterGeo, waterMat);
-    waterMesh.rotation.x = -Math.PI / 2;
-    waterMesh.position.y = 0.58;
-    waterMesh.receiveShadow = true;
-    waterMesh.renderOrder = -25;
-    terrainSideGroup.add(waterMesh);
+  // A6: Neutral land tone outside DEM extent (NOT a giant sea circle!)
+  const horizonRadius = Math.max(width, depth, 1200) * 2.4;
+  const landBackdropGeo = new THREE.CircleGeometry(horizonRadius, 64);
+  const landBackdropMat = plan2D
+    ? new THREE.MeshBasicMaterial({ color: 0xf4f6f8, depthWrite: true })
+    : new THREE.MeshStandardMaterial({ color: 0xeaece7, roughness: 0.96, metalness: 0.0, depthWrite: true });
+  const landBackdrop = new THREE.Mesh(landBackdropGeo, landBackdropMat);
+  landBackdrop.name = 'PlanX_Land_Horizon';
+  landBackdrop.rotation.x = -Math.PI / 2;
+  landBackdrop.position.y = -2.25;
+  landBackdrop.receiveShadow = !plan2D;
+  landBackdrop.renderOrder = -36;
+  terrainSideGroup.add(landBackdrop);
+
+  // A6 & A9: Sea surface rendered STRICTLY inside real OSM water polygons (Haliç + İstanbul Boğazı)
+  const waterPolys = getWaterPolygonsLocal();
+  if (waterPolys.length) {
+    const waterGeos = [];
+    for (const wp of waterPolys) {
+      const shape = new THREE.Shape();
+      // Shape lives in XY; rotating by -PI/2 around X maps (x, y) -> (x, 0, -y), so pass (x, -z)
+      shape.moveTo(wp.ring[0][0], -wp.ring[0][1]);
+      for (let i = 1; i < wp.ring.length; i++) {
+        shape.lineTo(wp.ring[i][0], -wp.ring[i][1]);
+      }
+      shape.closePath();
+      for (const holeRing of wp.holes) {
+        const hole = new THREE.Path();
+        hole.moveTo(holeRing[0][0], -holeRing[0][1]);
+        for (let i = 1; i < holeRing.length; i++) hole.lineTo(holeRing[i][0], -holeRing[i][1]);
+        hole.closePath();
+        shape.holes.push(hole);
+      }
+      const g = new THREE.ShapeGeometry(shape);
+      g.rotateX(-Math.PI / 2);
+      waterGeos.push(g);
+    }
+    const mergedWater = waterGeos.length === 1 ? waterGeos[0] : mergeGeometries(waterGeos, false);
+    if (waterGeos.length > 1) waterGeos.forEach((g) => g.dispose());
+    if (mergedWater) {
+      const waterMat = plan2D
+        ? new THREE.MeshBasicMaterial({
+          color: 0xcbe3f6,
+          depthWrite: true,
+          side: THREE.DoubleSide
+        })
+        : new THREE.MeshStandardMaterial({
+          color: 0x225d7c,
+          roughness: 0.18,
+          metalness: 0.16,
+          transparent: false,
+          depthWrite: true,
+          side: THREE.DoubleSide
+        });
+      const waterMesh = new THREE.Mesh(mergedWater, waterMat);
+      waterMesh.name = 'PlanX_Sea_Surface';
+      waterMesh.position.y = 0.25;
+      waterMesh.receiveShadow = !plan2D;
+      waterMesh.renderOrder = -24;
+      terrainSideGroup.add(waterMesh);
+    }
   }
+}
+
+/**
+ * A7: Real OSM 300 m buffer context buildings rendered as clean light-grey LOD0 massing.
+ * Zero procedural/fabricated cubes — if real OSM context footprints are absent, render nothing.
+ */
+function buildRealOsmContextMassing() {
+  state.contextBuildingCount = 0;
+  if (settings.plan2DMode || !settings.showOutsideRoiTerrain || !settings.showBuildings) return;
+  const ctxFeats = state.layerDataCache?.contextBuildingsFc?.features || [];
+  if (!ctxFeats.length) return;
+
+  const waterPolys = getWaterPolygonsLocal();
+  const geos = [];
+  let builtCount = 0;
+
+  for (const f of ctxFeats) {
+    const props = f.properties || {};
+    const heightM = Math.max(4.5, Math.min(34, Number(props.height) || (Number(props.levels) || 4) * 3.1));
+    for (const poly of getPolygonRings(f.geometry)) {
+      const outer = poly[0];
+      if (!outer || outer.length < 3) continue;
+      const localRing = outer.map((c) => metersToLocal(c[0], c[1]));
+
+      // Compute centroid & minimum terrain ground height; skip anything over water
+      let cx = 0, cz = 0;
+      let minGroundY = Infinity;
+      let maxGroundY = -Infinity;
+      for (const [lx, lz] of localRing) {
+        cx += lx;
+        cz += lz;
+        const gy = terrainLocalYAt(lx, lz);
+        if (gy < minGroundY) minGroundY = gy;
+        if (gy > maxGroundY) maxGroundY = gy;
+      }
+      cx /= localRing.length;
+      cz /= localRing.length;
+      if (!Number.isFinite(minGroundY) || maxGroundY < 0.8) continue;
+      if (waterPolys.length && pointInWaterPolysLocal(cx, cz, waterPolys)) continue;
+
+      const shape = new THREE.Shape();
+      shape.moveTo(localRing[0][0], -localRing[0][1]);
+      for (let i = 1; i < localRing.length; i++) {
+        shape.lineTo(localRing[i][0], -localRing[i][1]);
+      }
+      shape.closePath();
+
+      const baseDrop = 2.6;
+      const topY = maxGroundY + heightM;
+      const bottomY = minGroundY - baseDrop;
+      const extrudeDepth = Math.max(3.5, topY - bottomY);
+
+      const g = new THREE.ExtrudeGeometry(shape, { depth: extrudeDepth, bevelEnabled: false });
+      // Rotate -PI/2 around X: shape (x, -z, 0..depth) -> world (x, 0..depth, z)
+      g.rotateX(-Math.PI / 2);
+      g.translate(0, bottomY, 0);
+      const nonIdx = g.index ? g.toNonIndexed() : g;
+      if (nonIdx !== g) g.dispose();
+      // Keep only position + normal so mergeGeometries succeeds cleanly across every footprint
+      if (nonIdx.attributes.uv) nonIdx.deleteAttribute('uv');
+      nonIdx.computeVertexNormals();
+      geos.push(nonIdx);
+      builtCount++;
+    }
+  }
+
+  if (!geos.length) return;
+  const merged = mergeGeometries(geos, false);
+  geos.forEach((g) => g.dispose());
+  if (!merged) return;
+
+  const ctxMat = new THREE.MeshStandardMaterial({
+    color: 0xd6dbe0,
+    roughness: 0.94,
+    metalness: 0.01
+  });
+  const mesh = new THREE.Mesh(merged, ctxMat);
+  mesh.name = 'PlanX_Context_Massing';
+  mesh.castShadow = false;
+  mesh.receiveShadow = true;
+  mesh.renderOrder = -12;
+  terrainSideGroup.add(mesh);
+  state.contextBuildingCount = builtCount;
 }
 
 function currentTerrainSegments() {
@@ -1541,6 +1665,22 @@ export async function buildTerrain(blocksFc, buildToken = state.sceneBuildToken)
   if (state.layerDataCache?.roadsFc?.features?.length) {
     applyRoadCorridorGrading(pos, segments, width, depth, state.layerDataCache.roadsFc, state.rawDemSurfaceCache);
   }
+  // A6 & A9: Carve coastal bathymetry strictly inside real OSM water polygons so ZERO DEM bumps/slabs
+  // poke above the sea surface (y = 0.25 m) and land stays strictly on land.
+  const waterPolys = getWaterPolygonsLocal();
+  if (waterPolys.length || (Number.isFinite(zMin) && zMin <= 0.65 && state.rawDemSurfaceCache)) {
+    for (let i = 0; i < pos.count; i++) {
+      const lx = pos.getX(i);
+      const lz = -pos.getY(i);
+      const z = pos.getZ(i);
+      if (waterPolys.length && pointInWaterPolysLocal(lx, lz, waterPolys)) {
+        pos.setZ(i, -1.85);
+      } else if (!waterPolys.length && z <= 0.35) {
+        pos.setZ(i, -1.85);
+      }
+    }
+    pos.needsUpdate = true;
+  }
   const finalStats = terrainHeightStatsFromPositions(pos);
   state.terrainHeightStats = {
     ...finalStats,
@@ -1622,27 +1762,36 @@ export async function buildTerrain(blocksFc, buildToken = state.sceneBuildToken)
   const contourIntervals = autoContourInterval(elevSpan);
   const needsTopoShader = maskTextureToRoi || contoursActive;
 
-  const materialOptions = {
-    color: 0xffffff,
-    map: useTopoTint ? null : groundTex,
-    alphaMap: clipTerrainToRoi ? roiMaskTexture : null,
-    alphaTest: clipTerrainToRoi ? 0.02 : 0,
-    vertexColors: useTopoTint,
-    transparent: clipTerrainToRoi || (!maskTextureToRoi && terrainOpacity < 1),
-    opacity: maskTextureToRoi ? 1 : terrainOpacity,
-    roughness: useTopoTint ? 0.90 : ((useRasterTexture || useBaseMapTexture) ? 0.82 : 0.95),
-    metalness: 0.02,
-    depthWrite: true
-  };
+  const plan2D = Boolean(settings.plan2DMode);
+  const materialOptions = plan2D
+    ? {
+      color: 0xf4f6f8,
+      map: null,
+      roughness: 1.0,
+      metalness: 0.0,
+      depthWrite: true
+    }
+    : {
+      color: 0xffffff,
+      map: useTopoTint ? null : groundTex,
+      alphaMap: clipTerrainToRoi ? roiMaskTexture : null,
+      alphaTest: clipTerrainToRoi ? 0.02 : 0,
+      vertexColors: useTopoTint,
+      transparent: clipTerrainToRoi || (!maskTextureToRoi && terrainOpacity < 1),
+      opacity: maskTextureToRoi ? 1 : terrainOpacity,
+      roughness: useTopoTint ? 0.90 : ((useRasterTexture || useBaseMapTexture) ? 0.82 : 0.95),
+      metalness: 0.02,
+      depthWrite: true
+    };
   const mat = new THREE.MeshStandardMaterial(materialOptions);
   mat.userData.roiMaskTexture = roiMaskTexture;
 
-  if (needsTopoShader) {
+  if (!plan2D && needsTopoShader) {
     mat.extensions = { ...(mat.extensions || {}), derivatives: true };
     const contourHex = (!useTopoTint && !useBaseMapTexture && !useRasterTexture && settings.pavementStyle === 'Asphalt')
       ? '#dfd2ba'
       : '#3f3022';
-    const outsideColor = new THREE.Color(settings.terrainOutsideColor || '#edf2ef');
+    const outsideColor = new THREE.Color(settings.terrainOutsideColor || '#dfe4de');
     const contourColor = new THREE.Color(contourHex);
     mat.customProgramCacheKey = () => 'planx-terrain-topo-v1';
     mat.onBeforeCompile = (shader) => {
@@ -1720,11 +1869,12 @@ if (uContoursEnabled > 0.5) {
   state.terrainOverlayMesh = null;
 
   buildTerrainSideSkirt(width, depth, zMin, finalStats.avg);
+  buildRealOsmContextMassing();
   _lastTerrainY = finalStats.avg;   // stable terrain height for the fallback path
   refreshTopographyLegend();
-  const terrainLabel = state.demSampler?.flat ? 'Flat terrain plane' : (state.demSampler?.label || 'mydem.tif');
-  const viewSuffix = useTopoTint ? ` · ${analysisMode}` : (useBaseMapTexture ? ' · QGIS basemap' : '');
-  setStatus(`${t('demLoaded')} (${terrainLabel}${viewSuffix}). Z: ${zMin.toFixed(1)} - ${zMax.toFixed(1)} m`);
+  const terrainLabel = state.demSampler?.flat ? 'Düz arazi düzlemi' : (state.demSampler?.label || 'mydem.tif');
+  const viewSuffix = useTopoTint ? ` · ${analysisMode}` : (useBaseMapTexture ? ' · QGIS altlık' : '');
+  setStatus(`${t('demLoaded')} (${terrainLabel}${viewSuffix}). Kot: ${zMin.toFixed(1)} – ${zMax.toFixed(1)} m`);
   return true;
 }
 

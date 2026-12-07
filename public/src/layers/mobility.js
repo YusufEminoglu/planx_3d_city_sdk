@@ -882,29 +882,39 @@ export async function buildRoadsAndTraffic(roadsFc, buildToken = state.sceneBuil
   }
   if (isSceneBuildStale(buildToken)) return;
 
+  const plan2D = Boolean(settings.plan2DMode);
   const roadGeo = roads.build();
   if (roadGeo) {
-    const mat = createRoadMaterial({
-      map: surface?.map || null,
-      normalMap: surface?.normalMap || null,
-      markings: roadStyle !== 'ConcretePaver'
-    });
+    const mat = plan2D
+      ? new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        polygonOffset: true,
+        polygonOffsetFactor: -4,
+        polygonOffsetUnits: -4
+      })
+      : createRoadMaterial({
+        map: surface?.map || null,
+        normalMap: surface?.normalMap || null,
+        markings: roadStyle !== 'ConcretePaver'
+      });
     if (!settings.showRoads) {
       mat.transparent = true;
       mat.opacity = 0;
     }
-    setRoadMarkingFlags({
-      markings: settings.showRoadMarkings && settings.showRoads,
-      crosswalks: settings.showCrosswalks && settings.showRoads
-    });
+    if (!plan2D) {
+      setRoadMarkingFlags({
+        markings: settings.showRoadMarkings && settings.showRoads,
+        crosswalks: settings.showCrosswalks && settings.showRoads
+      });
+    }
     const mesh = new THREE.Mesh(roadGeo, mat);
-    mesh.receiveShadow = true;
-    mesh.renderOrder = 30;
+    mesh.receiveShadow = !plan2D;
+    mesh.renderOrder = plan2D ? 44 : 30;
     roadGroup.add(mesh);
   }
 
-  // Embankment sub-base skirt (keeps sloped mountain/ridge roads grounded cleanly).
-  const subBaseGeo = subBase.build();
+  // Embankment sub-base skirt (keeps sloped mountain/ridge roads grounded cleanly in 3D; omit in 2D Plan).
+  const subBaseGeo = !plan2D ? subBase.build() : null;
   if (subBaseGeo && settings.showRoads) {
     const baseMat = new THREE.MeshStandardMaterial({
       vertexColors: true,
@@ -920,8 +930,8 @@ export async function buildRoadsAndTraffic(roadsFc, buildToken = state.sceneBuil
     roadGroup.add(mesh);
   }
 
-  // Automatic Concrete Viaduct Bridge Decks, Parapets & Instanced Structural Piers
-  const vDeckGeo = viaductDeck.build();
+  // Automatic Concrete Viaduct Bridge Decks, Parapets & Instanced Structural Piers (3D only)
+  const vDeckGeo = !plan2D ? viaductDeck.build() : null;
   if (vDeckGeo && settings.showRoads) {
     const deckMat = new THREE.MeshStandardMaterial({
       vertexColors: true,
@@ -934,7 +944,7 @@ export async function buildRoadsAndTraffic(roadsFc, buildToken = state.sceneBuil
     mesh.renderOrder = 31;
     roadGroup.add(mesh);
   }
-  const vParGeo = viaductParapet.build();
+  const vParGeo = !plan2D ? viaductParapet.build() : null;
   if (vParGeo && settings.showRoads) {
     const parMat = new THREE.MeshStandardMaterial({
       vertexColors: true,
@@ -947,7 +957,7 @@ export async function buildRoadsAndTraffic(roadsFc, buildToken = state.sceneBuil
     mesh.renderOrder = 33;
     roadGroup.add(mesh);
   }
-  if (bridgePiers.length && settings.showRoads) {
+  if (!plan2D && bridgePiers.length && settings.showRoads) {
     const pierGeo = new THREE.BoxGeometry(1, 1, 1.35);
     pierGeo.translate(0, 0.5, 0);
     const pierMat = new THREE.MeshStandardMaterial({ color: 0xa6aeb8, roughness: 0.86, metalness: 0.04 });
@@ -979,17 +989,24 @@ export async function buildRoadsAndTraffic(roadsFc, buildToken = state.sceneBuil
     levelPlatform
   });
   if (jGeos.apronGeo) {
-    const jMat = createJunctionAsphaltMaterial({
-      map: surface?.map || null,
-      normalMap: surface?.normalMap || null,
-      markings: roadStyle !== 'ConcretePaver'
-    });
+    const jMat = plan2D
+      ? new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        polygonOffset: true,
+        polygonOffsetFactor: -5,
+        polygonOffsetUnits: -5
+      })
+      : createJunctionAsphaltMaterial({
+        map: surface?.map || null,
+        normalMap: surface?.normalMap || null,
+        markings: roadStyle !== 'ConcretePaver'
+      });
     const mesh = new THREE.Mesh(jGeos.apronGeo, jMat);
-    mesh.receiveShadow = true;
-    mesh.renderOrder = 30;
+    mesh.receiveShadow = !plan2D;
+    mesh.renderOrder = plan2D ? 44 : 30;
     roadGroup.add(mesh);
   }
-  if (jGeos.tableGeo) {
+  if (!plan2D && jGeos.tableGeo) {
     const paver = createPaverSurface();
     const tMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -1008,7 +1025,7 @@ export async function buildRoadsAndTraffic(roadsFc, buildToken = state.sceneBuil
     mesh.renderOrder = 31;
     roadGroup.add(mesh);
   }
-  if (jGeos.cobbleGeo) {
+  if (!plan2D && jGeos.cobbleGeo) {
     const cobble = createCobbleApronSurface();
     const cMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -1028,7 +1045,7 @@ export async function buildRoadsAndTraffic(roadsFc, buildToken = state.sceneBuil
     roadGroup.add(mesh);
   }
 
-  // Shared granite curb & landscaped turf materials for roundabout islands & central medians.
+  // Shared granite curb & landscaped turf materials for roundabout islands & central medians (3D only).
   const curbMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.82,
@@ -1046,22 +1063,22 @@ export async function buildRoadsAndTraffic(roadsFc, buildToken = state.sceneBuil
     polygonOffsetUnits: -3
   });
 
-  if (jGeos.curbGeo) {
+  if (!plan2D && jGeos.curbGeo) {
     const mesh = new THREE.Mesh(jGeos.curbGeo, curbMat);
     mesh.receiveShadow = true;
     mesh.castShadow = true;
     mesh.renderOrder = 32;
     roadGroup.add(mesh);
   }
-  if (jGeos.turfGeo) {
+  if (!plan2D && jGeos.turfGeo) {
     const mesh = new THREE.Mesh(jGeos.turfGeo, turfMat);
     mesh.receiveShadow = true;
     mesh.renderOrder = 32;
     roadGroup.add(mesh);
   }
 
-  // 3D raised landscaped central medians on divided boulevards.
-  if (settings.showRoads) {
+  // 3D raised landscaped central medians on divided boulevards (3D only).
+  if (!plan2D && settings.showRoads) {
     const medians = buildCentralMedians(lines, network, {
       curveFor: roadCurve,
       framesFor: curveFrames,
@@ -1086,9 +1103,11 @@ export async function buildRoadsAndTraffic(roadsFc, buildToken = state.sceneBuil
     }
   }
 
-  if (settings.showCars) spawnVehicles(lines);
-  buildTransitCorridor(lines);
-  buildBicycleTraffic();
+  if (settings.showCars && !plan2D) spawnVehicles(lines);
+  if (!plan2D) {
+    buildTransitCorridor(lines);
+    buildBicycleTraffic();
+  }
 }
 
 // --- Sidewalks and curbs ------------------------------------------------------
@@ -1543,8 +1562,8 @@ const CAR_HEADWAY = 1.3; // T: time gap, s
 const CAR_ACCEL = 1.6; // m/s2
 const CAR_BRAKE = 2.6; // comfortable deceleration, m/s2
 const TURN_SPEED = 5; // m/s through junctions
-const CAR_DRAW_DISTANCE = 450; // m
-const PERSON_DRAW_DISTANCE = 240; // m
+const CAR_DRAW_DISTANCE = 950; // m (visible from overview & close-up around Galata)
+const PERSON_DRAW_DISTANCE = 320; // m
 
 const traffic = {
   lanes: new Map(),
@@ -1695,7 +1714,12 @@ function carDirectionAllowed(line, dir) {
 }
 
 function spawnVehicles(lines) {
-  const rand = Math.random;
+  // Deterministic PRNG so vehicle count is 100% consistent across Info panel, Layers, and QA reports (A4)
+  let seed = 20261453;
+  const rand = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
   const lanes = [];
   let total = 0;
   lines.forEach((line, li) => {
@@ -1788,6 +1812,8 @@ function spawnVehicles(lines) {
   carGroup.add(traffic.carShadows.mesh);
   traffic.headlightPools = makePooledMesh(createBlobShadowGeometry(), createHeadlightPoolMaterial(), state.cars.length, 39);
   carGroup.add(traffic.headlightPools.mesh);
+  // Prime camera frustum before first vehicle matrix write so cars are immediately visible on load
+  updateViewFrustum();
   updateVehicles(0, true);
 }
 
@@ -2128,6 +2154,11 @@ function updateVehicles(dt, force = false) {
   const k = force ? 1 : 1 - Math.exp(-dt * 12);
   const kr = force ? 1 : 1 - Math.exp(-dt * 9);
   const minRoadClearance = Math.max(0.48, LAYER.road * 0.52);
+  const computeRoadSurfaceY = (line, curveY, latR, cx, cz) => {
+    const crownY = roadCrownOffset(latR, line.halfWidth, line.gutterWidth || 0.36, 0.85, settings.roadCamber !== false);
+    const refY = settings.levelRoadPlatform !== false ? curveY : smoothRoadDemY(cx, cz, terrainLocalYAt) + LAYER.road;
+    return Math.max(terrainLocalYAt(cx, cz) + minRoadClearance, refY + crownY);
+  };
   for (const car of state.cars) {
     const line = lines[car.line];
     const curve = line.curve;
@@ -2140,9 +2171,9 @@ function updateVehicles(dt, force = false) {
     car.latR += (laneOffset(line, car.lane) - car.latR) * (force ? 1 : Math.min(1, dt * 1.5));
     const cx = tmpP.x - (tmpT.z / h) * car.latR;
     const cz = tmpP.z + (tmpT.x / h) * car.latR;
-    const crownY = roadCrownOffset(car.latR, line.halfWidth, line.gutterWidth || 0.36, 0.85, settings.roadCamber !== false);
-    const refY = settings.levelRoadPlatform !== false ? tmpP.y : smoothRoadDemY(cx, cz, terrainLocalYAt) + LAYER.road;
-    const surfaceY = Math.max(terrainLocalYAt(cx, cz) + minRoadClearance, refY + crownY) + 0.04;
+    const roadY = computeRoadSurfaceY(line, tmpP.y, car.latR, cx, cz);
+    const surfaceY = roadY + 0.02;
+    car.roadSurfaceY = roadY;
     tmpPos.set(cx, surfaceY, cz);
     tmpZ.copy(tmpT).normalize();
     tmpX.crossVectors(Y_AXIS, tmpZ).normalize();
@@ -2157,13 +2188,80 @@ function updateVehicles(dt, force = false) {
     } else {
       car.pos.x += (tmpPos.x - car.pos.x) * k;
       car.pos.z += (tmpPos.z - car.pos.z) * k;
-      // Keep vehicle wheels locked directly onto the road surface with zero vertical lerp lag on steep hills.
-      const groundAtCar = terrainLocalYAt(car.pos.x, car.pos.z) + minRoadClearance + 0.04;
-      car.pos.y = Math.max(surfaceY, groundAtCar);
+      // Lock wheels strictly to road surface at current (x, z) so |y - roadSurfaceY| <= 0.02 m
+      const roadYAtCar = computeRoadSurfaceY(line, tmpP.y, car.latR, car.pos.x, car.pos.z);
+      car.roadSurfaceY = roadYAtCar;
+      car.pos.y = roadYAtCar + 0.02;
       car.quat.slerp(tmpQ, kr);
     }
   }
   writeVehicleMatrices();
+}
+
+/**
+ * QA verification helper (Item 12): sample N random/distributed vehicles and measure
+ * |car.y - roadSurfaceY(x, z)| in meters, plus count visible vehicles and cars near Galata Tower.
+ */
+export function inspectVehiclesElevation(sampleCount = 50) {
+  const cars = state.cars || [];
+  const net = traffic.roadNetwork;
+  const lines = net?.lines || [];
+  const minRoadClearance = Math.max(0.48, LAYER.road * 0.52);
+  let visibleCars = 0;
+  for (const pool of traffic.vehiclePools || []) visibleCars += pool.mesh?.count || 0;
+  if (!cars.length) {
+    return { totalCars: 0, visibleCars: 0, sampled: 0, maxErrM: 0, meanErrM: 0, over02Count: 0, nearGalataCount: 0 };
+  }
+  // Galata Tower approximate local coords from buildings cache
+  let gx = 0, gz = 0, hasGalata = false;
+  for (const f of state.layerDataCache?.buildingsFc?.features || []) {
+    const nm = String(f?.properties?.name || '').toLowerCase();
+    if (nm.includes('galata kulesi') || nm.includes('galata tower')) {
+      const ring = getPolygonRings(f.geometry)?.[0]?.[0];
+      if (ring?.length) {
+        let sx = 0, sz = 0;
+        for (const c of ring) { const [lx, lz] = metersToLocal(c[0], c[1]); sx += lx; sz += lz; }
+        gx = sx / ring.length; gz = sz / ring.length; hasGalata = true;
+        break;
+      }
+    }
+  }
+  let nearGalataCount = 0;
+  for (const car of cars) {
+    if (hasGalata && Math.hypot(car.pos.x - gx, car.pos.z - gz) <= 130) nearGalataCount++;
+  }
+  const n = Math.min(sampleCount, cars.length);
+  const step = Math.max(1, Math.floor(cars.length / n));
+  let maxErr = 0;
+  let sumErr = 0;
+  let over02 = 0;
+  let sampled = 0;
+  const pTmp = new THREE.Vector3();
+  for (let i = 0; i < cars.length && sampled < n; i += step) {
+    const car = cars[i];
+    const line = lines[car.line];
+    if (!line?.curve) continue;
+    const len = line.curve.getLength();
+    const u = Math.min(1, Math.max(0, (car.dir > 0 ? car.s : len - car.s) / len));
+    line.curve.getPointAt(u, pTmp);
+    const crownY = roadCrownOffset(car.latR, line.halfWidth, line.gutterWidth || 0.36, 0.85, settings.roadCamber !== false);
+    const refY = settings.levelRoadPlatform !== false ? pTmp.y : smoothRoadDemY(car.pos.x, car.pos.z, terrainLocalYAt) + LAYER.road;
+    const roadY = Math.max(terrainLocalYAt(car.pos.x, car.pos.z) + minRoadClearance, refY + crownY);
+    const err = Math.abs(car.pos.y - roadY);
+    if (err > maxErr) maxErr = err;
+    sumErr += err;
+    if (err >= 0.2) over02++;
+    sampled++;
+  }
+  return {
+    totalCars: cars.length,
+    visibleCars,
+    sampled,
+    maxErrM: Number(maxErr.toFixed(4)),
+    meanErrM: Number((sampled ? sumErr / sampled : 0).toFixed(4)),
+    over02Count: over02,
+    nearGalataCount
+  };
 }
 
 function writeVehicleMatrices() {

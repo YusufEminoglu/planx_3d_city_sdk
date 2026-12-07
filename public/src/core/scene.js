@@ -179,6 +179,7 @@ export const roiBoundaryGroup = new THREE.Group();
 export const fenceGroup = new THREE.Group();
 export const waterlineGroup = new THREE.Group();
 export const zoningGroup = new THREE.Group();
+export const heritageGroup = new THREE.Group();
 // Zoning scenario massing (what-if capacity per plot).
 export const scenarioGroup = new THREE.Group();
 export const scenarioGroupB = new THREE.Group();
@@ -204,6 +205,7 @@ world.add(roiBoundaryGroup);
 world.add(fenceGroup);
 world.add(waterlineGroup);
 world.add(zoningGroup);
+world.add(heritageGroup);
 world.add(scenarioGroup);
 world.add(scenarioGroupB);
 

@@ -1836,41 +1836,34 @@ body.presentation-mode .lil-gui {
 #exposure-legend .exposure-scale { display: flex; justify-content: space-between; margin-top: 3px; font-variant-numeric: tabular-nums; }
 #exposure-legend .exposure-note { margin-top: 4px; color: #94a3b8; font-size: 11px; }
 
-/* Status toast (setStatus). */
+/* Status toast (setStatus) — top-center so it never collides with bottom legend (Item 19). */
 #dem-status {
     position: fixed;
-    left: 16px;
-    bottom: 16px;
-    z-index: 120;
-    max-width: min(520px, calc(100vw - 32px));
-    padding: 8px 14px;
-    border-radius: 10px;
+    top: 58px;
+    left: 50%;
+    bottom: auto;
+    z-index: 520;
+    max-width: min(540px, calc(100vw - 40px));
+    padding: 8px 15px;
+    border-radius: 8px;
     background: rgba(15, 23, 42, 0.94);
-    border: 1px solid rgba(94, 234, 212, 0.28);
+    border: 1px solid rgba(94, 234, 212, 0.32);
     color: #f8fafc;
-    font: 600 12px/1.4 'Montserrat', sans-serif;
+    font: 600 12px/1.4 var(--cad-font-body, 'Public Sans', sans-serif);
     pointer-events: none;
     opacity: 0;
-    transform: translateY(6px);
-    transition: opacity 0.22s, transform 0.22s;
-    box-shadow: 0 10px 26px rgba(2, 6, 23, 0.45);
+    transform: translate(-50%, -8px);
+    transition: opacity 0.22s ease, transform 0.22s ease;
+    box-shadow: 0 10px 26px rgba(2, 6, 23, 0.28);
 }
-body.cad-open #dem-status,
-body.planner-open #dem-status,
-body.toolkit-open #dem-status {
-    top: 66px;
-    bottom: auto;
-    left: 50%;
-    transform: translate(-50%, -6px);
-}
-body.cad-open #dem-status.is-visible,
-body.planner-open #dem-status.is-visible,
-body.toolkit-open #dem-status.is-visible {
+#dem-status.is-visible {
     opacity: 1;
     transform: translate(-50%, 0);
 }
-#dem-status.is-visible { opacity: 1; transform: none; }
-#dem-status.is-error { background: rgba(127, 29, 29, 0.95); border-color: rgba(248, 113, 113, 0.45); }
+#dem-status.is-error {
+    background: rgba(127, 29, 29, 0.96);
+    border-color: rgba(248, 113, 113, 0.55);
+}
 
 /* Zoning scenario: split divider and summary table. */
 #split-divider {
@@ -4440,7 +4433,10 @@ body.presentation-mode .measure-hud {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    background: rgba(255, 255, 255, 0.94);
+    width: max-content;
+    max-width: none;
+    overflow: visible;
+    background: rgba(255, 255, 255, 0.96);
     border: 1.5px solid #0f172a;
     border-radius: 4px;
     padding: 2px 6px 2px 3px;
@@ -4526,6 +4522,16 @@ body.presentation-mode .measure-hud {
     border-right: 1px solid var(--cad-border);
     white-space: nowrap;
 }
+.zp-leg-abbr {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    font-weight: 600;
+    color: var(--cad-ink-muted);
+    padding-left: 8px;
+    margin-left: 4px;
+    border-left: 1px solid var(--cad-border);
+    white-space: nowrap;
+}
 .zp-leg-chip {
     display: inline-flex;
     align-items: center;
@@ -4567,6 +4573,483 @@ body.presentation-mode .zoning-plan-dock,
 body.presentation-mode .zp-legend-strip {
     display: none;
 }
+
+/* --- Item 20: Left-aligned Layers dock with feature count badges & hidden empty layers --- */
+#layer-dock label {
+    justify-content: flex-start;
+    gap: 9px;
+    padding: 6px 2px;
+}
+#layer-dock label > span:first-of-type {
+    text-align: left;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#layer-dock .layer-count {
+    margin-left: auto;
+    flex: 0 0 auto;
+    font-family: var(--cad-font-mono, monospace);
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--cad-ink-muted, #64748b);
+    background: var(--cad-surface-subtle, #f1f5f9);
+    border: 1px solid var(--cad-border, rgba(15, 23, 42, 0.1));
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-variant-numeric: tabular-nums;
+}
+#layer-dock label.layer-empty-hidden {
+    display: none !important;
+}
+
+/* --- Items 7, 8, 10, 11, 24: Zoning Plan compliance alerts, Plan vs Actual table, Plan Diff, compact stamps & narrow-screen collapse --- */
+.zp-setback-3 {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+}
+.zp-compliance-alert {
+    background: #fef2f2;
+    border: 1.5px solid #dc2626;
+    border-radius: 6px;
+    padding: 8px 10px;
+    color: #991b1b;
+    font-size: 11px;
+    line-height: 1.4;
+}
+.zp-compliance-alert.hidden {
+    display: none;
+}
+.zp-alert-title {
+    font-weight: 700;
+    color: #b91c1c;
+    margin-bottom: 4px;
+}
+.zp-alert-list {
+    margin: 0;
+    padding-left: 16px;
+    color: #7f1d1d;
+    font-size: 10.5px;
+    line-height: 1.45;
+}
+.zp-compare-grid {
+    grid-column: 1 / -1;
+    background: #ffffff !important;
+    border: 1px solid var(--cad-border-strong) !important;
+    padding: 6px 8px !important;
+    gap: 4px !important;
+}
+.zp-cmp-row {
+    display: grid;
+    grid-template-columns: 1.05fr 0.95fr 0.95fr;
+    align-items: center;
+    gap: 6px;
+    font-size: 10.5px;
+    padding: 2px 0;
+    border-top: 1px solid rgba(15, 23, 42, 0.06);
+}
+.zp-cmp-row.zp-cmp-head {
+    border-top: none;
+    font-size: 9.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--cad-ink-muted);
+    padding-bottom: 3px;
+}
+.zp-cmp-row b {
+    font-family: var(--cad-font-mono, monospace);
+    font-size: 10.5px;
+    text-align: right;
+}
+.zp-cmp-row b.zp-over {
+    color: #dc2626 !important;
+    font-weight: 800;
+}
+.zp-diff-card {
+    background: #eff6ff;
+    border: 1px solid #93c5fd;
+    border-radius: 6px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.zp-diff-card.hidden {
+    display: none;
+}
+.zp-diff-head {
+    font-size: 11px;
+    font-weight: 700;
+    color: #1e3a8a;
+}
+.zp-diff-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+}
+.zp-diff-grid > div {
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid rgba(37, 99, 235, 0.16);
+    border-radius: 4px;
+    padding: 4px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+.zp-diff-grid span {
+    font-size: 9.5px;
+    color: #475569;
+}
+.zp-diff-grid b {
+    font-family: var(--cad-font-mono, monospace);
+    font-size: 11px;
+    color: #0f172a;
+}
+.zp-diff-pos {
+    color: #047857 !important;
+}
+.zp-diff-neg {
+    color: #b91c1c !important;
+}
+.zp-mini-btn.active {
+    background: #1d4ed8 !important;
+    border-color: #1d4ed8 !important;
+    color: #ffffff !important;
+}
+.zp-zone-row.is-violation {
+    border-color: #fca5a5;
+    background: #fef2f2;
+}
+.zp-zone-row.is-diff {
+    border-color: #60a5fa;
+    background: #eff6ff;
+}
+.zp-badge-viol {
+    color: #dc2626;
+    font-weight: 800;
+    font-size: 11px;
+}
+.zp-badge-diff {
+    color: #1d4ed8;
+    font-weight: 800;
+    font-size: 11px;
+}
+.zp-stamp {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    width: max-content;
+    max-width: none;
+    overflow: visible;
+    white-space: nowrap;
+    padding: 2px 6px;
+    border-width: 1.5px;
+    font-size: 9.5px;
+    line-height: 1.2;
+}
+.zp-stamp-top {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+.zp-stamp-id {
+    font-family: var(--cad-font-mono, monospace);
+    font-weight: 700;
+    font-size: 9.5px;
+    color: #0f172a;
+}
+.zp-stamp-note {
+    font-family: var(--cad-font-mono, monospace);
+    font-size: 8.5px;
+    font-weight: 600;
+    color: #334155;
+    letter-spacing: -0.01em;
+}
+.zp-stamp.is-compact {
+    padding: 1px 4px;
+}
+.zp-stamp.is-violation {
+    border-color: #dc2626;
+    background: rgba(254, 242, 242, 0.96);
+}
+.zp-stamp.is-diff {
+    border-color: #2563eb;
+    background: rgba(239, 246, 255, 0.96);
+}
+
+/* Collapsible & Responsive Zoning Plan Drawer (Item 24 — ≈735 px screens) */
+.zoning-plan-dock.zp-collapsed {
+    bottom: auto;
+    height: auto;
+    width: 248px;
+}
+.zoning-plan-dock.zp-collapsed .zp-body {
+    display: none;
+}
+@media (max-width: 900px) {
+    .zoning-plan-dock {
+        width: 268px;
+        left: 60px;
+    }
+    .zp-legend-strip.dock-shifted {
+        left: 336px;
+        max-width: calc(100vw - 348px);
+    }
+    .zp-pal-grid {
+        grid-template-columns: 1fr;
+    }
+    .zp-setback-3 {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+/* --- B1, B2, B3: A3 Pafta Önizleme, Galata Siluet Bandı, Tescilli Sayacı, Yan Yana Karşılaştırma --- */
+.layer-count-badge {
+    margin-left: auto;
+    font-family: var(--cad-font-mono, monospace);
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #92400e;
+    background: #fef3c7;
+    border: 1px solid #f59e0b;
+    border-radius: 4px;
+    padding: 1px 6px;
+}
+
+.zp-btn-accent {
+    background: #0f766e !important;
+    border-color: #0f766e !important;
+    color: #ffffff !important;
+    font-weight: 700 !important;
+}
+.zp-btn-accent:hover {
+    background: #115e59 !important;
+}
+
+.zp-silhouette-banner {
+    margin-top: 6px;
+    padding: 7px 9px;
+    border-radius: 6px;
+    font-size: 10.5px;
+    line-height: 1.38;
+    border: 1px solid var(--cad-border-strong);
+}
+.zp-silhouette-banner.is-ok {
+    background: #ecfdf5;
+    border-color: #6ee7b7;
+    color: #065f46;
+}
+.zp-silhouette-banner.is-warn {
+    background: #fef2f2;
+    border-color: #dc2626;
+    color: #991b1b;
+}
+.zp-sil-title {
+    font-weight: 700;
+    margin-bottom: 2px;
+}
+.zp-sil-sub {
+    font-size: 10px;
+    opacity: 0.9;
+}
+
+/* B3: Senkron kameralı Yan Yana ayırıcı ve alt özet şeridi */
+.zp-split-divider {
+    position: fixed;
+    top: 48px;
+    bottom: 0;
+    left: 60%;
+    width: 3px;
+    margin-left: -1px;
+    background: #0f172a;
+    z-index: 64;
+    cursor: ew-resize;
+    pointer-events: auto;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7), 0 0 14px rgba(15, 23, 42, 0.25);
+}
+.zp-split-divider.hidden {
+    display: none;
+}
+.zp-split-handle {
+    position: absolute;
+    top: 46%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: #0f172a;
+    color: #ffffff;
+    border: 2px solid #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 700;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.35);
+    user-select: none;
+}
+.zp-split-badge {
+    position: absolute;
+    top: 14px;
+    padding: 5px 10px;
+    border-radius: 5px;
+    font-family: var(--cad-font-display, sans-serif);
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.2);
+    pointer-events: none;
+}
+.zp-split-badge-left {
+    right: 12px;
+    background: rgba(15, 23, 42, 0.92);
+    color: #f8fafc;
+}
+.zp-split-badge-right {
+    left: 12px;
+    background: rgba(15, 118, 110, 0.95);
+    color: #ffffff;
+}
+
+.zp-split-summary {
+    position: fixed;
+    left: 424px;
+    right: 16px;
+    bottom: 58px;
+    z-index: 68;
+    background: rgba(255, 255, 255, 0.97);
+    border: 1.5px solid #0f172a;
+    border-radius: 8px;
+    padding: 8px 12px;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: #0f172a;
+    pointer-events: auto;
+}
+.zp-split-summary.hidden {
+    display: none;
+}
+.zp-split-sum-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 11px;
+    border-bottom: 1px solid #e2e8f0;
+    padding-bottom: 4px;
+}
+.zp-split-sum-head strong {
+    font-family: var(--cad-font-display, sans-serif);
+    font-size: 11.5px;
+    color: #0f172a;
+}
+.zp-split-sum-head span {
+    font-family: var(--cad-font-mono, monospace);
+    font-size: 10.5px;
+    color: #475569;
+}
+.zp-split-sum-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
+}
+.zp-split-sum-grid > div {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 5px;
+    padding: 5px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.zp-split-sum-grid span {
+    font-size: 9.5px;
+    font-weight: 600;
+    color: #475569;
+}
+.zp-split-sum-grid b {
+    font-family: var(--cad-font-mono, monospace);
+    font-size: 11.5px;
+    color: #0f172a;
+}
+.zp-split-sum-grid b.pos {
+    color: #047857;
+}
+.zp-split-sum-grid b.neg {
+    color: #b91c1c;
+}
+
+/* B1: A3 Yatay İmar Paftası Önizleme Modalı */
+.zp-sheet-modal-box {
+    width: min(94vw, 1340px) !important;
+    max-width: none !important;
+    height: min(92vh, 920px);
+    padding: 12px 14px !important;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: 1px solid #cbd5e1 !important;
+}
+.zp-sheet-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom: 1px solid #e2e8f0;
+    padding-bottom: 8px;
+}
+.zp-sheet-modal-head strong {
+    font-family: var(--cad-font-display, sans-serif);
+    font-size: 13.5px;
+    color: #0f172a;
+}
+.zp-sheet-modal-body {
+    flex: 1;
+    min-height: 0;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+    overflow: hidden;
+}
+#zp-sheet-preview-img {
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    box-shadow: 0 6px 24px rgba(15, 23, 42, 0.16);
+    background: #ffffff;
+}
+
+/* Daylight contrast polish: CAD Studio KPI strip & Info Panel metric value wrapping */
+.cad-kpi-bar,
+.cad-kpi-bar span {
+    color: #475569 !important;
+}
+.cad-kpi-bar b {
+    color: #0f172a !important;
+    font-weight: 700 !important;
+}
+#main-panel .metric-value {
+    font-size: 1.05rem;
+    line-height: 1.18;
+    word-break: keep-all;
+}
+
 
 
 

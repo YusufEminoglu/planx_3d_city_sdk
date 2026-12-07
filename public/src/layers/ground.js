@@ -336,6 +336,46 @@ export function buildParcelLayer(parcelsFc) {
   }
 }
 
+let _plazaStoneTexCache = null;
+function getPlazaStoneTexture() {
+  if (_plazaStoneTexCache) return _plazaStoneTexCache;
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+  // Warm Istanbul travertine / granite plaza stone base
+  ctx.fillStyle = '#ddd6c8';
+  ctx.fillRect(0, 0, 512, 512);
+  const rows = 8;
+  const cols = 4;
+  const rh = 512 / rows;
+  const cw = 512 / cols;
+  for (let r = 0; r < rows; r++) {
+    const offset = (r % 2) * (cw * 0.5);
+    for (let col = -1; col <= cols; col++) {
+      const shade = 214 + ((r * 7 + col * 13) & 15) - 6;
+      ctx.fillStyle = `rgb(${shade}, ${shade - 6}, ${shade - 15})`;
+      ctx.fillRect(col * cw + offset + 2, r * rh + 2, cw - 4, rh - 4);
+    }
+  }
+  ctx.strokeStyle = 'rgba(130, 122, 108, 0.36)';
+  ctx.lineWidth = 2;
+  for (let r = 0; r <= rows; r++) {
+    ctx.beginPath();
+    ctx.moveTo(0, r * rh);
+    ctx.lineTo(512, r * rh);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(0.18, 0.18);
+  tex.needsUpdate = true;
+  _plazaStoneTexCache = tex;
+  return tex;
+}
+
 export async function buildHardscapeLayer(hardscape, buildToken = state.sceneBuildToken) {
   clearGroup(hardscapeGroup);
   if (!hardscape?.features?.length) return;
@@ -348,7 +388,22 @@ export async function buildHardscapeLayer(hardscape, buildToken = state.sceneBui
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2
   });
+  const plazaStoneMat = new THREE.MeshStandardMaterial({
+    map: getPlazaStoneTexture(),
+    color: 0xffffff,
+    roughness: 0.90,
+    metalness: 0.01,
+    side: THREE.DoubleSide,
+    depthWrite: true,
+    polygonOffset: true,
+    polygonOffsetFactor: -5,
+    polygonOffsetUnits: -5
+  });
+
   for (const f of hardscape.features) {
+    const isPlaza = Boolean(f.properties?.planx_plaza_stone || f.properties?.planx_category === 'Plaza');
+    const useMat = isPlaza ? plazaStoneMat : mat;
+    const subdiv = isPlaza ? 3.0 : 8.0;
     for (const poly of getPolygonRings(f.geometry)) {
       const outer = poly[0];
       if (!outer || outer.length < 3) continue;
@@ -356,25 +411,32 @@ export async function buildHardscapeLayer(hardscape, buildToken = state.sceneBui
       if (!shape) continue;
       const raw = new THREE.ExtrudeGeometry(shape, { depth: 1, bevelEnabled: false });
       raw.rotateX(Math.PI / 2);
-      const g = indexAndMergeNonIndexed(subdivideShapeGeometry(raw, 8), 0.1);
+      const g = indexAndMergeNonIndexed(subdivideShapeGeometry(raw, subdiv), 0.1);
       /* -- Per-vertex DEM elevation -- */
       const pos = g.attributes.position;
       for (let vi = 0; vi < pos.count; vi++) {
         const vx = pos.getX(vi);
         const vz = pos.getZ(vi);
         const origY = pos.getY(vi);
-        const t = (origY - (-1)) / 1;
-        const clampedT = Math.max(0, Math.min(1, t));
-        const offset = clampedT * settings.hardscapeHeight;
+        const u = (origY - (-1)) / 1;
+        const clampedT = Math.max(0, Math.min(1, u));
         const baseDem = terrainLocalYAt(vx, vz);
-        pos.setY(vi, baseDem + LAYER.hardscape + offset);
+        if (isPlaza) {
+          // Grounded stone slab draping cleanly over DEM slope without exposing green siteplan.tif pixels
+          const topOffset = 0.24;
+          const botOffset = -0.65;
+          pos.setY(vi, baseDem + LAYER.hardscape + botOffset + clampedT * (topOffset - botOffset));
+        } else {
+          const offset = clampedT * settings.hardscapeHeight;
+          pos.setY(vi, baseDem + LAYER.hardscape + offset);
+        }
       }
       pos.needsUpdate = true;
       g.computeVertexNormals();
       if (isSceneBuildStale(buildToken)) return;
-      const m = new THREE.Mesh(g, mat);
+      const m = new THREE.Mesh(g, useMat);
       m.receiveShadow = true;
-      m.renderOrder = 5;
+      m.renderOrder = isPlaza ? 16 : 5;
       hardscapeGroup.add(m);
     }
   }

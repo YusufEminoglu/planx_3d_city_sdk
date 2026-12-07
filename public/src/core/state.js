@@ -17,6 +17,12 @@ export const state = {
   // Building footprints by record id (projected outer ring, bbox, centre), to
   // match QGIS selection points and to report viewer clicks.
   /** @type {any[]} */ buildingFootprints: [],
+  // Single Source of Truth urban blocks extracted from road faces & sanitized data
+  /** @type {any[]} */ urbanBlocks: [],
+  /** @type {any} */ sanitizeReport: null,
+  /** @type {any} */ zoningPlanSummary: null,
+  dataSanitized: false,
+  leftPanelOffsetPx: 0,
 
   // --- Terrain ---
   /** @type {any} */ demSampler: null,

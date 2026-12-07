@@ -8,7 +8,7 @@ import {
   scene, sun, atmosphere, world, islandGroup, parcelGroup, hardscapeGroup, buildingGroup, roadGroup, treeGroup,
   mosqueGroup, tumulusGroup, carGroup, bikeLaneGroup, bikeGroup, furnitureGroup, pedestrianGroup,
   sidewalkGroup, pedestrianPathGroup, crosswalkGroup, terrainSideGroup, windPlumeGroup, fenceGroup,
-  waterlineGroup, zoningGroup
+  waterlineGroup, zoningGroup, heritageGroup
 } from './scene.js';
 import { buildingFunctionValue, settings, getFunctionIcon } from './settings.js';
 import { requestRender } from './render.js';
@@ -38,10 +38,16 @@ import {
 import { buildWindPlumeLayer } from '../layers/emissions.js';
 import { updateDashboard } from '../ui/dashboard.js';
 import { rebuildMinimapBg } from '../ui/minimap.js';
+import { sanitizeSceneUrbanData } from './urban_metrics.js';
+import { extractUrbanBlocksFromScene } from '../cad/zoning_plan_engine.js';
+import { buildHeritageLayerMeshes } from '../cad/heritage_silhouette.js';
+import { terrainLocalYAt } from '../terrain/terrain.js';
+import { metersToLocal } from './data.js';
 
-function hideLoadingOverlay(delay = 450) {
+function hideLoadingOverlay(delay = 320) {
   const loading = document.getElementById('loading');
   if (!loading) return;
+  loading.style.pointerEvents = 'none';
   loading.style.opacity = 0;
   requestRender(delay + 300); // rendering resumes as the overlay fades
   setTimeout(() => { loading.style.display = 'none'; }, delay);
@@ -68,7 +74,7 @@ export async function rebuildScene() {
     state.projectManifest = await loadManifest();
     applyManifestDefaults();
     // Fetch every base layer at once; they are independent files.
-    const [blocksFc, buildingsFc, roadsFc, treesFc, lights, benches, bins, busstops, fences, waterlines, mosques, tumulus, roi] = await Promise.all([
+    const [blocksFc, buildingsFc, roadsFc, treesFc, lights, benches, bins, busstops, fences, waterlines, mosques, tumulus, roi, waterFc, contextBuildingsFc] = await Promise.all([
       loadGeoJson('../data/vector/myblocks.geojson', { required: manifestRequiresInput('blocks'), label: 'Blocks' }),
       loadGeoJson('../data/vector/mybuildings.geojson', { required: manifestRequiresInput('buildings'), label: 'Buildings' }),
       loadGeoJson('../data/vector/myroads.geojson', { required: manifestRequiresInput('roads'), label: 'Roads' }),
@@ -81,7 +87,9 @@ export async function rebuildScene() {
       loadGeoJson('../data/vector/mywaterlines.geojson', { label: 'Water lines' }),
       loadGeoJson('../data/vector/mymosques.geojson', { label: 'Mosques' }),
       loadGeoJson('../data/vector/mytumulus.geojson', { label: 'Tumulus' }),
-      loadGeoJson('../data/vector/roi.geojson', { required: manifestRequiresInput('roi'), label: 'ROI' })
+      loadGeoJson('../data/vector/roi.geojson', { required: manifestRequiresInput('roi'), label: 'ROI' }),
+      loadGeoJson('../data/vector/mywater.geojson', { label: 'Water' }),
+      loadGeoJson('../data/vector/mycontext_buildings.geojson', { label: 'Context Buildings' })
     ]);
     state.layerDataCache = {
        blocksFc: asFeatureCollection(blocksFc, 'Blocks'),
@@ -103,8 +111,13 @@ export async function rebuildScene() {
          bins: asFeatureCollection(bins, 'Trash bins'),
          busstops: asFeatureCollection(busstops, 'Bus stops')
        },
-       roi: asFeatureCollection(roi, 'ROI')
+       roi: asFeatureCollection(roi, 'ROI'),
+       waterFc: asFeatureCollection(waterFc, 'Water'),
+       contextBuildingsFc: asFeatureCollection(contextBuildingsFc, 'Context Buildings')
     };
+    state.sanitizeReport = sanitizeSceneUrbanData(state.layerDataCache);
+    state.dataSanitized = true;
+    state.urbanBlocks = [];
   }
   if (isSceneBuildStale(buildToken)) return;
   // Layers that are only needed when their toggle is on, fetched in parallel.
@@ -142,33 +155,6 @@ export async function rebuildScene() {
   layerBuildTimings['Load: data'] = Math.round(performance.now() - tScene);
   updateDashboard(state.layerDataCache);
 
-  // Calculate and update stats
-  const statDiv = document.getElementById('stats-content');
-  if (statDiv) {
-    const blockCount = blocksFc.features.length;
-    const parcelCount = parcelsFc ? parcelsFc.features.length : '-';
-    const bldCount = buildingsFc.features.length;
-    let totalFloors = 0;
-    const funcMap = {};
-    buildingsFc.features.forEach(f => {
-       const fn = buildingFunctionValue(f.properties || {});
-       funcMap[fn] = (funcMap[fn] || 0) + 1;
-       totalFloors += buildingLevels(f.properties);
-    });
-    const avgFlr = (bldCount > 0 ? (totalFloors / bldCount).toFixed(1) : 0);
-    
-    let html = `<div class="stat-row"><span>${t('statBld')}</span><span class="stat-val">${bldCount}</span></div>`;
-    html += `<div class="stat-row"><span>${t('statBlock')}</span><span class="stat-val">${blockCount}</span></div>`;
-    html += `<div class="stat-row"><span>${t('statFlr')}</span><span class="stat-val">${avgFlr}</span></div>`;
-    if (parcelsFc) html += `<div class="stat-row"><span>${t('statParcel')}</span><span class="stat-val">${parcelCount}</span></div>`;
-    const topFuncs = Object.entries(funcMap).sort((a, b) => b[1] - a[1]).slice(0, 4);
-    topFuncs.forEach(([k, v]) => {
-      const icon = getFunctionIcon(k);
-      html += `<div class="stat-row stat-func"><span>${icon} ${k.slice(0, 20)}</span><span class="stat-val">${v}</span></div>`;
-    });
-    statDiv.innerHTML = html;
-  }
-
   const vectorBounds = deriveVectorBounds(state.layerDataCache);
   state.bounds = vectorBounds || (state.demReady ? demSamplerBounds() : null);
   if (isSceneBuildStale(buildToken)) return;
@@ -197,6 +183,17 @@ export async function rebuildScene() {
   if (isSceneBuildStale(buildToken)) return;
   state.centerX = (state.bounds.minX + state.bounds.maxX) / 2;
   state.centerY = (state.bounds.minY + state.bounds.maxY) / 2;
+  // Extract shared Urban Blocks once center coordinates are resolved (Item 1, 4, 5)
+  if (!state.urbanBlocks || !state.urbanBlocks.length) {
+    state.urbanBlocks = extractUrbanBlocksFromScene({
+      roadsFc,
+      pedestrianPathsFc: pedestrianPaths,
+      buildingsFc,
+      blocksFc,
+      toLocal: metersToLocal,
+      floorHeight: settings.floorHeight || 3.2
+    });
+  }
   if (state.terrainMesh) {
     world.remove(state.terrainMesh);
     state.terrainMesh.geometry.dispose();
@@ -247,7 +244,7 @@ export async function rebuildScene() {
   setSceneState('sceneLayers');
 
   let mosqueModel = null;
-  if (settings.showMosques) {
+  if (settings.showMosques && mosques?.features?.length) {
     if (!state.cachedDefaultMosqueModel) {
       state.cachedDefaultMosqueModel = await loadGltfModel('../assets/models/mosque.glb');
     }
@@ -263,24 +260,25 @@ export async function rebuildScene() {
   // Tumulus has no bundled GLB; the default is a procedural mound built on demand.
   // An optional ../assets/models/tumulus.glb is used automatically if present.
   let tumulusModel = null;
-  if (settings.showTumulus && settings.activeTumulusModel === 'default') {
+  if (settings.showTumulus && settings.activeTumulusModel === 'default' && tumulus?.features?.length) {
     if (state.cachedDefaultTumulusModel === null) {
       state.cachedDefaultTumulusModel = await loadGltfModel('../assets/models/tumulus.glb');
     }
     tumulusModel = state.cachedDefaultTumulusModel;
   }
-  if (settings.showIslands && (!isRasterTextureMode() || blocksFc.features.length)) {
+  const plan2D = Boolean(settings.plan2DMode);
+  if (!plan2D && settings.showIslands && (!isRasterTextureMode() || blocksFc.features.length)) {
     await runLayerBuild('Blocks', () => buildIslandLayer(blocksFc, buildToken), () => clearGroup(islandGroup));
   } else {
     clearGroup(islandGroup);
   }
   if (isSceneBuildStale(buildToken)) return;
-  if (settings.showParcels && parcelsFc) {
+  if (!plan2D && settings.showParcels && parcelsFc) {
     await runLayerBuild('Parcels', () => buildParcelLayer(parcelsFc), () => clearGroup(parcelGroup));
   } else {
     clearGroup(parcelGroup);
   }
-  if (settings.showHardscape && hardscape) {
+  if (!plan2D && settings.showHardscape && hardscape) {
     await runLayerBuild('Hardscape', () => buildHardscapeLayer(hardscape, buildToken), () => clearGroup(hardscapeGroup));
   } else {
     clearGroup(hardscapeGroup);
@@ -293,7 +291,28 @@ export async function rebuildScene() {
     clearGroup(buildingGroup);
   }
   if (isSceneBuildStale(buildToken)) return;
-  if (settings.showZoningEnvelopes && settings.showBuildings && buildingsFc) {
+  if (settings.showHeritage && buildingsFc) {
+    await runLayerBuild('Heritage', () => {
+      const hInfo = buildHeritageLayerMeshes({
+        group: heritageGroup,
+        buildingsFc,
+        toLocal: metersToLocal,
+        terrainYFn: terrainLocalYAt,
+        floorHeight: settings.floorHeight,
+        plan2D
+      });
+      state.heritageStats = {
+        count: hInfo.count,
+        byCategory: hInfo.byCategory,
+        names: hInfo.items.map((x) => x.label)
+      };
+      const badge = document.getElementById('heritage-layer-count');
+      if (badge) badge.textContent = hInfo.count > 0 ? `(${hInfo.count})` : '';
+    }, () => clearGroup(heritageGroup));
+  } else {
+    clearGroup(heritageGroup);
+  }
+  if (!plan2D && settings.showZoningEnvelopes && settings.showBuildings && buildingsFc) {
     await runLayerBuild('Zoning Envelopes', () => buildZoningEnvelopesLayer(buildingsFc), () => clearGroup(zoningGroup));
   } else {
     clearGroup(zoningGroup);
@@ -305,7 +324,7 @@ export async function rebuildScene() {
     clearGroup(pedestrianGroup);
   });
   if (isSceneBuildStale(buildToken)) return;
-  if (settings.showBikeLanes || settings.showBikes) {
+  if (!plan2D && (settings.showBikeLanes || settings.showBikes)) {
     await runLayerBuild('Bike lanes', () => buildBikeLaneLayer(bikeLanes, buildToken), () => {
       clearGroup(bikeLaneGroup);
       clearGroup(bikeGroup);
@@ -319,49 +338,53 @@ export async function rebuildScene() {
     state.bikes = [];
   }
   if (isSceneBuildStale(buildToken)) return;
-  if (settings.showSidewalks) {
+  if (!plan2D && settings.showSidewalks) {
     await runLayerBuild('Sidewalks', () => buildSidewalkLayer(roadsFc, sidewalks, buildToken), () => clearGroup(sidewalkGroup));
   } else {
     clearGroup(sidewalkGroup);
   }
-  if (settings.showPedestrianPaths) {
+  if (!plan2D && settings.showPedestrianPaths) {
     await runLayerBuild('Pedestrian paths', () => buildPedestrianPathLayer(pedestrianPaths, buildToken), () => { clearGroup(pedestrianPathGroup); state.pedestrianPathCurves = []; });
   } else {
     clearGroup(pedestrianPathGroup);
     state.pedestrianPathCurves = [];
   }
-  if (settings.showCrosswalks) {
+  if (!plan2D && settings.showCrosswalks) {
     await runLayerBuild('Crosswalks', () => buildCrosswalkLayer(roadsFc), () => clearGroup(crosswalkGroup));
   } else {
     clearGroup(crosswalkGroup);
   }
-  await runLayerBuild('Pedestrians', () => buildPedestrianLayer(), () => clearGroup(pedestrianGroup));
-  if (settings.showTrees) {
+  if (!plan2D) {
+    await runLayerBuild('Pedestrians', () => buildPedestrianLayer(), () => clearGroup(pedestrianGroup));
+  } else {
+    clearGroup(pedestrianGroup);
+  }
+  if (!plan2D && settings.showTrees) {
     await runLayerBuild('Trees', () => buildTreeLayer(treesFc, treeModel), () => clearGroup(treeGroup));
   } else {
     clearGroup(treeGroup);
   }
-  if (settings.showMosques) {
+  if (!plan2D && settings.showMosques) {
     await runLayerBuild('Mosques', () => buildMosqueLayer(mosques, mosqueModel), () => clearGroup(mosqueGroup));
   } else {
     clearGroup(mosqueGroup);
   }
-  if (settings.showTumulus) {
+  if (!plan2D && settings.showTumulus) {
     await runLayerBuild('Tumulus', () => buildTumulusLayer(tumulus, tumulusModel), () => clearGroup(tumulusGroup));
   } else {
     clearGroup(tumulusGroup);
   }
-  if (settings.showFurniture) {
+  if (!plan2D && settings.showFurniture) {
     await runLayerBuild('Street furniture', () => buildFurnitureLayer(), () => clearGroup(furnitureGroup));
   } else {
     clearGroup(furnitureGroup);
   }
-  if (settings.showFences && fences) {
+  if (!plan2D && settings.showFences && fences) {
     await runLayerBuild('Fences', () => buildFencesLayer(fences), () => clearGroup(fenceGroup));
   } else {
     clearGroup(fenceGroup);
   }
-  if (settings.showWaterlines && waterlines) {
+  if (!plan2D && settings.showWaterlines && waterlines) {
     await runLayerBuild('Water lines', () => buildWaterlinesLayer(waterlines), () => clearGroup(waterlineGroup));
   } else {
     clearGroup(waterlineGroup);

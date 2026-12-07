@@ -22,6 +22,7 @@ import { rebuildSceneSafe } from '../core/scene_build.js';
 import { terrainLocalYAt } from '../terrain/terrain.js';
 import { buildingHitKey, buildingPickTargets } from '../building_batch.js';
 import { setStatus } from '../ui/status.js';
+import { computeCityTotals } from '../core/urban_metrics.js';
 import {
   buildMasterplanRoadTemplate,
   clearBuildingsConflictingWithRoads,
@@ -477,7 +478,7 @@ function setHudText(text, visible = true, actions = null) {
     const can = document.createElement('button');
     can.type = 'button';
     can.className = 'cad-hud-btn cad-hud-cancel';
-    can.textContent = '✕ Cancel';
+    can.textContent = '✕ İptal';
     can.addEventListener('click', (ev) => {
       ev.stopPropagation();
       actions.onCancel();
@@ -490,22 +491,23 @@ function setHudText(text, visible = true, actions = null) {
 function updateKpiStrip() {
   if (!kpiEl || !state.layerDataCache) return;
   const m = computePlanMetrics(state.layerDataCache, metersToLocal);
-  const fmt = (n) => Number(n || 0).toLocaleString('en-US');
+  const totals = computeCityTotals(state.layerDataCache.buildingsFc, state.urbanBlocks);
+  const fmt = (n) => Number(n || 0).toLocaleString('tr-TR');
   const roadKm = (m.roadMeters / 1000).toFixed(2);
   kpiEl.innerHTML =
-    `<span>Roads <b>${roadKm} km</b></span>` +
+    `<span>Yollar <b>${roadKm} km</b></span>` +
     `<span class="cad-sep" aria-hidden="true">·</span>` +
-    `<span>Buildings <b>${fmt(m.buildings)}</b></span>` +
+    `<span>Binalar <b>${fmt(totals.buildingCount || m.buildings)}</b></span>` +
     `<span class="cad-sep" aria-hidden="true">·</span>` +
-    `<span>GFA <b>${fmt(m.gfaM2)} m²</b></span>` +
+    `<span>İnşaat Alanı <b>${fmt(totals.totalGfaM2 || m.gfaM2)} m²</b></span>` +
     `<span class="cad-sep" aria-hidden="true">·</span>` +
-    `<span>FAR <b>${m.far.toFixed(2)}</b></span>` +
+    `<span>Emsal <b>${m.far.toFixed(2)}</b></span>` +
     `<span class="cad-sep" aria-hidden="true">·</span>` +
-    `<span>Coverage <b>${m.coveragePct.toFixed(1)}%</b></span>` +
+    `<span>TAKS <b>%${m.coveragePct.toFixed(1)}</b></span>` +
     `<span class="cad-sep" aria-hidden="true">·</span>` +
-    `<span>Parks <b>${fmt(m.parkM2)} m²</b></span>` +
+    `<span>Park <b>${fmt(m.parkM2)} m²</b></span>` +
     `<span class="cad-sep" aria-hidden="true">·</span>` +
-    `<span>Pop <b>~${fmt(m.population)}</b></span>`;
+    `<span>Nüfus <b>${fmt(totals.population)}</b></span>`;
 }
 
 function updateOrbitMouseBinding() {
@@ -572,19 +574,19 @@ export function setCadTool(tool) {
   syncDockUi();
 
   const hints = {
-    select: 'Select / Orbit: Click any building or road to inspect and edit its properties live',
-    editroad: 'Edit Roads: Drag any road vertex (junctions stay locked; Alt = detach), drag emerald midpoints to bend, or drag a road segment to move it',
-    road: 'Road: Snaps to existing road junctions, vertices & centerlines · Double-click or press Enter to finish',
-    arcroad: 'Curved Road: 1) Start point 2) End point 3) Drag sideways to bend the arc and click',
-    rect: 'Rectangle Building: Click 2 corners (or enter "24,16") → pull upward to Push/Pull',
-    rotrect: 'Rotated Building: 1) Front edge start 2) Front edge end 3) Depth → Push/Pull',
-    polygon: 'Polygon Building: Click corners, double-click or press Enter to close, then pull up (Push/Pull)',
-    pushpull: 'Push/Pull: Click any building and drag up or down to change its floor count',
-    move: 'Move / Copy: Click a building, move to the target position, and click (Alt or Copy = Duplicate)',
-    rotate: 'Rotate: Click a building, rotate around the protractor, and click (or type an angle: 45)',
-    block: 'Block / Park: Click polygon corners, then double-click or press Enter to create',
-    tree: 'Tree Brush: Click or drag across the ground to plant trees',
-    erase: 'Eraser: Click any building, road, block, or tree to delete it'
+    select: 'Seç / Yörünge: Özelliklerini canlı düzenlemek için herhangi bir binaya veya yola tıklayın',
+    editroad: 'Yol Düzenle: Yol düğümlerini sürükleyin (kavşaklar bağlı kalır; Alt = ayır), yeşil orta noktalarla bükün veya yolu taşıyın',
+    road: 'Yol: Mevcut yol kavşaklarına ve eksenlerine yakalar · Bitirmek için çift tıklayın veya Enter basın',
+    arcroad: 'Eğri Yol: 1) Başlangıç noktası 2) Bitiş noktası 3) Yayı bükmek için yana sürükleyip tıklayın',
+    rect: 'Dikdörtgen Bina: 2 köşeye tıklayın (veya "24,16" yazın) → yükseltmek için yukarı çekin',
+    rotrect: 'Açılı Bina: 1) Ön cephe başlangıcı 2) Ön cephe bitişi 3) Derinlik → Yükselt/Alçalt',
+    polygon: 'Çokgen Bina: Köşelere tıklayın, kapatmak için çift tıklayın veya Enter basın, ardından yukarı çekin',
+    pushpull: 'Yükselt/Alçalt: Kat sayısını değiştirmek için herhangi bir binaya tıklayıp yukarı/aşağı sürükleyin',
+    move: 'Taşı / Kopyala: Binaya tıklayın, hedef konuma taşıyıp tıklayın (Alt veya Kopyala = Çoğalt)',
+    rotate: 'Döndür: Binaya tıklayın, açıölçer etrafında döndürüp tıklayın (veya açı yazın: 45)',
+    block: 'Ada / Park: Çokgen köşelerine tıklayın, oluşturmak için çift tıklayın veya Enter basın',
+    tree: 'Ağaç Fırçası: Ağaç dikmek için zemine tıklayın veya sürükleyin',
+    erase: 'Silgi: Silmek için herhangi bir bina, yol, ada veya ağaca tıklayın'
   };
   if (cadState.open && hints[tool]) setStatus(hints[tool]);
   requestRender();

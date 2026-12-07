@@ -121,6 +121,16 @@ export function initCockpit() {
   document.getElementById('planner-toggle')?.addEventListener('click', () => setZoningPlanOpen(false));
   document.getElementById('toolkit-toggle')?.addEventListener('click', () => setZoningPlanOpen(false));
 
+  // Item 22: Keep topbar "Analiz" tab and left rail "Analiz" button strictly synchronized
+  window.addEventListener('planx-toolkit-state', (e) => {
+    const isOpen = Boolean(e?.detail?.open);
+    if (isOpen) {
+      setActiveTabButton('analytics');
+    } else if (activeWorkspace === 'analytics') {
+      setActiveTabButton('viewport');
+    }
+  });
+
   // Rail "More" flyout menu toggle
   const moreBtn = document.getElementById('rail-more-toggle');
   const moreMenu = document.getElementById('rail-more-menu');
@@ -147,11 +157,14 @@ export function initCockpit() {
   const railEl = document.getElementById('studio-rail');
   railCollapseBtn?.addEventListener('click', () => {
     railEl?.classList.toggle('is-compact');
+    window.dispatchEvent(new CustomEvent('planx-panel-layout'));
   });
 
-  // Ensure Project Overview (#main-panel) never overlaps Left Dock panels
+  // Ensure Project Overview (#main-panel) never overlaps Left Dock panels & shifts camera viewport center
   document.getElementById('panel-toggle')?.addEventListener('click', () => {
     document.querySelectorAll('.dock-panel').forEach((d) => d.classList.add('hidden'));
+    setZoningPlanOpen(false);
+    setTimeout(() => window.dispatchEvent(new CustomEvent('planx-panel-layout')), 20);
   });
 
   // Shortcuts modal trigger from More menu
@@ -160,9 +173,18 @@ export function initCockpit() {
   });
 
   // Keep workspace tab highlight synced when side drawers close via their X buttons
-  document.getElementById('ai-close')?.addEventListener('click', () => setActiveTabButton('viewport'));
-  document.getElementById('gis-close')?.addEventListener('click', () => setActiveTabButton('viewport'));
-  document.getElementById('proj-close')?.addEventListener('click', () => setActiveTabButton('viewport'));
+  document.getElementById('ai-close')?.addEventListener('click', () => {
+    setActiveTabButton('viewport');
+    window.dispatchEvent(new CustomEvent('planx-panel-layout'));
+  });
+  document.getElementById('gis-close')?.addEventListener('click', () => {
+    setActiveTabButton('viewport');
+    window.dispatchEvent(new CustomEvent('planx-panel-layout'));
+  });
+  document.getElementById('proj-close')?.addEventListener('click', () => {
+    setActiveTabButton('viewport');
+    window.dispatchEvent(new CustomEvent('planx-panel-layout'));
+  });
 
   // Keyboard shortcut 'A' toggles 4-Agent AI Studio
   window.addEventListener('keydown', (e) => {

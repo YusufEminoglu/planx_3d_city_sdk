@@ -96,7 +96,7 @@ document.getElementById('tiles-export')?.addEventListener('click', exportTiles3D
 async function exportCityJson() {
   const fc = state.layerDataCache?.buildingsFc;
   if (!fc?.features?.length) {
-    setStatus('CityJSON: no buildings in this scene.', true);
+    setStatus('CityJSON: bu sahnede bina bulunamadı.', true);
     return;
   }
   const buildings = [];
@@ -128,16 +128,16 @@ async function exportCityJson() {
   });
   const { buildCityJson } = await import('../cityjson.js');
   const crs = state.projectManifest?.georeference?.crs || state.projectManifest?.summary?.crs?.[0] || '';
-  const title = state.projectManifest?.project?.title || 'PlanX 3D City';
+  const title = state.projectManifest?.project?.title || 'PlanX 3D Kent';
   const cj = buildCityJson(buildings, { crs, title });
   const blob = new Blob([JSON.stringify(cj)], { type: 'application/city+json' });
   const link = document.createElement('a');
-  link.download = `planx_3d_city_${Date.now()}.city.json`;
+  link.download = `planx_3d_kent_${Date.now()}.city.json`;
   link.href = URL.createObjectURL(blob);
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 20000);
-  setStatus(`CityJSON exported: ${Object.keys(cj.CityObjects).length} buildings (LoD1), ${(blob.size / 1048576).toFixed(1)} MB${crs ? `, ${crs}` : ', CRS unknown'}.`);
+  setStatus(`CityJSON dışa aktarıldı: ${Object.keys(cj.CityObjects).length} bina (LoD1), ${(blob.size / 1048576).toFixed(1)} MB${crs ? `, ${crs}` : ', CRS bilinmiyor'}.`);
 }
 document.getElementById('cityjson-export')?.addEventListener('click', () => {
-  exportCityJson().catch((err) => setStatus(`CityJSON export failed: ${err?.message || err}`, true));
+  exportCityJson().catch((err) => setStatus(`CityJSON dışa aktarma hatası: ${err?.message || err}`, true));
 });

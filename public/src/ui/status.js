@@ -16,5 +16,5 @@ export function setStatus(text, isError = false) {
   el.classList.toggle('is-error', !!isError);
   el.classList.toggle('is-visible', !!text);
   clearTimeout(_statusTimer);
-  if (text) _statusTimer = setTimeout(() => el.classList.remove('is-visible'), isError ? 9000 : 5000);
+  if (text) _statusTimer = setTimeout(() => el.classList.remove('is-visible'), isError ? 5000 : 3000);
 }
